@@ -89,21 +89,21 @@ GitHub Actions builds production releases. Update [`CHANGELOG.md`](./CHANGELOG.m
 The tag must exactly match the `pubspec.yaml` version:
 
 ```text
-version: 0.1.8+9
-tag: v0.1.8+9
+version: 0.1.9+10
+tag: v0.1.9+10
 ```
 
 ```bash
 git push origin main
-git push origin v0.1.8+9
+git push origin v0.1.9+10
 ```
 
-`+9` is the internal Android build number. The app and GitHub Release title only show `0.1.8`.
+`+10` is the internal Android build number. The app and GitHub Release title only show `0.1.9`.
 
 The release asset uses this name:
 
 ```text
-qso-scribe-app-0.1.8-build9-android.apk
+qso-scribe-app-0.1.9-build10-android.apk
 ```
 
 ## Project Structure

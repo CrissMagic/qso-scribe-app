@@ -6,7 +6,7 @@
 
 **[下载 Android APK](https://github.com/CrissMagic/qso-scribe-app/releases/latest)** · [快速上手](#快速上手) · [English](./README_EN.md)
 
-当前发行版为 **0.1.8**（构建号 9）。在发行页展开 Assets，下载 `.apk` 文件。
+当前发行版为 **0.1.9**（构建号 10）。在发行页展开 Assets，下载 `.apk` 文件。
 
 ## 从录音到日志
 
@@ -58,7 +58,7 @@ flutter run
 flutter build apk --debug --target-platform android-arm64
 ```
 
-应用可在「设置 → 软件更新」检查 GitHub 发行版并下载 APK。正式 APK 由 GitHub Actions 签名构建。发布标签形如 `v0.1.8+9`，去掉 `v` 后须与 `pubspec.yaml` 的版本一致。参见 [发布流程](./.github/workflows/release.yml)、[更新日志](./CHANGELOG.md) 和 [发布说明](./RELEASE_NOTES.md)。
+应用可在「设置 → 软件更新」检查 GitHub 发行版并下载 APK。正式 APK 由 GitHub Actions 签名构建。发布标签形如 `v0.1.9+10`，去掉 `v` 后须与 `pubspec.yaml` 的版本一致。参见 [发布流程](./.github/workflows/release.yml)、[更新日志](./CHANGELOG.md) 和 [发布说明](./RELEASE_NOTES.md)。
 
 ## 开源许可
 
