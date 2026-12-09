@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:qso_scribe_app/src/data/app_database.dart';
+import 'package:qso_scribe_app/src/data/import_repository.dart';
 import 'package:qso_scribe_app/src/data/logbook_upload_repository.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
@@ -179,10 +180,39 @@ void main() {
     );
   });
 
+  test('import save and history link commit together exactly once', () async {
+    await _withRealRepository((repository, database) async {
+      final imports = ImportRepository(database);
+      final draft = _draftWithTranscriptTimeline();
+      final job = await imports.createJob(sourceType: ImportSourceType.text);
+      await imports.updateJob(id: job.id, status: ImportJobStatus.reviewing);
+
+      await expectLater(
+        repository.saveImportedQso(draft, 'missing-import'),
+        throwsStateError,
+      );
+      expect(await repository.listQsos(), isEmpty);
+
+      final id = await repository.saveImportedQso(draft, job.id);
+      final savedJob = (await imports.findJob(job.id))!;
+      expect(savedJob.status, ImportJobStatus.completed);
+      expect(savedJob.generatedQsoId, id);
+      expect((await repository.findQso(id))?.status, LogStatus.needsReview);
+
+      await imports.cancelReview(job.id);
+      await expectLater(
+        repository.saveImportedQso(draft, job.id),
+        throwsStateError,
+      );
+      expect((await repository.listQsos()).map((qso) => qso.id), [id]);
+      expect((await imports.findJob(job.id))?.generatedQsoId, id);
+    });
+  });
+
   test(
     'transcript timeline survives repository round trip and audio deletion',
     () async {
-      await _withRealRepository((repository) async {
+      await _withRealRepository((repository, _) async {
         final id = await repository.saveQso(_draftWithTranscriptTimeline());
 
         var reloaded = await repository.findQso(id);
@@ -228,7 +258,7 @@ void main() {
   test(
     'deleting and restoring raw transcript also deletes and restores segments',
     () async {
-      await _withRealRepository((repository) async {
+      await _withRealRepository((repository, _) async {
         final original = _draftWithTranscriptTimeline();
         final id = await repository.saveQso(original);
 
@@ -252,7 +282,7 @@ void main() {
   );
 
   test('clear all raw transcripts removes segments without raw text', () async {
-    await _withRealRepository((repository) async {
+    await _withRealRepository((repository, _) async {
       final id = await repository.saveQso(
         _draftWithTranscriptTimeline().copyWith(rawTranscript: ''),
       );
@@ -270,7 +300,7 @@ void main() {
   test(
     'incomplete transcript timeline is rejected without replacing data',
     () async {
-      await _withRealRepository((repository) async {
+      await _withRealRepository((repository, _) async {
         final original = _draftWithTranscriptTimeline();
         final id = await repository.saveQso(original);
         final incomplete = original.copyWith(
@@ -308,7 +338,7 @@ void main() {
 }
 
 Future<void> _withRealRepository(
-  Future<void> Function(QsoRepository repository) body,
+  Future<void> Function(QsoRepository repository, AppDatabase database) body,
 ) async {
   final tempDir = await Directory.systemTemp.createTemp(
     'qso_scribe_transcript_repository_',
@@ -318,7 +348,7 @@ Future<void> _withRealRepository(
   try {
     final appDatabase = AppDatabase(databasePath: databasePath);
     opened = await appDatabase.instance;
-    await body(QsoRepository(appDatabase));
+    await body(QsoRepository(appDatabase), appDatabase);
   } finally {
     await opened?.close();
     await tempDir.delete(recursive: true);

@@ -806,12 +806,6 @@ abstract class AppLocalizations {
   /// **'Import job created'**
   String get importJobCreated;
 
-  /// No description provided for @importJobCompleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Text import created a QSO for review'**
-  String get importJobCompleted;
-
   /// No description provided for @noImportJobs.
   ///
   /// In en, this message translates to:
@@ -2316,17 +2310,131 @@ abstract class AppLocalizations {
   /// **'FMO records are available as CSV or transcript text.'**
   String get fmoAdifExcluded;
 
-  /// No description provided for @fmoSaveDraft.
-  ///
-  /// In en, this message translates to:
-  /// **'Save draft'**
-  String get fmoSaveDraft;
-
   /// No description provided for @fmoRadioFields.
   ///
   /// In en, this message translates to:
   /// **'Optional radio fields'**
   String get fmoRadioFields;
+
+  /// No description provided for @saveDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get saveDraft;
+
+  /// No description provided for @keepPendingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep pending review'**
+  String get keepPendingReview;
+
+  /// No description provided for @saveFailedQso.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed record'**
+  String get saveFailedQso;
+
+  /// No description provided for @savingQso.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get savingQso;
+
+  /// No description provided for @qsoConfirmRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the required fields and review the highlighted values to confirm.'**
+  String get qsoConfirmRequirements;
+
+  /// No description provided for @qsoSavedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as {status}'**
+  String qsoSavedAs(String status);
+
+  /// No description provided for @qsoSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this QSO. Try saving again.'**
+  String get qsoSaveFailed;
+
+  /// No description provided for @importDraftPrepared.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft ready for review. Save it to add it to Logs.'**
+  String get importDraftPrepared;
+
+  /// No description provided for @importCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled. No QSO was saved.'**
+  String get importCancelled;
+
+  /// No description provided for @importSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Logs'**
+  String get importSaved;
+
+  /// No description provided for @importNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'No QSO was saved'**
+  String get importNotSaved;
+
+  /// No description provided for @importHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing failed. No QSO was saved.'**
+  String get importHistoryFailed;
+
+  /// No description provided for @importManualReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic processing failed. You can enter or correct the fields manually.'**
+  String get importManualReview;
+
+  /// No description provided for @importPreparationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare the import. Try importing again.'**
+  String get importPreparationFailed;
+
+  /// No description provided for @importHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load import history.'**
+  String get importHistoryLoadFailed;
+
+  /// No description provided for @clearLogSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearLogSearch;
+
+  /// No description provided for @removeLogFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove filter: {filter}'**
+  String removeLogFilter(String filter);
+
+  /// No description provided for @logCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 QSO} other{{count} QSOs}}'**
+  String logCount(int count);
+
+  /// No description provided for @reviewSourceExcerpt.
+  ///
+  /// In en, this message translates to:
+  /// **'Source excerpt: {excerpt}'**
+  String reviewSourceExcerpt(String excerpt);
+
+  /// No description provided for @logLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load QSO logs.'**
+  String get logLoadFailed;
 }
 
 class _AppLocalizationsDelegate

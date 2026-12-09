@@ -77,6 +77,19 @@ class ImportRepository {
     }, where: "raw_text IS NOT NULL AND raw_text != ''");
   }
 
+  Future<void> cancelReview(String id) async {
+    final db = await _database.instance;
+    await db.update(
+      'import_jobs',
+      {
+        'status': encodeImportJobStatus(ImportJobStatus.cancelled),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'id = ? AND status = ? AND generated_qso_id IS NULL',
+      whereArgs: [id, encodeImportJobStatus(ImportJobStatus.reviewing)],
+    );
+  }
+
   Future<void> clearRawText(String id) async {
     final db = await _database.instance;
     await db.update(

@@ -97,7 +97,12 @@ class QsoRepository {
     );
   }
 
-  Future<String> saveQso(QsoDraft qso) async {
+  Future<String> saveQso(QsoDraft qso) => _saveQso(qso);
+
+  Future<String> saveImportedQso(QsoDraft qso, String importJobId) =>
+      _saveQso(qso, importJobId: importJobId);
+
+  Future<String> _saveQso(QsoDraft qso, {String? importJobId}) async {
     if ((qso.status == LogStatus.confirmed ||
             qso.status == LogStatus.exported) &&
         !qso.hasRequiredFields) {
@@ -113,64 +118,81 @@ class QsoRepository {
     final now = DateTime.now().toUtc().toIso8601String();
     final id = qso.id ?? newLocalId('qso');
     await db.transaction((txn) async {
-      if (qso.id == null) {
-        await txn.insert('qso_logs', _encodeQso(qso, id: id, timestamp: now));
-        await _replaceTranscriptSegments(
-          txn,
-          qsoId: id,
-          segments: qso.transcriptSegments,
-          timestamp: now,
+      await _writeQso(txn, qso, id, now);
+      if (importJobId != null) {
+        final attached = await txn.update(
+          'import_jobs',
+          {
+            'status': encodeImportJobStatus(ImportJobStatus.completed),
+            'generated_qso_id': id,
+            'error_message': null,
+            'updated_at': now,
+          },
+          where: 'id = ? AND status = ? AND generated_qso_id IS NULL',
+          whereArgs: [
+            importJobId,
+            encodeImportJobStatus(ImportJobStatus.reviewing),
+          ],
         );
-        return;
+        if (attached != 1) throw StateError('import_job_not_in_review');
       }
+    });
+    return id;
+  }
 
-      final rows = await txn.query(
-        'qso_logs',
-        where: 'id = ?',
-        whereArgs: [id],
-        limit: 1,
-      );
-      if (rows.isEmpty) {
-        await txn.insert('qso_logs', _encodeQso(qso, id: id, timestamp: now));
-        await _replaceTranscriptSegments(
-          txn,
-          qsoId: id,
-          segments: qso.transcriptSegments,
-          timestamp: now,
-        );
-        return;
-      }
-
-      final existing = decodeQsoRow(rows.single);
-      final encoded = _encodeQso(
-        qso,
-        id: id,
-        timestamp: now,
-        createdAt: rows.single['created_at'] as String,
-      );
-      await txn.update('qso_logs', encoded, where: 'id = ?', whereArgs: [id]);
+  Future<void> _writeQso(
+    Transaction txn,
+    QsoDraft qso,
+    String id,
+    String now,
+  ) async {
+    final rows = qso.id == null
+        ? const <Map<String, Object?>>[]
+        : await txn.query(
+            'qso_logs',
+            where: 'id = ?',
+            whereArgs: [id],
+            limit: 1,
+          );
+    if (rows.isEmpty) {
+      await txn.insert('qso_logs', _encodeQso(qso, id: id, timestamp: now));
       await _replaceTranscriptSegments(
         txn,
         qsoId: id,
         segments: qso.transcriptSegments,
         timestamp: now,
       );
-      if (toAdifRecord(existing) != toAdifRecord(decodeQsoRow(encoded))) {
-        await txn.update(
-          'logbook_uploads',
-          {
-            'status': encodeLogbookUploadStatus(LogbookUploadStatus.stale),
-            'updated_at': now,
-          },
-          where: 'qso_id = ? AND status = ?',
-          whereArgs: [
-            id,
-            encodeLogbookUploadStatus(LogbookUploadStatus.succeeded),
-          ],
-        );
-      }
-    });
-    return id;
+      return;
+    }
+
+    final existing = decodeQsoRow(rows.single);
+    final encoded = _encodeQso(
+      qso,
+      id: id,
+      timestamp: now,
+      createdAt: rows.single['created_at'] as String,
+    );
+    await txn.update('qso_logs', encoded, where: 'id = ?', whereArgs: [id]);
+    await _replaceTranscriptSegments(
+      txn,
+      qsoId: id,
+      segments: qso.transcriptSegments,
+      timestamp: now,
+    );
+    if (toAdifRecord(existing) != toAdifRecord(decodeQsoRow(encoded))) {
+      await txn.update(
+        'logbook_uploads',
+        {
+          'status': encodeLogbookUploadStatus(LogbookUploadStatus.stale),
+          'updated_at': now,
+        },
+        where: 'qso_id = ? AND status = ?',
+        whereArgs: [
+          id,
+          encodeLogbookUploadStatus(LogbookUploadStatus.succeeded),
+        ],
+      );
+    }
   }
 
   Future<void> clearAudioPath(String id) async {

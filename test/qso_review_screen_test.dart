@@ -11,6 +11,141 @@ import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets('review saves the stated unfinished status and retries errors', (
+    tester,
+  ) async {
+    final repository = _CapturingQsoRepository()..failNextSave = true;
+    final logs = [
+      _unfinishedDraft('pending', LogStatus.needsReview),
+      _unfinishedDraft('draft', LogStatus.draft),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appSettingsProvider.overrideWith(_TestAppSettingsNotifier.new),
+          stationEquipmentProvider.overrideWith(
+            _EmptyStationEquipmentNotifier.new,
+          ),
+          qsoRepositoryProvider.overrideWithValue(repository),
+          qrzUploadProvider.overrideWith((ref, id) async => null),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Column(
+                children: [
+                  for (final log in logs)
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<LogStatus>(
+                          builder: (_) => QsoReviewScreen(draft: log),
+                        ),
+                      ),
+                      child: Text(log.id!),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('pending'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm and save'), findsNothing);
+    final keep = find.text('Keep pending review');
+    await tester.tap(keep);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not save this QSO. Try saving again.'),
+      findsOneWidget,
+    );
+    expect(repository.saved, isNull);
+    expect(find.byType(QsoReviewScreen), findsOneWidget);
+    await tester.tap(keep);
+    await tester.pumpAndSettle();
+    expect(find.byType(QsoReviewScreen), findsNothing);
+    expect(repository.saved?.status, LogStatus.needsReview);
+    expect(repository.saved?.callsign.reviewed, isFalse);
+
+    await tester.tap(find.text('draft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save draft'));
+    await tester.pumpAndSettle();
+    expect(repository.saved?.status, LogStatus.draft);
+  });
+
+  testWidgets(
+    'dark review field borders and keyboard reachability meet the minimums',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 740);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appSettingsProvider.overrideWith(_TestAppSettingsNotifier.new),
+            stationEquipmentProvider.overrideWith(
+              _EmptyStationEquipmentNotifier.new,
+            ),
+            qrzUploadProvider.overrideWith((ref, id) async => null),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            theme: buildAppTheme(Brightness.dark),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: QsoReviewScreen(
+              draft: _unfinishedDraft('pending', LogStatus.needsReview),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final callsign = find.byType(TextFormField).first;
+      final theme = Theme.of(tester.element(callsign));
+      final overlay = theme.colorScheme.secondaryContainer;
+      expect(
+        theme.inputDecorationTheme.enabledBorder?.borderSide.color,
+        darkReviewFieldOutline,
+      );
+      for (final border in [
+        theme.inputDecorationTheme.enabledBorder!,
+        theme.inputDecorationTheme.focusedBorder!,
+        theme.inputDecorationTheme.errorBorder!,
+        theme.inputDecorationTheme.focusedErrorBorder!,
+      ]) {
+        final foreground = border.borderSide.color.computeLuminance();
+        final background = overlay.computeLuminance();
+        expect(
+          (foreground + 0.05) / (background + 0.05),
+          greaterThanOrEqualTo(3),
+        );
+      }
+
+      await tester.showKeyboard(callsign);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 315);
+      await tester.pumpAndSettle();
+      final keep = find.text('Keep pending review').hitTestable();
+      expect(keep, findsOneWidget);
+      expect(tester.getRect(keep).bottom, lessThan(740 - 315));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('FMO review confirms a callsign and saves without RF fields', (
     tester,
   ) async {
@@ -103,6 +238,7 @@ void main() {
         ],
         child: MaterialApp(
           locale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light),
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
@@ -132,6 +268,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.saved?.callsign.reviewed, isTrue);
+    expect(repository.saved?.status, LogStatus.confirmed);
     expect(repository.saved?.callsign.userEdited, isFalse);
     expect(repository.saved?.callsign.confidence, 0.6);
     expect(
@@ -169,6 +306,7 @@ void main() {
         ],
         child: MaterialApp(
           locale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light),
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
@@ -182,7 +320,27 @@ void main() {
     );
     await tester.pump();
 
-    await tester.enterText(find.byType(TextFormField).first, 'N0CALL');
+    final callsign = find.byType(TextFormField).first;
+    await tester.showKeyboard(callsign);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'N',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+    );
+    await tester.pump();
+    final editable = find.descendant(
+      of: callsign,
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'N0CALL',
+        selection: TextSelection.collapsed(offset: 6),
+      ),
+    );
+    await tester.pump();
     await tester.tap(find.text('Confirm and save'));
     await tester.pumpAndSettle();
 
@@ -220,6 +378,7 @@ void main() {
         ],
         child: MaterialApp(
           locale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light),
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
@@ -298,6 +457,7 @@ void main() {
         ],
         child: MaterialApp(
           locale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light),
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
@@ -348,9 +508,14 @@ class _CapturingQsoRepository extends QsoRepository {
   _CapturingQsoRepository() : super(AppDatabase());
 
   QsoDraft? saved;
+  bool failNextSave = false;
 
   @override
   Future<String> saveQso(QsoDraft qso) async {
+    if (failNextSave) {
+      failNextSave = false;
+      throw StateError('AUDIT_SAVE_FAILURE');
+    }
     saved = qso.copyWith(id: qso.id ?? 'qso-test');
     return saved!.id!;
   }
@@ -359,3 +524,15 @@ class _CapturingQsoRepository extends QsoRepository {
   Future<List<QsoDraft>> listQsos([QsoQuery query = const QsoQuery()]) async =>
       [?saved];
 }
+
+QsoDraft _unfinishedDraft(String id, LogStatus status) => QsoDraft(
+  id: id,
+  callsign: const QsoField(value: 'N0AUDIT', confidence: 0.6),
+  dateTime: QsoField(value: DateTime(2026, 7, 22, 10)),
+  band: const QsoField(value: '20m'),
+  frequency: const QsoField(value: '14.250'),
+  mode: const QsoField(value: 'SSB'),
+  sentRst: const QsoField(value: '59'),
+  receivedRst: const QsoField(value: ''),
+  status: status,
+);

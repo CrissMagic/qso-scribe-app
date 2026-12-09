@@ -363,9 +363,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importJobCreated => '导入任务已创建';
 
   @override
-  String get importJobCompleted => '文本补录已生成待确认 QSO';
-
-  @override
   String get noImportJobs => '暂无导入任务';
 
   @override
@@ -1130,8 +1127,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fmoAdifExcluded => 'FMO 记录可导出为 CSV 或原始转写文本。';
 
   @override
-  String get fmoSaveDraft => '保存草稿';
+  String get fmoRadioFields => '频率、模式与 RST（选填）';
 
   @override
-  String get fmoRadioFields => '频率、模式与 RST（选填）';
+  String get saveDraft => '保存草稿';
+
+  @override
+  String get keepPendingReview => '保留待确认';
+
+  @override
+  String get saveFailedQso => '保存失败记录';
+
+  @override
+  String get savingQso => '正在保存…';
+
+  @override
+  String get qsoConfirmRequirements => '填齐必填字段，并复核高亮字段后即可确认。';
+
+  @override
+  String qsoSavedAs(String status) {
+    return '已保存为$status';
+  }
+
+  @override
+  String get qsoSaveFailed => '无法保存这条 QSO。请重试保存。';
+
+  @override
+  String get importDraftPrepared => '草稿已准备，保存后会加入日志。';
+
+  @override
+  String get importCancelled => '已取消，未保存 QSO。';
+
+  @override
+  String get importSaved => '已保存到日志';
+
+  @override
+  String get importNotSaved => '未保存 QSO';
+
+  @override
+  String get importHistoryFailed => '处理失败，未保存 QSO。';
+
+  @override
+  String get importManualReview => '自动处理失败。你可以手动填写或修正字段。';
+
+  @override
+  String get importPreparationFailed => '无法准备导入。请重试导入。';
+
+  @override
+  String get importHistoryLoadFailed => '无法加载导入历史。';
+
+  @override
+  String get clearLogSearch => '清除搜索';
+
+  @override
+  String removeLogFilter(String filter) {
+    return '移除筛选：$filter';
+  }
+
+  @override
+  String logCount(int count) {
+    return '$count 条 QSO';
+  }
+
+  @override
+  String reviewSourceExcerpt(String excerpt) {
+    return '来源片段：$excerpt';
+  }
+
+  @override
+  String get logLoadFailed => '无法加载 QSO 日志。';
 }

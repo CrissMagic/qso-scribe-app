@@ -21,6 +21,7 @@ import '../state/app_state.dart';
 import 'band_colors.dart';
 import 'theme.dart';
 
+part 'import_screen.dart';
 part 'model_settings_screens.dart';
 
 extension L10nX on BuildContext {
@@ -660,11 +661,14 @@ Future<void> _handleCompletedQso(
     ),
   );
   if (reviewNow == true && context.mounted) {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final savedStatus = await Navigator.of(context).push(
+      MaterialPageRoute<LogStatus>(
         builder: (_) => QsoReviewScreen(draft: draft, recordInSession: true),
       ),
     );
+    if (savedStatus != null && context.mounted) {
+      ref.read(qsoCaptureProvider.notifier).clearCompletedQso();
+    }
   }
 }
 
@@ -946,7 +950,7 @@ class _CurrentSessionCard extends StatelessWidget {
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
+                    MaterialPageRoute<LogStatus>(
                       builder: (_) =>
                           QsoReviewScreen(draft: qso, recordInSession: true),
                     ),
@@ -1065,12 +1069,28 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
   }
 
   void _clearLogFilters() {
+    _searchDebounce?.cancel();
     _searchController.clear();
     setState(() {
       _status = null;
       _band = null;
       _mode = null;
     });
+  }
+
+  Widget _activeFilter(
+    _FilterDimension dimension,
+    String value,
+    VoidCallback clear,
+  ) {
+    final label = '${_dimensionLabel(context, dimension)} · $value';
+    return ActionChip(
+      avatar: const Icon(Icons.close, size: 16),
+      label: Text(label, semanticsLabel: context.l10n.removeLogFilter(label)),
+      onPressed: () => setState(clear),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
+    );
   }
 
   @override
@@ -1108,11 +1128,20 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
             return _dateDesc ? tb.compareTo(ta) : ta.compareTo(tb);
           });
           final dimensionChips = _buildDimensionChips(context, allLogs);
+          final activeFilters = [
+            if (_status case final status?)
+              _activeFilter(
+                _FilterDimension.status,
+                _statusLabel(context, status),
+                () => _status = null,
+              ),
+            if (_band case final band?)
+              _activeFilter(_FilterDimension.band, band, () => _band = null),
+            if (_mode case final mode?)
+              _activeFilter(_FilterDimension.mode, mode, () => _mode = null),
+          ];
           return RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(qsoLogProvider);
-              await ref.read(qsoLogProvider.future);
-            },
+            onRefresh: () => ref.read(qsoLogProvider.notifier).refresh(),
             child: CustomScrollView(
               slivers: [
                 SliverPadding(
@@ -1128,9 +1157,11 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(Icons.clear),
+                                    tooltip: l10n.clearLogSearch,
                                     onPressed: () {
+                                      _searchDebounce?.cancel();
                                       _searchController.clear();
-                                      _onSearchChanged('');
+                                      setState(() {});
                                     },
                                   )
                                 : null,
@@ -1139,15 +1170,21 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                         ),
                         const SizedBox(height: 8),
                         SizedBox(
-                          height: AppLayout.controlHeight,
+                          height:
+                              AppLayout.controlHeight +
+                              (MediaQuery.textScalerOf(
+                                        context,
+                                      ).scale(AppTypeScale.supporting) -
+                                      AppTypeScale.supporting)
+                                  .clamp(0.0, double.infinity),
                           child: Row(
                             children: [
-                              SizedBox(
-                                width: AppLayout.controlHeight,
+                              SizedBox.square(
+                                dimension: AppLayout.controlHeight,
                                 child: IconButton(
                                   tooltip: l10n.filter,
                                   padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.compact,
+                                  visualDensity: VisualDensity.standard,
                                   icon: const Icon(Icons.filter_list, size: 20),
                                   onPressed: _cycleFilterDimension,
                                 ),
@@ -1155,6 +1192,7 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                               const SizedBox(width: 4),
                               Expanded(
                                 child: ListView(
+                                  key: ValueKey(_dimension),
                                   scrollDirection: Axis.horizontal,
                                   children: dimensionChips,
                                 ),
@@ -1166,6 +1204,9 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                         Row(
                           children: [
                             ActionChip(
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              visualDensity: VisualDensity.standard,
                               label: Text(
                                 '${l10n.sortDate} ${_dateDesc ? '↓' : '↑'}',
                               ),
@@ -1176,9 +1217,7 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                             Expanded(
                               child: Text(
                                 '${_dimensionLabel(context, _dimension)} · '
-                                '${filteredLogs.length} ${l10n.qsoCountUnit}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                '${l10n.logCount(filteredLogs.length)}',
                                 textAlign: TextAlign.end,
                                 style: Theme.of(context).textTheme.appMetadata
                                     .copyWith(
@@ -1190,6 +1229,14 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                             ),
                           ],
                         ),
+                        if (activeFilters.isNotEmpty)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Wrap(
+                              spacing: AppLayout.smallGap,
+                              children: activeFilters,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -1244,12 +1291,21 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
             ),
           );
         },
-        error: (error, stackTrace) => Center(
-          child: _PlaceholderCard(
-            title: l10n.failed,
-            text: error.toString(),
-            icon: Icons.error_outline,
-          ),
+        error: (_, _) => ListView(
+          padding: const EdgeInsets.all(AppLayout.gutter),
+          children: [
+            _PlaceholderCard(
+              title: l10n.failed,
+              text: l10n.logLoadFailed,
+              icon: Icons.error_outline,
+            ),
+            const SizedBox(height: AppLayout.groupGap),
+            OutlinedButton.icon(
+              onPressed: () => ref.invalidate(qsoLogProvider),
+              icon: const Icon(Icons.refresh),
+              label: Text(l10n.retry),
+            ),
+          ],
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
       ),
@@ -1339,170 +1395,11 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
         label: Text(label),
         selected: selected,
         onSelected: (_) => onSelected(),
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
       ),
     );
   }
-}
-
-class ImportScreen extends ConsumerWidget {
-  const ImportScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final jobsState = ref.watch(importJobsProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.import)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _ActionCard(
-            icon: Icons.audio_file,
-            title: l10n.importAudio,
-            subtitle: l10n.importAudioDesc,
-            onTap: () async {
-              final result = await FilePicker.platform.pickFiles(
-                type: FileType.custom,
-                allowedExtensions: [
-                  'wav',
-                  'm4a',
-                  'mp3',
-                  'pcm',
-                  'flac',
-                  'ogg',
-                  'opus',
-                  'aac',
-                  'amr',
-                  'webm',
-                ],
-              );
-              final path = result?.files.single.path;
-              if (path == null) {
-                return;
-              }
-              if (!context.mounted) {
-                return;
-              }
-              // 校验音频格式是否与当前 ASR 模型兼容
-              final formatOk = await _validateImportFormat(context, ref, path);
-              if (!formatOk || !context.mounted) {
-                return;
-              }
-              try {
-                final importDraft = await ref
-                    .read(importJobsProvider.notifier)
-                    .prepareAudioImport(path);
-                if (context.mounted) {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => QsoReviewScreen(
-                        draft: importDraft.draft,
-                        importJobId: importDraft.jobId,
-                      ),
-                    ),
-                  );
-                }
-              } catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        '${l10n.failed}: ${_errorLabel(context, '$error')}',
-                      ),
-                      backgroundColor: Theme.of(context).colorScheme.error,
-                    ),
-                  );
-                }
-              } finally {
-                ref.invalidate(importJobsProvider);
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          _ActionCard(
-            icon: Icons.text_snippet,
-            title: l10n.importText,
-            subtitle: l10n.importTextDesc,
-            onTap: () async {
-              final text = await _showImportTextDialog(context);
-              if (text == null || text.trim().isEmpty) {
-                return;
-              }
-              final importDraft = await ref
-                  .read(importJobsProvider.notifier)
-                  .prepareTextImport(text);
-              if (context.mounted) {
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => QsoReviewScreen(
-                      draft: importDraft.draft,
-                      importJobId: importDraft.jobId,
-                    ),
-                  ),
-                );
-              }
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.importJobCompleted)),
-                );
-              }
-            },
-          ),
-          const SizedBox(height: 24),
-          Text(
-            l10n.recentImports,
-            style: Theme.of(context).textTheme.appSectionTitle,
-          ),
-          const SizedBox(height: 12),
-          ...jobsState.when(
-            data: (jobs) => [
-              if (jobs.isEmpty)
-                _PlaceholderCard(
-                  title: l10n.recentImports,
-                  text: l10n.noImportJobs,
-                  icon: Icons.info_outline,
-                ),
-              for (final job in jobs) _ImportItem(job: job),
-            ],
-            error: (error, stackTrace) => [
-              _PlaceholderCard(
-                title: l10n.failed,
-                text: error.toString(),
-                icon: Icons.error_outline,
-              ),
-            ],
-            loading: () => const [Center(child: CircularProgressIndicator())],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-Future<String?> _showImportTextDialog(BuildContext context) async {
-  final controller = TextEditingController();
-  final l10n = context.l10n;
-  return showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(l10n.importText),
-      content: TextField(
-        controller: controller,
-        maxLines: 8,
-        decoration: InputDecoration(hintText: l10n.rawTranscript),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(controller.text),
-          child: Text(l10n.import),
-        ),
-      ],
-    ),
-  );
 }
 
 class ExportScreen extends ConsumerStatefulWidget {
@@ -3314,7 +3211,7 @@ class QsoReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
-  late LogStatus status = widget.draft.status;
+  LogStatus get status => _baseDraft.status;
   late QsoDraft _baseDraft;
   final Set<QsoFieldKey> _editedFields = {};
   final Set<QsoFieldKey> _reviewedFields = {};
@@ -3342,7 +3239,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   String? _audioPlaybackError;
   bool _retrying = false;
   bool _qrzUploading = false;
-  bool _savingFmo = false;
+  bool _saving = false;
+  String? _saveError;
   late final Future<void> Function() _stopAudioPlayback;
 
   @override
@@ -3395,7 +3293,12 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final l10n = context.l10n;
     final qsoId = _baseDraft.id;
     final current = _buildDraft();
-    final uploadHasUnreviewedFields = current.hasUnreviewedFields;
+    final busy = _saving || _retrying || _qrzUploading;
+    final frequencyError = _frequencyErrorText(_frequencyController.text, l10n);
+    final canConfirm =
+        current.hasRequiredFields &&
+        !current.hasUnreviewedFields &&
+        frequencyError == null;
     final uploadHasEligibleStatus =
         status == LogStatus.confirmed || status == LogStatus.exported;
     final fmo = _baseDraft.isFmo;
@@ -3405,43 +3308,27 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         ? null
         : ref.watch(qrzUploadProvider(qsoId));
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.qsoReview)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+    final form = IgnorePointer(
+      ignoring: busy,
+      child: ListView(
+        padding: const EdgeInsets.all(AppLayout.gutter),
         children: [
-          if (fmo || status == LogStatus.exported)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: _StatusChip(status: status),
-            )
-          else
-            DropdownButtonFormField<LogStatus>(
-              initialValue: status,
-              decoration: InputDecoration(labelText: l10n.status),
-              items: [
-                if (status == LogStatus.failed)
-                  DropdownMenuItem(
-                    value: LogStatus.failed,
-                    enabled: false,
-                    child: Text(_statusLabel(context, LogStatus.failed)),
-                  ),
-                for (final editableStatus in const [
-                  LogStatus.draft,
-                  LogStatus.needsReview,
-                  LogStatus.confirmed,
-                ])
-                  DropdownMenuItem(
-                    value: editableStatus,
-                    child: Text(_statusLabel(context, editableStatus)),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => status = value);
-                }
-              },
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _StatusChip(status: status),
+              if (widget.importJobId != null && _baseDraft.errorMessage == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppLayout.smallGap),
+                  child: Text(l10n.importDraftPrepared),
+                ),
+              if (!canConfirm && !uploadHasEligibleStatus)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppLayout.smallGap),
+                  child: Text(l10n.qsoConfirmRequirements),
+                ),
+            ],
+          ),
           // 失败状态：错误卡片 + 重试按钮
           if (status == LogStatus.failed) ...[
             const SizedBox(height: 12),
@@ -3473,7 +3360,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     if (_baseDraft.errorMessage != null) ...[
                       const SizedBox(height: 8),
                       Text(
-                        _errorLabel(context, _baseDraft.errorMessage!),
+                        widget.importJobId != null
+                            ? l10n.importManualReview
+                            : _errorLabel(context, _baseDraft.errorMessage!),
                         style: Theme.of(context).textTheme.appSupporting
                             .copyWith(
                               color: Theme.of(
@@ -3484,7 +3373,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     ],
                     const SizedBox(height: 12),
                     FilledButton.tonalIcon(
-                      onPressed: _retrying ? null : _retryFinishQso,
+                      onPressed: busy || _audioPath == null
+                          ? null
+                          : _retryFinishQso,
                       icon: _retrying
                           ? const SizedBox(
                               width: 16,
@@ -3504,7 +3395,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
             const SizedBox(height: 12),
             _PlaceholderCard(
               title: l10n.needsReview,
-              text: _errorLabel(context, _baseDraft.errorMessage!),
+              text: widget.importJobId != null
+                  ? l10n.importManualReview
+                  : _errorLabel(context, _baseDraft.errorMessage!),
               icon: Icons.info_outline,
             ),
           ],
@@ -3525,11 +3418,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                         : entry?.errorMessage ?? entry?.remoteId,
                     busy: _qrzUploading,
                     enabled:
-                        !_qrzUploading &&
+                        !busy &&
                         entry?.status != LogbookUploadStatus.succeeded &&
                         entry?.status != LogbookUploadStatus.stale &&
                         uploadHasEligibleStatus &&
-                        !uploadHasUnreviewedFields,
+                        canConfirm,
                     disabledReason:
                         entry?.status == LogbookUploadStatus.succeeded
                         ? l10n.uploadSucceeded
@@ -3537,9 +3430,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                         ? l10n.logbookUploadStale
                         : !uploadHasEligibleStatus
                         ? l10n.confirmBeforeUpload
-                        : uploadHasUnreviewedFields
+                        : !current.hasRequiredFields
+                        ? l10n.requiredFieldsMissing
+                        : current.hasUnreviewedFields
                         ? l10n.unreviewedFieldsRemain
-                        : null,
+                        : frequencyError,
                     onUpload: _uploadToQrz,
                   ),
                   error: (error, stackTrace) => _UpdateStatusRow(
@@ -3794,84 +3689,69 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: fmo
-              ? OverflowBar(
-                  alignment: MainAxisAlignment.end,
-                  spacing: 8,
-                  overflowSpacing: 8,
-                  children: [
-                    OutlinedButton(
-                      onPressed:
-                          _savingFmo ||
-                              _retrying ||
-                              status == LogStatus.confirmed ||
-                              status == LogStatus.exported
-                          ? null
-                          : () => _saveFmoReview(confirmed: false),
-                      child: Text(l10n.fmoSaveDraft),
-                    ),
-                    FilledButton(
-                      onPressed:
-                          _savingFmo ||
-                              _retrying ||
-                              !current.hasRequiredFields ||
-                              current.hasUnreviewedFields
-                          ? null
-                          : () => _saveFmoReview(confirmed: true),
-                      child: Text(l10n.confirmAndSave),
-                    ),
-                  ],
-                )
-              : FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(
-                      AppLayout.primaryActionHeight,
-                    ),
-                  ),
-                  onPressed: () async {
-                    if (!_validateFrequency(l10n)) {
-                      return;
-                    }
-                    final updated = _buildDraft();
-                    if ((status == LogStatus.confirmed ||
-                            status == LogStatus.exported) &&
-                        !updated.hasRequiredFields) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.requiredFieldsMissing)),
-                      );
-                      return;
-                    }
-                    if ((status == LogStatus.confirmed ||
-                            status == LogStatus.exported) &&
-                        updated.hasUnreviewedFields) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.unreviewedFieldsRemain)),
-                      );
-                      return;
-                    }
-                    final log = ref.read(qsoLogProvider.notifier);
-                    final id = widget.recordInSession
-                        ? await log.saveAndRecordInSession(updated)
-                        : await log.save(updated);
-                    final importJobId = widget.importJobId;
-                    if (importJobId != null) {
-                      await ref
-                          .read(importJobsProvider.notifier)
-                          .attachGeneratedQso(
-                            importJobId: importJobId,
-                            qsoId: id,
-                          );
-                    }
-                    if (context.mounted) {
-                      Navigator.of(context).pop();
-                    }
-                  },
-                  icon: const Icon(Icons.save),
-                  label: Text(l10n.confirmAndSave),
+    );
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.qsoReview)),
+        body: Column(
+          children: [
+            Expanded(child: form),
+            _buildSaveActions(busy: busy, canConfirm: canConfirm),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSaveActions({required bool busy, required bool canConfirm}) {
+    final l10n = context.l10n;
+    final keepLabel = switch (status) {
+      LogStatus.draft => l10n.saveDraft,
+      LogStatus.needsReview => l10n.keepPendingReview,
+      LogStatus.failed => l10n.saveFailedQso,
+      LogStatus.confirmed || LogStatus.exported => null,
+    };
+    final showConfirm = canConfirm || keepLabel == null || _baseDraft.isFmo;
+    final primaryLabel = showConfirm ? l10n.confirmAndSave : keepLabel;
+    final primaryStatus = showConfirm ? LogStatus.confirmed : status;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(AppLayout.gutter),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_saveError case final error?) ...[
+              Semantics(liveRegion: true, child: Text(error)),
+              const SizedBox(height: AppLayout.smallGap),
+            ],
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(
+                  AppLayout.primaryActionHeight,
                 ),
+              ),
+              onPressed: busy || (showConfirm && !canConfirm)
+                  ? null
+                  : () => _saveReview(primaryStatus),
+              icon: _saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save),
+              label: Text(_saving ? l10n.savingQso : primaryLabel),
+            ),
+            if (showConfirm && keepLabel != null) ...[
+              const SizedBox(height: AppLayout.smallGap),
+              OutlinedButton(
+                onPressed: busy ? null : () => _saveReview(status),
+                child: Text(keepLabel),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -3979,33 +3859,41 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     ];
   }
 
-  Future<void> _saveFmoReview({required bool confirmed}) async {
+  Future<void> _saveReview(LogStatus targetStatus) async {
+    if (_saving || _qrzUploading || _retrying) return;
     final l10n = context.l10n;
-    if (_savingFmo || !_validateFrequency(l10n)) return;
-    final updated = _buildDraft().copyWith(
-      status: confirmed
-          ? LogStatus.confirmed
-          : status == LogStatus.failed
-          ? LogStatus.failed
-          : LogStatus.needsReview,
-    );
-    setState(() => _savingFmo = true);
+    if (!_validateFrequency(l10n)) {
+      setState(() => _saveError = l10n.invalidFrequency);
+      return;
+    }
+    final updated = _buildDraft().copyWith(status: targetStatus);
+    if (targetStatus == LogStatus.confirmed &&
+        (!updated.hasRequiredFields || updated.hasUnreviewedFields)) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _saveError = null;
+      _saving = true;
+    });
     try {
       final log = ref.read(qsoLogProvider.notifier);
-      if (widget.recordInSession) {
+      final importJobId = widget.importJobId;
+      if (importJobId != null) {
+        await log.saveImported(updated, importJobId);
+        ref.invalidate(importJobsProvider);
+      } else if (widget.recordInSession) {
         await log.saveAndRecordInSession(updated);
       } else {
         await log.save(updated);
       }
       if (!mounted) return;
-      Navigator.of(context).pop();
-    } catch (error) {
+      Navigator.of(context).pop(targetStatus);
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_errorLabel(context, error.toString()))),
-      );
+      setState(() => _saveError = l10n.qsoSaveFailed);
     } finally {
-      if (mounted) setState(() => _savingFmo = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -4015,6 +3903,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     setState(() {
       _editedFields.add(QsoFieldKey.frequency);
       _frequencyError = _frequencyErrorText(value, l10n);
+      _saveError = null;
       if (suggestedBand != null && _band == null) {
         _editedFields.add(QsoFieldKey.band);
         _band = suggestedBand;
@@ -4035,7 +3924,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       return null;
     }
     final parsed = double.tryParse(trimmed);
-    if (parsed == null || parsed < 0.1 || parsed > 30000) {
+    if (parsed == null || !parsed.isFinite || parsed < 0.1 || parsed > 30000) {
       return l10n.invalidFrequency;
     }
     return null;
@@ -4157,9 +4046,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   }
 
   void _markFieldEdited(QsoFieldKey key) {
-    if (_editedFields.add(key) || _baseDraft.isFmo) {
-      setState(() {});
-    }
+    setState(() => _editedFields.add(key));
   }
 
   void _markFieldReviewed(QsoFieldKey key) {
@@ -4206,6 +4093,13 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                           _baseDraft.fmoRelayName ?? _baseDraft.fmoRelayUid!,
                     ))
                 .copyWith(id: _baseDraft.id)
+          : widget.importJobId != null
+          ? await ref
+                .read(qsoIntakeServiceProvider)
+                .reviewDraftFromAudio(
+                  audioPath: _audioPath!,
+                  startedAt: _dateTime,
+                )
           : await ref
                 .read(qsoCaptureProvider.notifier)
                 .finishQso(
@@ -4216,10 +4110,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 );
       if (!mounted) return;
       setState(() {
-        _baseDraft = draft;
+        _baseDraft = draft.copyWith(id: _baseDraft.id);
+        _frequencyError = null;
+        _bandSuggested = false;
         _editedFields.clear();
         _reviewedFields.clear();
-        status = draft.status;
         _retrying = false;
         // 用重试结果更新字段
         _callsignController.text = draft.callsign.value;
@@ -4252,7 +4147,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
 
   Future<void> _uploadToQrz() async {
     final qsoId = widget.draft.id;
-    if (qsoId == null || _qrzUploading) {
+    if (qsoId == null || _qrzUploading || _saving || _retrying) {
       return;
     }
     final l10n = context.l10n;
@@ -4331,7 +4226,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         throw StateError('saved_qso_not_found');
       }
       if (mounted) {
-        setState(() => status = persisted.status);
+        setState(() {
+          _baseDraft = persisted;
+          _audioPath = persisted.audioPath;
+          _originalAudioDeleted = persisted.originalAudioDeleted;
+        });
       }
       final apiKey = await ref.read(settingsRepositoryProvider).loadQrzApiKey();
       if (apiKey.trim().isEmpty) {
@@ -5039,88 +4938,109 @@ class _LogListItem extends StatelessWidget {
       if (band.isNotEmpty) band,
       if (mode.isNotEmpty) mode,
     ].join(' · ');
+    final contact = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          log.callsign.value.isEmpty ? '—' : log.callsign.value,
+          style: theme.textTheme.appItemTitle.appMonospace,
+        ),
+        if (meta.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(meta, style: metadata),
+        ],
+        if (sent.isNotEmpty || received.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: AppLayout.smallGap,
+            runSpacing: 2,
+            children: [
+              Text(
+                '${l10n.sentRst} ${sent.isEmpty ? '—' : sent}',
+                style: metadata,
+              ),
+              Text(
+                '${l10n.receivedRst} ${received.isEmpty ? '—' : received}',
+                style: metadata,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+    final details = [
+      Semantics(
+        label: _statusLabel(context, log.status),
+        excludeSemantics: true,
+        child: _StatusChip(status: log.status),
+      ),
+      if (dateTime != null)
+        Text(
+          _formatLocalDateTime(dateTime),
+          style: theme.textTheme.appMicroLabel.appTabular.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+    ];
+
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => QsoReviewScreen(draft: log)),
-        ),
-        child: MergeSemantics(
-          child: IntrinsicHeight(
-            child: Row(
-              children: [
-                Container(width: 4, color: strip),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppLayout.gutter),
-                    child: Row(
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<LogStatus>(
+                builder: (_) => QsoReviewScreen(draft: log),
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(left: BorderSide(width: 4, color: strip)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppLayout.gutter + 4,
+                  AppLayout.gutter,
+                  AppLayout.gutter,
+                  AppLayout.gutter,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stack =
+                        constraints.maxWidth < 304 ||
+                        MediaQuery.textScalerOf(
+                              context,
+                            ).scale(AppTypeScale.supporting) >
+                            AppTypeScale.supporting * 1.2;
+                    if (stack) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          contact,
+                          const SizedBox(height: AppLayout.smallGap),
+                          Wrap(
+                            spacing: AppLayout.groupGap,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: details,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          flex: 4,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                log.callsign.value.isEmpty
-                                    ? '—'
-                                    : log.callsign.value,
-                                style: theme
-                                    .textTheme
-                                    .appSectionTitle
-                                    .appMonospace,
-                              ),
-                              if (meta.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(meta, style: metadata),
-                              ],
-                              if (sent.isNotEmpty || received.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: AppLayout.smallGap,
-                                  runSpacing: 2,
-                                  children: [
-                                    Text(
-                                      '${l10n.sentRst} ${sent.isEmpty ? '—' : sent}',
-                                      style: metadata,
-                                    ),
-                                    Text(
-                                      '${l10n.receivedRst} ${received.isEmpty ? '—' : received}',
-                                      style: metadata,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
+                        Expanded(child: contact),
                         const SizedBox(width: AppLayout.smallGap),
-                        Expanded(
-                          flex: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              _StatusChip(status: log.status),
-                              if (dateTime != null) ...[
-                                const SizedBox(height: AppLayout.smallGap),
-                                Text(
-                                  _formatLocalDateTime(dateTime),
-                                  textAlign: TextAlign.end,
-                                  style: theme
-                                      .textTheme
-                                      .appMicroLabel
-                                      .appTabular
-                                      .copyWith(color: colors.onSurfaceVariant),
-                                ),
-                              ],
-                            ],
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: details,
                         ),
                       ],
-                    ),
-                  ),
+                    );
+                  },
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -5645,64 +5565,6 @@ class _ProviderSummaryTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Icon(icon, size: 32),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
-      ),
-    );
-  }
-}
-
-class _ImportItem extends StatelessWidget {
-  const _ImportItem({required this.job});
-
-  final ImportJob job;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final fileName = job.sourcePath != null
-        ? p.basename(job.sourcePath!)
-        : l10n.importedText;
-    final details = [
-      _importSourceLabel(context, job.sourceType),
-      if (job.generatedQsoId != null)
-        '${l10n.generatedLog}: ${job.generatedQsoId}',
-      if (job.errorMessage != null)
-        '${l10n.errorDetail}: ${_errorLabel(context, job.errorMessage!)}',
-    ];
-    return ListTile(
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      title: Text(fileName),
-      subtitle: Text(details.join('\n')),
-      isThreeLine: details.length > 1,
-      trailing: Chip(label: Text(_importStatusLabel(context, job.status))),
     );
   }
 }
@@ -6540,7 +6402,8 @@ class _FieldReviewFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final source = sourceText?.trim();
     return Container(
       margin: const EdgeInsets.only(bottom: AppLayout.groupGap),
@@ -6553,11 +6416,24 @@ class _FieldReviewFrame extends StatelessWidget {
               borderRadius: AppLayout.panelRadius,
               border: Border.all(color: colors.secondary),
             )
-          : null,
+          : const BoxDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          child,
+          // Keep the input mounted when editing removes the review highlight.
+          Theme(
+            data: needsReview && colors.brightness == Brightness.dark
+                ? theme.copyWith(
+                    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                      enabledBorder: const OutlineInputBorder(
+                        borderRadius: AppLayout.controlRadius,
+                        borderSide: BorderSide(color: darkReviewFieldOutline),
+                      ),
+                    ),
+                  )
+                : theme,
+            child: child,
+          ),
           if (needsReview) ...[
             const SizedBox(height: 8),
             Text(
@@ -6569,7 +6445,7 @@ class _FieldReviewFrame extends StatelessWidget {
             if (source?.isNotEmpty == true) ...[
               const SizedBox(height: 4),
               Text(
-                '${context.l10n.sourceExcerpt}: $source',
+                context.l10n.reviewSourceExcerpt(source!),
                 style: Theme.of(context).textTheme.appSupporting.copyWith(
                   color: colors.onSecondaryContainer,
                 ),
@@ -6617,24 +6493,6 @@ List<FetchedProviderModel> _mergeFetchedModels(
     byId.putIfAbsent(model.id, () => model);
   }
   return byId.values.toList()..sort((a, b) => a.id.compareTo(b.id));
-}
-
-String _importStatusLabel(BuildContext context, ImportJobStatus status) {
-  final l10n = context.l10n;
-  return switch (status) {
-    ImportJobStatus.pending => l10n.pending,
-    ImportJobStatus.processing => l10n.processing,
-    ImportJobStatus.completed => l10n.completed,
-    ImportJobStatus.failed => l10n.failed,
-  };
-}
-
-String _importSourceLabel(BuildContext context, ImportSourceType sourceType) {
-  final l10n = context.l10n;
-  return switch (sourceType) {
-    ImportSourceType.audio => l10n.audioSource,
-    ImportSourceType.text => l10n.textSource,
-  };
 }
 
 Future<bool> _confirmDestructiveAction(
@@ -6734,56 +6592,6 @@ String _formatSpeechTimeline(TranscriptSegment segment) {
   final startSeconds = (startOffset.inMilliseconds / 1000).toStringAsFixed(1);
   final endSeconds = (endOffset.inMilliseconds / 1000).toStringAsFixed(1);
   return '$startSeconds–${endSeconds}s';
-}
-
-Future<bool> _validateImportFormat(
-  BuildContext context,
-  WidgetRef ref,
-  String audioPath,
-) async {
-  final ext = p.extension(audioPath).toLowerCase().replaceFirst('.', '');
-  if (ext == 'pcm') return true;
-  final assignments = await ref
-      .read(modelAssignmentRepositoryProvider)
-      .listAssignments();
-  ModelAssignment? asrAssignment;
-  for (final a in assignments) {
-    if (a.task == ModelAssignmentTask.transcription) {
-      asrAssignment = a;
-      break;
-    }
-  }
-  if (asrAssignment == null) return true;
-  final connection = await ref
-      .read(providerRepositoryProvider)
-      .findConnection(asrAssignment.providerId);
-  if (connection == null) return true;
-  final descriptor = descriptorFor(AiProvider.fromKey(connection.type));
-  final supported = descriptor.asr?.supportedFormats ?? const [];
-  if (supported.isEmpty || supported.contains(ext)) return true;
-  if (!context.mounted) return false;
-  // 格式不匹配为硬性阻断：下游 _validateAudioFormat 会无条件抛错，
-  // 故此处仅警告并阻止导入（不提供无法兑现的"继续"按钮）。
-  await showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(ctx.l10n.audioFormatWarningTitle),
-      content: Text(
-        ctx.l10n.audioFormatWarningBody(
-          descriptor.displayName,
-          ext,
-          supported.join(', '),
-        ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(MaterialLocalizations.of(ctx).okButtonLabel),
-        ),
-      ],
-    ),
-  );
-  return false;
 }
 
 String _errorLabel(BuildContext context, String error) {
