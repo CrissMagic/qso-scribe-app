@@ -374,9 +374,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importJobCreated => 'Import job created';
 
   @override
-  String get importJobCompleted => 'Text import created a QSO for review';
-
-  @override
   String get noImportJobs => 'No import jobs yet';
 
   @override
@@ -1178,8 +1175,83 @@ class AppLocalizationsEn extends AppLocalizations {
       'FMO records are available as CSV or transcript text.';
 
   @override
-  String get fmoSaveDraft => 'Save draft';
+  String get fmoRadioFields => 'Optional radio fields';
 
   @override
-  String get fmoRadioFields => 'Optional radio fields';
+  String get saveDraft => 'Save draft';
+
+  @override
+  String get keepPendingReview => 'Keep pending review';
+
+  @override
+  String get saveFailedQso => 'Save failed record';
+
+  @override
+  String get savingQso => 'Saving…';
+
+  @override
+  String get qsoConfirmRequirements =>
+      'Complete the required fields and review the highlighted values to confirm.';
+
+  @override
+  String qsoSavedAs(String status) {
+    return 'Saved as $status';
+  }
+
+  @override
+  String get qsoSaveFailed => 'Could not save this QSO. Try saving again.';
+
+  @override
+  String get importDraftPrepared =>
+      'Draft ready for review. Save it to add it to Logs.';
+
+  @override
+  String get importCancelled => 'Cancelled. No QSO was saved.';
+
+  @override
+  String get importSaved => 'Saved to Logs';
+
+  @override
+  String get importNotSaved => 'No QSO was saved';
+
+  @override
+  String get importHistoryFailed => 'Processing failed. No QSO was saved.';
+
+  @override
+  String get importManualReview =>
+      'Automatic processing failed. You can enter or correct the fields manually.';
+
+  @override
+  String get importPreparationFailed =>
+      'Could not prepare the import. Try importing again.';
+
+  @override
+  String get importHistoryLoadFailed => 'Could not load import history.';
+
+  @override
+  String get clearLogSearch => 'Clear search';
+
+  @override
+  String removeLogFilter(String filter) {
+    return 'Remove filter: $filter';
+  }
+
+  @override
+  String logCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count QSOs',
+      one: '1 QSO',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewSourceExcerpt(String excerpt) {
+    return 'Source excerpt: $excerpt';
+  }
+
+  @override
+  String get logLoadFailed => 'Could not load QSO logs.';
 }

@@ -1741,26 +1741,40 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     });
   }
 
-  Future<String> save(QsoDraft qso) async {
-    var qsoToSave = qso;
+  Future<String> save(QsoDraft qso) => _save(qso);
+
+  Future<String> saveImported(QsoDraft qso, String importJobId) =>
+      _save(qso, importJobId: importJobId);
+
+  Future<String> _save(QsoDraft qso, {String? importJobId}) async {
+    final repository = ref.read(qsoRepositoryProvider);
     final settings = await ref.read(appSettingsProvider.future);
+    final id = importJobId == null
+        ? await repository.saveQso(qso)
+        : await repository.saveImportedQso(qso, importJobId);
+    var qsoToSave = qso.copyWith(id: id);
     if (settings.audioRetentionPolicy ==
             AudioRetentionPolicy.deleteAfterConfirmation &&
         (qso.status == LogStatus.confirmed ||
             qso.status == LogStatus.exported) &&
         qso.audioPath != null) {
-      await ref
-          .read(qsoArtifactServiceProvider)
-          .deleteOwnedAudioFileIfExists(qso.audioPath!);
-      qsoToSave = qso.copyWith(
-        clearAudioPath: true,
-        originalAudioDeleted: true,
-      );
+      try {
+        await ref
+            .read(qsoArtifactServiceProvider)
+            .deleteOwnedAudioFileIfExists(qso.audioPath!);
+        await repository.clearAudioPath(id);
+        qsoToSave = qsoToSave.copyWith(
+          clearAudioPath: true,
+          originalAudioDeleted: true,
+        );
+      } catch (error, stackTrace) {
+        // Saving has already committed. Keep the audio reference for retry.
+        Zone.current.print(
+          'QSO audio cleanup failed: ${error.runtimeType}\n$stackTrace',
+        );
+      }
     }
-    final id = await ref.read(qsoRepositoryProvider).saveQso(qsoToSave);
-    ref
-        .read(qsoSessionProvider.notifier)
-        .updateIfPresent(qsoToSave.copyWith(id: id));
+    ref.read(qsoSessionProvider.notifier).updateIfPresent(qsoToSave);
     await refresh();
     ref.invalidate(localDataSummaryProvider);
     return id;
@@ -1768,11 +1782,10 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
 
   Future<String> saveAndRecordInSession(QsoDraft qso) async {
     final id = await save(qso);
-    final saved = await ref.read(qsoRepositoryProvider).findQso(id);
-    if (saved == null) {
-      throw StateError('saved_qso_missing');
-    }
-    ref.read(qsoSessionProvider.notifier).record(saved);
+    final saved = state.asData?.value
+        .where((item) => item.id == id)
+        .firstOrNull;
+    ref.read(qsoSessionProvider.notifier).record(saved ?? qso.copyWith(id: id));
     return id;
   }
 
@@ -1888,79 +1901,63 @@ class ImportJobsNotifier extends AsyncNotifier<List<ImportJob>> {
   }
 
   Future<ImportDraft> prepareTextImport(String rawText) async {
-    final repository = ref.read(importRepositoryProvider);
-    final job = await repository.createJob(
-      sourceType: ImportSourceType.text,
-      rawText: rawText,
+    final job = await ref
+        .read(importRepositoryProvider)
+        .createJob(sourceType: ImportSourceType.text, rawText: rawText);
+    return _prepareReview(
+      job,
+      () => ref.read(qsoIntakeServiceProvider).reviewDraftFromText(rawText),
     );
-    await repository.updateJob(id: job.id, status: ImportJobStatus.processing);
+  }
+
+  Future<ImportDraft> prepareAudioImport(String sourcePath) async {
+    final retainedPath = await ref
+        .read(qsoArtifactServiceProvider)
+        .copyAudioImportToAppStorage(sourcePath);
+    final job = await ref
+        .read(importRepositoryProvider)
+        .createJob(
+          sourceType: ImportSourceType.audio,
+          sourcePath: retainedPath,
+        );
+    return _prepareReview(job, () async {
+      final intake = ref.read(qsoIntakeServiceProvider);
+      try {
+        return await intake.reviewDraftFromAudio(audioPath: retainedPath);
+      } catch (error) {
+        return intake.manualReviewDraft(
+          audioPath: retainedPath,
+          status: LogStatus.failed,
+          errorMessage: error.toString(),
+        );
+      }
+    });
+  }
+
+  Future<ImportDraft> _prepareReview(
+    ImportJob job,
+    Future<QsoDraft> Function() prepare,
+  ) async {
+    final repository = ref.read(importRepositoryProvider);
     try {
-      final draft = await ref
-          .read(qsoIntakeServiceProvider)
-          .reviewDraftFromText(rawText);
-      await repository.updateJob(id: job.id, status: ImportJobStatus.completed);
-      state = await AsyncValue.guard(repository.listJobs);
-      return ImportDraft(jobId: job.id, draft: draft);
-    } catch (error) {
       await repository.updateJob(
         id: job.id,
-        status: ImportJobStatus.failed,
-        errorMessage: error.toString(),
+        status: ImportJobStatus.processing,
       );
+      final draft = await prepare();
+      await repository.updateJob(id: job.id, status: ImportJobStatus.reviewing);
+      state = await AsyncValue.guard(repository.listJobs);
+      return ImportDraft(jobId: job.id, draft: draft);
+    } catch (_) {
+      await repository.updateJob(id: job.id, status: ImportJobStatus.failed);
       state = await AsyncValue.guard(repository.listJobs);
       rethrow;
     }
   }
 
-  Future<ImportDraft> prepareAudioImport(String sourcePath) async {
-    final repository = ref.read(importRepositoryProvider);
-    final retainedPath = await ref
-        .read(qsoArtifactServiceProvider)
-        .copyAudioImportToAppStorage(sourcePath);
-    final job = await repository.createJob(
-      sourceType: ImportSourceType.audio,
-      sourcePath: retainedPath,
-    );
-    await repository.updateJob(id: job.id, status: ImportJobStatus.processing);
-    try {
-      final draft = await ref
-          .read(qsoIntakeServiceProvider)
-          .reviewDraftFromAudio(audioPath: retainedPath);
-      await repository.updateJob(id: job.id, status: ImportJobStatus.completed);
-      state = await AsyncValue.guard(repository.listJobs);
-      return ImportDraft(jobId: job.id, draft: draft);
-    } catch (error) {
-      await repository.updateJob(
-        id: job.id,
-        status: ImportJobStatus.failed,
-        errorMessage: error.toString(),
-      );
-      state = await AsyncValue.guard(repository.listJobs);
-      return ImportDraft(
-        jobId: job.id,
-        draft: ref
-            .read(qsoIntakeServiceProvider)
-            .manualReviewDraft(
-              audioPath: retainedPath,
-              status: LogStatus.failed,
-              errorMessage: error.toString(),
-            ),
-      );
-    }
-  }
-
-  Future<void> attachGeneratedQso({
-    required String importJobId,
-    required String qsoId,
-  }) async {
-    await ref
-        .read(importRepositoryProvider)
-        .updateJob(
-          id: importJobId,
-          status: ImportJobStatus.completed,
-          generatedQsoId: qsoId,
-        );
-    state = await AsyncValue.guard(ref.read(importRepositoryProvider).listJobs);
+  Future<void> cancelReview(String importJobId) async {
+    await ref.read(importRepositoryProvider).cancelReview(importJobId);
+    ref.invalidateSelf();
   }
 
   Future<void> clearRawText(String importJobId) async {

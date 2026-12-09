@@ -61,6 +61,7 @@ const _darkPhosphor = Color(0xFF4ADE80);
 const _darkAmber = Color(0xFFFBBF24);
 const _lightPhosphor = Color(0xFF047857);
 const _lightAmber = Color(0xFFB45309);
+const darkReviewFieldOutline = Color(0xFF8291A6);
 
 abstract final class AppLayout {
   static const smallGap = 8.0;

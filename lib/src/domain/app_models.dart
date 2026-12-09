@@ -434,7 +434,14 @@ enum AudioRetentionPolicy {
 
 enum ImportSourceType { audio, text }
 
-enum ImportJobStatus { pending, processing, completed, failed }
+enum ImportJobStatus {
+  pending,
+  processing,
+  reviewing,
+  cancelled,
+  completed,
+  failed,
+}
 
 class AppSettings {
   const AppSettings({
