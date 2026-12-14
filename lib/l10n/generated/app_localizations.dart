@@ -98,6 +98,270 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @stationPracticeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm example'**
+  String get stationPracticeConfirm;
+
+  /// No description provided for @stationNextParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters for the next contact'**
+  String get stationNextParameters;
+
+  /// No description provided for @stationServiceProbeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a short test prompt to the selected model. The provider may charge for this request.'**
+  String get stationServiceProbeDetail;
+
+  /// No description provided for @stationMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Station sessions'**
+  String get stationMode;
+
+  /// No description provided for @stationStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start station session'**
+  String get stationStart;
+
+  /// No description provided for @stationEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End session'**
+  String get stationEnd;
+
+  /// No description provided for @stationNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next station'**
+  String get stationNext;
+
+  /// No description provided for @stationResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume recording'**
+  String get stationResume;
+
+  /// No description provided for @stationReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review this session'**
+  String get stationReview;
+
+  /// No description provided for @stationParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Station parameters'**
+  String get stationParameters;
+
+  /// No description provided for @stationLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'My station location'**
+  String get stationLocation;
+
+  /// No description provided for @stationProfiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets and favorites'**
+  String get stationProfiles;
+
+  /// No description provided for @stationPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio preset'**
+  String get stationPreset;
+
+  /// No description provided for @stationFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite frequency'**
+  String get stationFavorite;
+
+  /// No description provided for @stationRepeater.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite repeater'**
+  String get stationRepeater;
+
+  /// No description provided for @stationAddProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add preset or favorite'**
+  String get stationAddProfile;
+
+  /// No description provided for @stationPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Use preset or favorite'**
+  String get stationPick;
+
+  /// No description provided for @stationKeepAwake.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep screen on while recording'**
+  String get stationKeepAwake;
+
+  /// No description provided for @stationCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow automatic cloud processing'**
+  String get stationCloud;
+
+  /// No description provided for @stationCloudDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Send completed segments to the configured model services in order. This can use data and incur charges.'**
+  String get stationCloudDetail;
+
+  /// No description provided for @stationQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued for processing'**
+  String get stationQueued;
+
+  /// No description provided for @stationProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing segment…'**
+  String get stationProcessing;
+
+  /// No description provided for @stationLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local recording only'**
+  String get stationLocal;
+
+  /// No description provided for @stationNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'No playable audio'**
+  String get stationNoAudio;
+
+  /// No description provided for @stationCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct a boundary'**
+  String get stationCorrect;
+
+  /// No description provided for @stationDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard segment'**
+  String get stationDiscard;
+
+  /// No description provided for @stationDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete this segment and its recording?'**
+  String get stationDiscardConfirm;
+
+  /// No description provided for @stationJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join with previous segment'**
+  String get stationJoin;
+
+  /// No description provided for @stationJoinConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Join the audio and remove this boundary? The earlier segment’s time and parameters will be kept.'**
+  String get stationJoinConfirm;
+
+  /// No description provided for @stationNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed segments yet'**
+  String get stationNothing;
+
+  /// No description provided for @stationUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Callsign pending'**
+  String get stationUnknown;
+
+  /// No description provided for @microphoneInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone input level'**
+  String get microphoneInput;
+
+  /// No description provided for @stationCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current segment'**
+  String get stationCurrent;
+
+  /// No description provided for @stationCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed segments'**
+  String get stationCompleted;
+
+  /// No description provided for @stationPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice with an example'**
+  String get stationPractice;
+
+  /// No description provided for @stationPracticeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice example'**
+  String get stationPracticeLabel;
+
+  /// No description provided for @stationPracticeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the sample contact and confirm it. Practice stays on this screen.'**
+  String get stationPracticeDetail;
+
+  /// No description provided for @stationPracticeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice contact confirmed'**
+  String get stationPracticeDone;
+
+  /// No description provided for @stationPracticeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Example report from W1AW: sent 59, received 57.'**
+  String get stationPracticeHint;
+
+  /// No description provided for @stationServiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the service. Check your connection and the service URL, then retry.'**
+  String get stationServiceUnavailable;
+
+  /// No description provided for @stationServiceDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'The service rejected the credentials. Check the API key and model access, then retry.'**
+  String get stationServiceDenied;
+
+  /// No description provided for @stationServiceRate.
+  ///
+  /// In en, this message translates to:
+  /// **'The service is limiting requests. Check the account quota or retry later.'**
+  String get stationServiceRate;
+
+  /// No description provided for @stationServiceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the provider’s HTTPS address or a local HTTP address.'**
+  String get stationServiceUrl;
+
+  /// No description provided for @stationServiceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'The model is unavailable. Check its ID and endpoint, then retry.'**
+  String get stationServiceModel;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:

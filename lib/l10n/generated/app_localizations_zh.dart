@@ -9,6 +9,138 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get stationPracticeConfirm => '确认示例';
+
+  @override
+  String get stationNextParameters => '下一台使用的参数';
+
+  @override
+  String get stationServiceProbeDetail => '向所选模型发送一条简短的测试提示。供应商可能对此请求计费。';
+
+  @override
+  String get stationMode => '架台会话';
+
+  @override
+  String get stationStart => '开始架台会话';
+
+  @override
+  String get stationEnd => '结束会话';
+
+  @override
+  String get stationNext => '下一台';
+
+  @override
+  String get stationResume => '继续录音';
+
+  @override
+  String get stationReview => '集中复核';
+
+  @override
+  String get stationParameters => '架台参数';
+
+  @override
+  String get stationLocation => '本台位置';
+
+  @override
+  String get stationProfiles => '预设与收藏';
+
+  @override
+  String get stationPreset => '电台预设';
+
+  @override
+  String get stationFavorite => '收藏频率';
+
+  @override
+  String get stationRepeater => '收藏中继';
+
+  @override
+  String get stationAddProfile => '添加预设或收藏';
+
+  @override
+  String get stationPick => '使用预设或收藏';
+
+  @override
+  String get stationKeepAwake => '录音时保持屏幕常亮';
+
+  @override
+  String get stationCloud => '允许自动云端处理';
+
+  @override
+  String get stationCloudDetail => '已完成的录音片段会依次发给已配置的模型服务，可能消耗流量并产生费用。';
+
+  @override
+  String get stationQueued => '排队等待处理';
+
+  @override
+  String get stationProcessing => '正在处理片段…';
+
+  @override
+  String get stationLocal => '仅本地录音';
+
+  @override
+  String get stationNoAudio => '无可播放的音频';
+
+  @override
+  String get stationCorrect => '纠正分段';
+
+  @override
+  String get stationDiscard => '丢弃片段';
+
+  @override
+  String get stationDiscardConfirm => '永久删除这一段及其录音？';
+
+  @override
+  String get stationJoin => '与上一段合并';
+
+  @override
+  String get stationJoinConfirm => '将这两段录音合并并撤销分段？合并后沿用上一段的时间和参数。';
+
+  @override
+  String get stationNothing => '还没有完成的片段';
+
+  @override
+  String get stationUnknown => '呼号待确认';
+
+  @override
+  String get microphoneInput => '麦克风输入音量';
+
+  @override
+  String get stationCurrent => '当前片段';
+
+  @override
+  String get stationCompleted => '已完成片段';
+
+  @override
+  String get stationPractice => '用示例练习';
+
+  @override
+  String get stationPracticeLabel => '练习示例';
+
+  @override
+  String get stationPracticeDetail => '填写示例通联并确认。练习内容只保留在本页。';
+
+  @override
+  String get stationPracticeDone => '示例通联已确认';
+
+  @override
+  String get stationPracticeHint => '示例电台 W1AW 的信号报告：发送 59，接收 57。';
+
+  @override
+  String get stationServiceUnavailable => '无法连接服务。检查网络和服务地址后重试。';
+
+  @override
+  String get stationServiceDenied => '服务拒绝访问。检查 API 密钥及模型权限后重试。';
+
+  @override
+  String get stationServiceRate => '服务限制请求。检查账号配额，或稍后重试。';
+
+  @override
+  String get stationServiceUrl => '请输入供应商的 HTTPS 地址或本地 HTTP 地址。';
+
+  @override
+  String get stationServiceModel => '模型不可用。检查模型 ID 和接口地址后重试。';
+
+  @override
   String get appTitle => '通联随记';
 
   @override

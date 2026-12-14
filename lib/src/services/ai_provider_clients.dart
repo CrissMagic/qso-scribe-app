@@ -303,22 +303,24 @@ class ProviderStructuringClient {
     required String? apiKey,
     required String modelName,
   }) async {
-    final response = await _httpClient
-        .post(
-          Uri.parse(_joinPath(baseUrl, 'chat/completions')),
-          headers: {
+    final request =
+        http.Request('POST', Uri.parse(_joinPath(baseUrl, 'chat/completions')))
+          ..followRedirects = false
+          ..headers.addAll({
             'Content-Type': 'application/json',
             ..._authHeaders(descriptor.authStyle, apiKey),
-          },
-          body: jsonEncode({
+          })
+          ..body = jsonEncode({
             'model': modelName,
             'max_tokens': 1,
             'messages': [
               {'role': 'user', 'content': 'ping'},
             ],
-          }),
-        )
-        .timeout(const Duration(seconds: 30));
+          });
+    final response = await _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('connection_test_failed:${response.statusCode}');
     }

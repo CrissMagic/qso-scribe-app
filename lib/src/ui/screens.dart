@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -21,13 +22,16 @@ import '../domain/provider_catalog.dart';
 import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
+import '../services/wav_audio.dart';
 import '../state/app_state.dart';
+import '../state/station_session_state.dart';
 import 'band_colors.dart';
 import 'theme.dart';
 
 part 'import_screen.dart';
 part 'local_backup_screen.dart';
 part 'model_settings_screens.dart';
+part 'station_session_screen.dart';
 
 extension L10nX on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -95,6 +99,11 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
               onPressed: () => _openManualQso(context),
               icon: const Icon(Icons.edit_note),
               label: Text(l10n.manualQso),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _openPractice(context),
+              icon: const Icon(Icons.school_outlined),
+              label: Text(l10n.stationPractice),
             ),
             TextButton(
               onPressed: () =>
@@ -233,6 +242,14 @@ class _MainShellState extends ConsumerState<MainShell> {
   Future<void> _showRecoveredRecordings() async {
     try {
       final recovered = await ref.read(recordingRecoveryProvider.future);
+      if (mounted) {
+        unawaited(
+          ref
+              .read(stationQueueProvider.notifier)
+              .drain()
+              .catchError((Object _) {}),
+        );
+      }
       if (!mounted || recovered == 0) return;
       ref.invalidate(qsoLogProvider);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -396,10 +413,26 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       initialIndex: initialIndex,
     );
     _tabController.addListener(_onTabChanged);
-    _lifecycle = AppLifecycleListener(onPause: _finishInterrupted);
+    _lifecycle = AppLifecycleListener(
+      onPause: _finishInterrupted,
+      onResume: _syncAwake,
+    );
   }
 
   void _finishInterrupted() {
+    _syncAwake();
+    if (ref.read(stationCaptureProvider) != null) {
+      unawaited(
+        ref.read(stationCaptureProvider.notifier).interrupt().catchError((
+          Object _,
+        ) {
+          if (mounted) {
+            showTopNotice(context, context.l10n.recordingStorageError);
+          }
+        }),
+      );
+      return;
+    }
     if (_finalizing || !ref.read(recordingSessionProvider).isRecording) return;
     unawaited(
       _finalize(
@@ -407,6 +440,18 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
             .read(qsoCaptureProvider.notifier)
             .finishRecordedQso(interrupted: true),
         showReview: false,
+      ),
+    );
+  }
+
+  void _syncAwake() {
+    final enabled = ref.read(stationKeepAwakeProvider).asData?.value == true;
+    final active = ref.read(recordingSessionProvider).isRecording;
+    unawaited(
+      _keepRecordingScreenAwake(
+        enabled &&
+            active &&
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
       ),
     );
   }
@@ -432,6 +477,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _lifecycle.dispose();
+    unawaited(_keepRecordingScreenAwake(false));
     unawaited(_interruptions?.cancel());
     super.dispose();
   }
@@ -439,9 +485,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    ref.listen(stationKeepAwakeProvider, (_, _) => _syncAwake());
 
     ref.listen(recordingSessionProvider, (previous, next) {
       if (previous?.isRecording == next.isRecording) return;
+      _syncAwake();
       unawaited(_interruptions?.cancel());
       _interruptions = null;
       if (!next.isRecording) return;
@@ -459,6 +507,13 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       }
     });
     final session = ref.watch(recordingSessionProvider);
+    final stationActive = ref.watch(stationCaptureProvider) != null;
+    if (stationActive) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.stationMode)),
+        body: const _StationSessionBody(),
+      );
+    }
     final capture = ref
         .watch(qsoCaptureProvider)
         .maybeWhen(
@@ -481,6 +536,18 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
+          IconButton(
+            tooltip: l10n.stationMode,
+            onPressed:
+                session.isRecording || session.isProcessing || _finalizing
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const _StationSessionScreen(),
+                    ),
+                  ),
+            icon: const Icon(Icons.sensors),
+          ),
           IconButton(
             tooltip: l10n.manualQso,
             onPressed:
@@ -578,6 +645,7 @@ class _AfterQsoTabState extends ConsumerState<_AfterQsoTab> {
         padding: const EdgeInsets.all(16),
         children: [
           _StatusPanel(session: session, finalizing: finalizing),
+          if (session.isRecording) const _MicrophoneMeter(),
           SwitchListTile(
             title: Text(l10n.recordLocally),
             subtitle: Text(l10n.recordLocallyDetail),
@@ -644,6 +712,7 @@ class _StreamingTab extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _StatusPanel(session: session, finalizing: finalizing),
+          if (session.isRecording) const _MicrophoneMeter(),
           if (session.errorMessage != null) ...[
             const SizedBox(height: 8),
             _PlaceholderCard(
@@ -1917,6 +1986,35 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               _SettingsTile(
+                icon: Icons.bookmark_outline,
+                title: l10n.stationProfiles,
+                subtitle: l10n.stationParameters,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const _StationProfilesScreen(),
+                  ),
+                ),
+              ),
+              SwitchListTile(
+                title: Text(l10n.stationKeepAwake),
+                value:
+                    ref.watch(stationKeepAwakeProvider).asData?.value ?? false,
+                onChanged: (enabled) async {
+                  try {
+                    await ref
+                        .read(settingsRepositoryProvider)
+                        .saveStationKeepAwake(enabled);
+                    if (context.mounted) {
+                      ref.invalidate(stationKeepAwakeProvider);
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      showTopNotice(context, l10n.recordingStorageError);
+                    }
+                  }
+                },
+              ),
+              _SettingsTile(
                 icon: Icons.storage,
                 title: l10n.localDataManagement,
                 subtitle: l10n.localDataManagementDesc,
@@ -1952,6 +2050,12 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsGroup(
             title: l10n.about,
             children: [
+              _SettingsTile(
+                icon: Icons.school_outlined,
+                title: l10n.stationPractice,
+                subtitle: l10n.stationPracticeDetail,
+                onTap: () => _openPractice(context),
+              ),
               _SettingsTile(
                 icon: Icons.info_outline,
                 title: l10n.about,
@@ -3349,17 +3453,44 @@ Future<void> _openManualQso(BuildContext context) async {
   );
 }
 
+Future<void> _openPractice(BuildContext context) async {
+  const blank = QsoField(value: '', confidence: 0.2);
+  final result = await Navigator.of(context).push<LogStatus>(
+    MaterialPageRoute(
+      builder: (_) => QsoReviewScreen(
+        practice: true,
+        draft: QsoDraft(
+          callsign: const QsoField(value: 'W1AW', confidence: 0.5),
+          dateTime: QsoField(value: DateTime.now(), reviewed: true),
+          band: const QsoField(value: '20m'),
+          frequency: const QsoField(value: '14.250'),
+          mode: const QsoField(value: 'USB'),
+          sentRst: blank,
+          receivedRst: blank,
+          status: LogStatus.needsReview,
+          manualEntry: true,
+        ),
+      ),
+    ),
+  );
+  if (context.mounted && result == LogStatus.confirmed) {
+    showTopNotice(context, context.l10n.stationPracticeDone);
+  }
+}
+
 class QsoReviewScreen extends ConsumerStatefulWidget {
   const QsoReviewScreen({
     super.key,
     required this.draft,
     this.importJobId,
     this.recordInSession = false,
+    this.practice = false,
   });
 
   final QsoDraft draft;
   final String? importJobId;
   final bool recordInSession;
+  final bool practice;
 
   @override
   ConsumerState<QsoReviewScreen> createState() => _QsoReviewScreenState();
@@ -3475,6 +3606,16 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _StatusChip(status: status),
+              if (widget.practice) ...[
+                Text(l10n.stationPracticeDetail),
+                Text(l10n.stationPracticeHint),
+              ],
+              if (_baseDraft.recordedAt case final time?)
+                Text(_formatDateTime(time.toLocal())),
+              if (_baseDraft.stationLocation?.isNotEmpty == true)
+                Text('${l10n.stationLocation} ${_baseDraft.stationLocation}'),
+              if (_baseDraft.recordingStatus == RecordingStatus.queued)
+                Text(l10n.stationQueued),
               if (_baseDraft.recordingInterrupted)
                 Text(
                   _audioPath == null
@@ -3525,7 +3666,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   padding: const EdgeInsets.only(top: AppLayout.smallGap),
                   child: Text(l10n.importDraftPrepared),
                 ),
-              if (!canConfirm && !uploadHasEligibleStatus)
+              if (!widget.practice && !canConfirm && !uploadHasEligibleStatus)
                 Padding(
                   padding: const EdgeInsets.only(top: AppLayout.smallGap),
                   child: Text(
@@ -3901,7 +4042,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            _baseDraft.manualEntry && qsoId == null
+            widget.practice
+                ? l10n.stationPracticeLabel
+                : _baseDraft.manualEntry && qsoId == null
                 ? l10n.manualQso
                 : l10n.qsoReview,
           ),
@@ -3924,8 +4067,13 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       LogStatus.failed => l10n.saveFailedQso,
       LogStatus.confirmed || LogStatus.exported => null,
     };
-    final showConfirm = canConfirm || keepLabel == null || _baseDraft.isFmo;
-    final primaryLabel = showConfirm ? l10n.confirmAndSave : keepLabel;
+    final showConfirm =
+        widget.practice || canConfirm || keepLabel == null || _baseDraft.isFmo;
+    final primaryLabel = widget.practice
+        ? l10n.stationPracticeConfirm
+        : showConfirm
+        ? l10n.confirmAndSave
+        : keepLabel;
     final primaryStatus = showConfirm ? LogStatus.confirmed : status;
     return SafeArea(
       top: false,
@@ -3956,7 +4104,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   : const Icon(Icons.save),
               label: Text(_saving ? l10n.savingQso : primaryLabel),
             ),
-            if (showConfirm && keepLabel != null) ...[
+            if (!widget.practice && showConfirm && keepLabel != null) ...[
               const SizedBox(height: AppLayout.smallGap),
               OutlinedButton(
                 onPressed: busy ? null : () => _saveReview(status),
@@ -4090,6 +4238,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    if (widget.practice) {
+      Navigator.of(context).pop(targetStatus);
+      return;
+    }
     setState(() {
       _saveError = null;
       _saving = true;
@@ -4218,6 +4370,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       recordingStatus: _audioPath == null ? null : draft.recordingStatus,
       recordingInterrupted: draft.recordingInterrupted,
       manualEntry: draft.manualEntry,
+      stationSessionId: draft.stationSessionId,
+      stationLocation: draft.stationLocation,
+      recordedAt: draft.recordedAt,
     );
   }
 
