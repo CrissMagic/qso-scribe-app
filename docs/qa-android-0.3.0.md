@@ -19,7 +19,7 @@ Windows 使用 Flutter 3.44.6 和 JDK 21。`flutter analyze` 无问题，`flutte
 2. 在记录页打开架台会话，保存并使用 HF 预设开始录音。连续切到下一台。第 5 段录音期间切换到 VHF 预设，再切到下一台。收台后 SQLite 包含 10 条、10 个独立 WAV 和 10 个原始开始时间。前 5 条为 14.250 MHz、USB、5 W、Site A，后 5 条为 145.500 MHz、FM、10 W、Site B。10 个 WAV 全部可解析为 16 kHz、16-bit、单声道 PCM。见[亮色架台录音](screenshots/qso-0.3.0/02-recording-light.png)和[暗色集中复核](screenshots/qso-0.3.0/03-review-dark-narrow.png)。
 3. 从第 2 段的「纠正分段」菜单与上一段合并。条数从 10 变为 9，合并后的 WAV 有 296,960 个采样，等于原两段 280,576 与 16,384 之和。原第 1 段的时间及参数保留。
 4. 新开一场仅本地会话，录约 3 秒后用 `adb shell am force-stop` 停止调试应用。重新启动返回架台记录，可见原场次和 1 条标记为中断的录音，以及「继续录音」。数据库中的中断标记为 1，恢复 WAV 有 47,104 个采样。前一场的 9 条记录仍在。见[中断后恢复](screenshots/qso-0.3.0/04-recovered-session.png)。
-5. 320 dp、1.3 倍字、暗色下检查 Android 可访问性树。录音、输入音量、结束会话、下一台以及复核和纠正入口可识别。下一台及继续录音按钮高度 64 dp。见[窄屏暗色录音](screenshots/qso-0.3.0/05-recording-dark-narrow.png)。
+5. 320 dp、1.3 倍字、暗色下检查 Android 可访问性树。录音、输入音量、结束会话、下一台以及复核和纠正入口可识别。下一台及继续录音按钮高度 64 dp。打开常亮后，`dumpsys window` 显示录音窗口持有 `KEEP_SCREEN_ON`，结束录音后 `mHoldScreenWindow=null`。见[窄屏暗色录音](screenshots/qso-0.3.0/05-recording-dark-narrow.png)。
 
 ## 实测边界
 
