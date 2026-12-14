@@ -249,6 +249,41 @@ class QsoDraft {
 
   bool get isFmo => fmoRelayUid != null;
 
+  bool get canJoinStationAudio =>
+      stationSessionId != null &&
+      audioPath != null &&
+      status != LogStatus.confirmed &&
+      status != LogStatus.exported &&
+      recordingStatus != RecordingStatus.capturing &&
+      recordingStatus != RecordingStatus.queued;
+
+  bool get hasOperatorEdits =>
+      dateTime.userEdited ||
+      [
+        callsign,
+        band,
+        frequency,
+        mode,
+        sentRst,
+        receivedRst,
+        name,
+        qth,
+        notes,
+        rig,
+        antenna,
+        power,
+      ].any((field) => field?.userEdited == true) ||
+      [
+        callsign,
+        sentRst,
+        receivedRst,
+        name,
+        qth,
+        notes,
+        rig,
+        antenna,
+      ].any((field) => field?.reviewed == true);
+
   /// 处理提示（不持久化到数据库）。
   final String? errorMessage;
 

@@ -151,9 +151,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   _StationProgress(session: active),
                   if (!recording)
                     OutlinedButton.icon(
-                      onPressed: disabled
-                          ? null
-                          : () => _run(() => capture.end(active)),
+                      onPressed: disabled ? null : () => _end(active),
                       icon: const Icon(Icons.stop),
                       label: Text(l10n.stationEnd),
                     ),
@@ -173,17 +171,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                           _formatDateTime(previous.startedAt.toLocal()),
                         ),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => Scaffold(
-                              appBar: AppBar(title: Text(l10n.stationReview)),
-                              body: ListView(
-                                padding: const EdgeInsets.all(AppLayout.gutter),
-                                children: [_StationProgress(session: previous)],
-                              ),
-                            ),
-                          ),
-                        ),
+                        onTap: () => _review(previous),
                       ),
                 ],
               ],
@@ -197,9 +185,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
               children: [
                 if (recording && active != null)
                   OutlinedButton.icon(
-                    onPressed: disabled
-                        ? null
-                        : () => _run(() => capture.end(active)),
+                    onPressed: disabled ? null : () => _end(active),
                     icon: const Icon(Icons.stop),
                     label: Text(l10n.stationEnd),
                   ),
@@ -241,6 +227,26 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
       ),
     );
   }
+
+  Future<void> _end(StationSession station) => _run(() async {
+    await ref.read(stationCaptureProvider.notifier).end(station);
+    if (!mounted) return;
+    setState(() => _parameters = station.parameters);
+    await _review(station);
+  });
+
+  Future<void> _review(StationSession station) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => Scaffold(
+            appBar: AppBar(title: Text(context.l10n.stationReview)),
+            body: ListView(
+              padding: const EdgeInsets.all(AppLayout.gutter),
+              children: [_StationProgress(session: station)],
+            ),
+          ),
+        ),
+      );
 
   Future<void> _changeParameters(
     StationSession? session, {
@@ -358,7 +364,7 @@ class _StationProgress extends ConsumerWidget {
                           RecordingStatus.queued => l10n.stationQueued,
                           RecordingStatus.failed =>
                             l10n.recordingProcessingFailed,
-                          RecordingStatus.pending => l10n.recordingPending,
+                          RecordingStatus.pending => l10n.stationLocal,
                           _ => _statusLabel(context, draft.status),
                         },
                     ].join(' · '),
@@ -391,9 +397,9 @@ class _StationProgress extends ConsumerWidget {
                           tooltip: l10n.stationCorrect,
                           itemBuilder: (_) => [
                             if (index > 0 &&
-                                _canJoin(drafts[index - 1]) &&
-                                _canJoin(draft) &&
-                                draft.callsign.value.isEmpty)
+                                drafts[index - 1].canJoinStationAudio &&
+                                draft.canJoinStationAudio &&
+                                !draft.hasOperatorEdits)
                               PopupMenuItem(
                                 value: true,
                                 child: Text(l10n.stationJoin),
@@ -416,12 +422,6 @@ class _StationProgress extends ConsumerWidget {
           ),
         );
   }
-
-  bool _canJoin(QsoDraft draft) =>
-      draft.audioPath != null &&
-      draft.rawTranscript == null &&
-      (draft.recordingStatus == RecordingStatus.pending ||
-          draft.recordingStatus == RecordingStatus.failed);
 
   Future<void> _correct(
     BuildContext context,

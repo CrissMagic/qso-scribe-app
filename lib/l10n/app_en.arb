@@ -27,7 +27,7 @@
   "stationDiscard": "Discard segment",
   "stationDiscardConfirm": "Permanently delete this segment and its recording?",
   "stationJoin": "Join with previous segment",
-  "stationJoinConfirm": "Join the audio and remove this boundary? The earlier segment’s time and parameters will be kept.",
+  "stationJoinConfirm": "Join the audio and remove this boundary? The earlier time, parameters and reviewed fields are kept. You can process the merged audio again.",
   "stationNothing": "No completed segments yet",
   "stationUnknown": "Callsign pending",
   "microphoneInput": "Microphone input level",

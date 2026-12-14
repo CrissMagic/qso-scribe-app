@@ -40,24 +40,28 @@ class RecordAudioCaptureService implements AudioCaptureService {
   Stream<void> get interruptions => _interruptions.stream;
 
   @override
-  Future<void> start() => startCapture(DateTime.now());
+  Future<void> start() async {
+    await startCapture();
+  }
 
-  Future<void> startCapture(
-    DateTime startedAt, {
-    Future<void> Function(String path)? journal,
+  Future<DateTime> startCapture({
+    DateTime? startedAt,
+    Future<void> Function(String path, DateTime startedAt)? journal,
   }) async {
-    if (_isRecording) {
-      return;
-    }
+    if (_isRecording) throw StateError('recording_already_started');
 
     final hasPermission = await _recorder.hasPermission();
     if (!hasPermission) {
       throw StateError('microphone_permission_denied');
     }
 
+    final time = startedAt ?? DateTime.now();
     late final Stream<Uint8List> stream;
     try {
-      final next = await _prepareAudio(startedAt, journal);
+      final next = await _prepareAudio(
+        time,
+        journal == null ? null : (path) => journal(path, time),
+      );
       _audioPath = next.path;
       _audioFile = next.file;
       stream = await _recorder.startStream(
@@ -103,6 +107,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
       onError: (Object _) => _signalInterruption(),
       onDone: _signalInterruption,
     );
+    return time;
   }
 
   // Keep the microphone stream running across a boundary. No callback can

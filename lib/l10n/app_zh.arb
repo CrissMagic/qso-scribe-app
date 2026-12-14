@@ -27,7 +27,7 @@
   "stationDiscard": "丢弃片段",
   "stationDiscardConfirm": "永久删除这一段及其录音？",
   "stationJoin": "与上一段合并",
-  "stationJoinConfirm": "将这两段录音合并并撤销分段？合并后沿用上一段的时间和参数。",
+  "stationJoinConfirm": "将这两段录音合并并撤销分段？合并后沿用上一段的时间、参数和已复核字段。你可以重新处理合并后的录音。",
   "stationNothing": "还没有完成的片段",
   "stationUnknown": "呼号待确认",
   "microphoneInput": "麦克风输入音量",

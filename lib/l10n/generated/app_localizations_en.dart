@@ -97,7 +97,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stationJoinConfirm =>
-      'Join the audio and remove this boundary? The earlier segment’s time and parameters will be kept.';
+      'Join the audio and remove this boundary? The earlier time, parameters and reviewed fields are kept. You can process the merged audio again.';
 
   @override
   String get stationNothing => 'No completed segments yet';

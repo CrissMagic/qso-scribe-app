@@ -597,15 +597,19 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
   Future<void> start(
     TranscriptionMode mode, {
     DateTime? startedAt,
-    Future<void> Function(String)? journal,
+    Future<void> Function(String path, DateTime time)? journal,
   }) async {
     prepareStart(mode);
     try {
-      final actualStartedAt = startedAt ?? DateTime.now();
+      final DateTime actualStartedAt;
       final service = ref.read(audioCaptureServiceProvider);
       if (service is RecordAudioCaptureService) {
-        await service.startCapture(actualStartedAt, journal: journal);
+        actualStartedAt = await service.startCapture(
+          startedAt: startedAt,
+          journal: journal,
+        );
       } else {
+        actualStartedAt = startedAt ?? DateTime.now();
         await service.start();
       }
       state = RecordingSessionState(
@@ -803,7 +807,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     await recorder.start(
       mode,
       startedAt: startedAt,
-      journal: (path) async {
+      journal: (path, _) async {
         await ref.read(recordingRecoveryProvider.future);
         final draft = (await future).currentDraft.copyWith(
           audioPath: path,

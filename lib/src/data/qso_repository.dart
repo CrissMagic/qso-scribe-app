@@ -151,6 +151,11 @@ class QsoRepository {
       if (session == null || session != second.stationSessionId) {
         throw StateError('recording_changed');
       }
+      if (!first.canJoinStationAudio ||
+          !second.canJoinStationAudio ||
+          second.hasOperatorEdits) {
+        throw StateError('recording_changed');
+      }
       final rows = await txn.query(
         'qso_logs',
         where:
@@ -166,10 +171,38 @@ class QsoRepository {
           rows[1]['updated_at'] != second.updatedAt!.toIso8601String()) {
         throw StateError('recording_changed');
       }
+      const blank = QsoField(value: '', confidence: 0.2);
+      QsoField<String>? keepReview(QsoField<String>? field) =>
+          field?.userEdited == true || field?.reviewed == true ? field : null;
+      final name = keepReview(first.name);
+      final qth = keepReview(first.qth);
+      final notes = keepReview(first.notes);
+      final rig = keepReview(first.rig);
+      final antenna = keepReview(first.antenna);
+      final power = keepReview(first.power);
       await _writeQso(
         txn,
         first.copyWith(
+          callsign: keepReview(first.callsign) ?? blank,
+          band: keepReview(first.band) ?? blank,
+          frequency: keepReview(first.frequency) ?? blank,
+          mode: keepReview(first.mode) ?? blank,
+          sentRst: keepReview(first.sentRst) ?? blank,
+          receivedRst: keepReview(first.receivedRst) ?? blank,
+          name: name,
+          clearName: name == null,
+          qth: qth,
+          clearQth: qth == null,
+          notes: notes,
+          clearNotes: notes == null,
+          rig: rig,
+          clearRig: rig == null,
+          antenna: antenna,
+          clearAntenna: antenna == null,
+          power: power,
+          clearPower: power == null,
           audioPath: path,
+          clearRawTranscript: true,
           recordingStatus: RecordingStatus.pending,
           recordingInterrupted:
               first.recordingInterrupted || second.recordingInterrupted,

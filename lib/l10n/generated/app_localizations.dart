@@ -269,7 +269,7 @@ abstract class AppLocalizations {
   /// No description provided for @stationJoinConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Join the audio and remove this boundary? The earlier segment’s time and parameters will be kept.'**
+  /// **'Join the audio and remove this boundary? The earlier time, parameters and reviewed fields are kept. You can process the merged audio again.'**
   String get stationJoinConfirm;
 
   /// No description provided for @stationNothing.

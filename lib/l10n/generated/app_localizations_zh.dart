@@ -93,7 +93,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stationJoin => '与上一段合并';
 
   @override
-  String get stationJoinConfirm => '将这两段录音合并并撤销分段？合并后沿用上一段的时间和参数。';
+  String get stationJoinConfirm =>
+      '将这两段录音合并并撤销分段？合并后沿用上一段的时间、参数和已复核字段。你可以重新处理合并后的录音。';
 
   @override
   String get stationNothing => '还没有完成的片段';

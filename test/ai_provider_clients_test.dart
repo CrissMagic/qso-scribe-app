@@ -8,6 +8,44 @@ import 'package:qso_scribe_app/src/domain/provider_catalog.dart';
 import 'package:qso_scribe_app/src/services/ai_provider_clients.dart';
 
 void main() {
+  test(
+    'connection probe sends a synthetic prompt and retains only the HTTP code on failure',
+    () async {
+      final transport = MockClient.streaming((request, body) async {
+        expect(request.followRedirects, isFalse);
+        expect(request.headers['Authorization'], 'Bearer fixture-key');
+        expect(request.url.path, '/v1/chat/completions');
+        expect(jsonDecode(utf8.decode(await body.toBytes())), {
+          'model': 'fixture-model',
+          'max_tokens': 1,
+          'messages': [
+            {'role': 'user', 'content': 'ping'},
+          ],
+        });
+        return http.StreamedResponse(
+          Stream.value(utf8.encode('private server response')),
+          401,
+        );
+      });
+      addTearDown(transport.close);
+      await expectLater(
+        ProviderStructuringClient(transport).probe(
+          descriptor: descriptorFor(AiProvider.openai),
+          baseUrl: 'https://example.test/v1',
+          apiKey: 'fixture-key',
+          modelName: 'fixture-model',
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'safe message',
+            'connection_test_failed:401',
+          ),
+        ),
+      );
+    },
+  );
+
   test('仅支持热词的 ASR 接收去重后的会话呼号', () async {
     final dir = await Directory.systemTemp.createTemp('qso-asr-client-test-');
     addTearDown(() => dir.delete(recursive: true));

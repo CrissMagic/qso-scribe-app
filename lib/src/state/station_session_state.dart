@@ -104,11 +104,9 @@ class StationCapture extends Notifier<StationSession?> {
     if (current.isRecording || current.isProcessing) return;
     await ref.read(recordingRecoveryProvider.future);
     state = station;
-    final startedAt = DateTime.now();
     await recorder.start(
       TranscriptionMode.afterQso,
-      startedAt: startedAt,
-      journal: (path) async {
+      journal: (path, startedAt) async {
         _current = await _journal(station, path, startedAt);
       },
     );
