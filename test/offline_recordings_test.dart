@@ -1,0 +1,249 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:qso_scribe_app/src/data/app_database.dart';
+import 'package:qso_scribe_app/src/data/export_service.dart';
+import 'package:qso_scribe_app/src/data/qso_repository.dart';
+import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
+import 'package:qso_scribe_app/src/services/qso_intake_service.dart';
+import 'package:qso_scribe_app/src/services/wav_audio.dart';
+import 'package:qso_scribe_app/src/state/app_state.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  late Directory directory;
+  late AppDatabase database;
+  late QsoRepository repository;
+  final started = DateTime.utc(2026, 12, 14, 7, 5);
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    directory = await Directory.systemTemp.createTemp('qso-offline-test');
+    database = AppDatabase(databasePath: p.join(directory.path, 'qso.sqlite'));
+    repository = QsoRepository(database);
+  });
+
+  tearDown(() async {
+    await (await database.instance).close();
+    await directory.delete(recursive: true);
+  });
+
+  QsoDraft recording(String path, RecordingStatus state) => QsoDraft(
+    callsign: const QsoField(value: ''),
+    dateTime: QsoField(value: started),
+    band: const QsoField(value: ''),
+    frequency: const QsoField(value: ''),
+    mode: const QsoField(value: ''),
+    sentRst: const QsoField(value: ''),
+    receivedRst: const QsoField(value: ''),
+    status: LogStatus.needsReview,
+    audioPath: path,
+    recordingStatus: state,
+  );
+
+  test(
+    'manual confirmation is searchable and exports without audio or AI',
+    () async {
+      final manual = QsoDraft(
+        callsign: const QsoField(value: 'k1man/p', userEdited: true),
+        dateTime: QsoField(value: started, reviewed: true),
+        band: const QsoField(value: '20m'),
+        frequency: const QsoField(value: '14.250', userEdited: true),
+        mode: const QsoField(value: 'USB', userEdited: true),
+        sentRst: const QsoField(value: '59', userEdited: true),
+        receivedRst: const QsoField(value: '57', userEdited: true),
+        status: LogStatus.confirmed,
+        manualEntry: true,
+      );
+      await expectLater(
+        repository.saveQso(
+          manual.copyWith(frequency: const QsoField(value: '')),
+        ),
+        throwsStateError,
+      );
+      final id = await repository.saveQso(manual);
+      final match = (await repository.listQsos(
+        const QsoQuery(search: 'K1MAN'),
+      )).single;
+      expect(match.id, id);
+      expect(match.manualEntry, isTrue);
+      expect(match.audioPath, isNull);
+      final result = await ExportService(
+        repository,
+      ).exportAdif(const ExportFilter(status: LogStatus.confirmed));
+      expect(result.qsoIds, [id]);
+      expect(result.content, contains('K1MAN/P'));
+      expect(result.content, contains('<RST_RCVD:2>57'));
+    },
+  );
+
+  test(
+    'restart finds PCM samples, ignores an empty recording and preserves time',
+    () async {
+      final header = wavHeader(dataLength: 0, sampleRate: 16000, channels: 1);
+      final valid = File(p.join(directory.path, 'interrupted.wav'));
+      final empty = File(p.join(directory.path, 'empty.wav'));
+      final invalid = File(p.join(directory.path, 'invalid.wav'));
+      await valid.writeAsBytes([...header, 0, 1, 2, 3, 4], flush: true);
+      await empty.writeAsBytes(header, flush: true);
+      await invalid.writeAsBytes(List.filled(50, 99), flush: true);
+      final found = await repository.saveQso(
+        recording(valid.path, RecordingStatus.capturing),
+      );
+      final missing = await repository.saveQso(
+        recording(empty.path, RecordingStatus.capturing),
+      );
+      final corrupt = await repository.saveQso(
+        recording(invalid.path, RecordingStatus.capturing),
+      );
+      expect(await repository.listQsos(), isEmpty);
+      await (await database.instance).close();
+      database = AppDatabase(
+        databasePath: p.join(directory.path, 'qso.sqlite'),
+      );
+      repository = QsoRepository(database);
+      final container = ProviderContainer(
+        overrides: [appDatabaseProvider.overrideWithValue(database)],
+      );
+      addTearDown(container.dispose);
+
+      expect(await container.read(recordingRecoveryProvider.future), 3);
+      final restored = (await repository.findQso(found))!;
+      expect(restored.recordingInterrupted, isTrue);
+      expect(restored.recordingStatus, RecordingStatus.pending);
+      expect(restored.dateTime.value!.toUtc(), started);
+      expect(await valid.readAsBytes(), [
+        ...wavHeader(dataLength: 4, sampleRate: 16000, channels: 1),
+        0,
+        1,
+        2,
+        3,
+      ]);
+      for (final id in [missing, corrupt]) {
+        final unavailable = (await repository.findQso(id))!;
+        expect(unavailable.audioPath, isNull);
+        expect(unavailable.recordingStatus, isNull);
+        expect(unavailable.recordingInterrupted, isTrue);
+      }
+      expect(await repository.interruptedCandidates(), isEmpty);
+      expect(await repository.listQsos(), hasLength(3));
+    },
+  );
+
+  test(
+    'failed offline attempt is durable and duplicate attempts share one result',
+    () async {
+      final file = File(p.join(directory.path, 'offline.wav'));
+      await file.writeAsBytes([
+        ...wavHeader(dataLength: 4, sampleRate: 16000, channels: 1),
+        0,
+        1,
+        2,
+        3,
+      ]);
+      final initial = recording(file.path, RecordingStatus.pending).copyWith(
+        callsign: const QsoField(value: 'K1MAN', userEdited: true),
+        qth: const QsoField(value: '', userEdited: true, reviewed: true),
+      );
+      final id = await repository.saveQso(initial);
+      var attempts = 0;
+      final online = Completer<void>();
+      Future<QsoDraft> transcribe({
+        required String audioPath,
+        DateTime? qsoStartedAt,
+      }) async {
+        attempts++;
+        expect(qsoStartedAt!.toUtc(), started);
+        if (attempts == 1) throw const SocketException('offline');
+        await online.future;
+        return initial.copyWith(
+          callsign: const QsoField(value: 'K1NET'),
+          qth: const QsoField(value: 'AI-generated QTH'),
+          frequency: const QsoField(value: '14.250'),
+          rawTranscript: 'Synthetic report',
+        );
+      }
+
+      ProviderContainer makeContainer() => ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          qsoIntakeServiceProvider.overrideWithValue(
+            QsoIntakeService(
+              createDraftFromAudio: transcribe,
+              createDraftFromText: (_, {dateTime, audioPath}) async =>
+                  throw StateError('unexpected text request'),
+              loadSettings: () async => const AppSettings.defaults(),
+              artifactService: QsoArtifactService(
+                appDirectoryProvider: () async => directory,
+              ),
+            ),
+          ),
+        ],
+      );
+      final offline = makeContainer();
+      await offline.read(qsoLogProvider.future);
+      final failed = await offline
+          .read(qsoLogProvider.notifier)
+          .processRecording(id);
+      expect(failed!.recordingStatus, RecordingStatus.failed);
+      offline.dispose();
+      await (await database.instance).close();
+      database = AppDatabase(
+        databasePath: p.join(directory.path, 'qso.sqlite'),
+      );
+      repository = QsoRepository(database);
+      final restarted = makeContainer();
+      addTearDown(restarted.dispose);
+      expect(
+        (await restarted.read(qsoLogProvider.future)).single.recordingStatus,
+        RecordingStatus.failed,
+      );
+      expect(attempts, 1);
+      final log = restarted.read(qsoLogProvider.notifier);
+      final first = log.processRecording(id);
+      expect(identical(first, log.processRecording(id)), isTrue);
+      online.complete();
+      final processed = (await first)!;
+      expect(processed.id, id);
+      expect(processed.recordingStatus, isNull);
+      expect(processed.callsign.value, 'K1MAN');
+      expect(processed.qth!.value, isEmpty);
+      expect(processed.frequency.value, '14.250');
+      expect(processed.rawTranscript, 'Synthetic report');
+      await log.processRecording(id);
+      expect(attempts, 2);
+      expect(await repository.listQsos(), hasLength(1));
+    },
+  );
+
+  test(
+    'a recognition result cannot overwrite a save during its request',
+    () async {
+      final id = await repository.saveQso(
+        recording('fixture.wav', RecordingStatus.pending),
+      );
+      final snapshot = (await repository.findQso(id))!;
+      await repository.saveQso(
+        snapshot.copyWith(
+          callsign: const QsoField(value: 'K1EDIT', userEdited: true),
+        ),
+      );
+      expect(
+        await repository.replaceRecording(
+          snapshot,
+          snapshot.copyWith(callsign: const QsoField(value: 'K1AI')),
+        ),
+        isFalse,
+      );
+      expect((await repository.findQso(id))!.callsign.value, 'K1EDIT');
+    },
+  );
+}

@@ -8,7 +8,7 @@ class AppDatabase {
       _databasePath = databasePath;
 
   static const databaseName = 'qso_scribe.db';
-  static const databaseVersion = 12;
+  static const databaseVersion = 13;
 
   Database? _database;
   final String? _databasePath;
@@ -84,6 +84,20 @@ class AppDatabase {
         }
       }
     }
+    if (oldVersion < 13) {
+      final columns = await db.rawQuery('PRAGMA table_info(qso_logs)');
+      if (!columns.any((row) => row['name'] == 'recording_status')) {
+        await db.execute(
+          'ALTER TABLE qso_logs ADD COLUMN recording_status TEXT',
+        );
+        await db.execute(
+          'ALTER TABLE qso_logs ADD COLUMN recording_interrupted INTEGER NOT NULL DEFAULT 0',
+        );
+        await db.execute(
+          'ALTER TABLE qso_logs ADD COLUMN manual_entry INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+    }
   }
 
   static Future<void> _createCoreTables(DatabaseExecutor db) async {
@@ -142,6 +156,9 @@ CREATE TABLE IF NOT EXISTS qso_logs (
   power TEXT,
   audio_path TEXT,
   original_audio_deleted INTEGER NOT NULL DEFAULT 0,
+  recording_status TEXT,
+  recording_interrupted INTEGER NOT NULL DEFAULT 0,
+  manual_entry INTEGER NOT NULL DEFAULT 0,
   raw_transcript TEXT,
   field_metadata TEXT,
   created_at TEXT NOT NULL,

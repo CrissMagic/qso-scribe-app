@@ -8,6 +8,8 @@ enum FailureHandling { alert, silent }
 
 enum LogStatus { draft, needsReview, confirmed, exported, failed }
 
+enum RecordingStatus { capturing, pending, failed }
+
 enum ExternalLogbook { qrz }
 
 enum LogbookUploadStatus { pending, succeeded, failed, stale }
@@ -140,6 +142,9 @@ class QsoDraft {
     this.updatedAt,
     this.fmoRelayUid,
     this.fmoRelayName,
+    this.recordingStatus,
+    this.recordingInterrupted = false,
+    this.manualEntry = false,
   });
 
   final String? id;
@@ -164,6 +169,9 @@ class QsoDraft {
   final DateTime? updatedAt;
   final String? fmoRelayUid;
   final String? fmoRelayName;
+  final RecordingStatus? recordingStatus;
+  final bool recordingInterrupted;
+  final bool manualEntry;
 
   bool get isFmo => fmoRelayUid != null;
 
@@ -173,6 +181,7 @@ class QsoDraft {
   bool get hasRequiredFields {
     return callsign.value.trim().isNotEmpty &&
         dateTime.value != null &&
+        (!manualEntry || frequency.value.trim().isNotEmpty) &&
         (isFmo ||
             ((band.value.trim().isNotEmpty ||
                     frequency.value.trim().isNotEmpty) &&
@@ -220,6 +229,9 @@ class QsoDraft {
     DateTime? updatedAt,
     String? fmoRelayUid,
     String? fmoRelayName,
+    RecordingStatus? recordingStatus,
+    bool? recordingInterrupted,
+    bool clearRecordingStatus = false,
     bool clearAudioPath = false,
     bool clearRawTranscript = false,
     bool clearErrorMessage = false,
@@ -271,6 +283,11 @@ class QsoDraft {
       updatedAt: updatedAt ?? this.updatedAt,
       fmoRelayUid: fmoRelayUid ?? this.fmoRelayUid,
       fmoRelayName: fmoRelayName ?? this.fmoRelayName,
+      recordingStatus: clearRecordingStatus
+          ? null
+          : recordingStatus ?? this.recordingStatus,
+      recordingInterrupted: recordingInterrupted ?? this.recordingInterrupted,
+      manualEntry: manualEntry,
     );
   }
 

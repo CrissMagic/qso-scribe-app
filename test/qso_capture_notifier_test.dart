@@ -822,7 +822,7 @@ void main() {
     expect(draft.transcriptSegments.single.speaker, TranscriptSpeaker.unknown);
   });
 
-  test('实时连接失败时不启动录音', () async {
+  test('实时连接失败时继续仅本地录音', () async {
     final events = <String>[];
     final audio = _FakeAudioCaptureService(events);
     final streaming = _FakeStreamingProvider(
@@ -838,16 +838,16 @@ void main() {
         .read(qsoCaptureProvider.notifier)
         .startRecordingQso(mode: TranscriptionMode.streaming);
 
-    expect(started, isFalse);
-    expect(container.read(recordingSessionProvider).isRecording, isFalse);
+    expect(started, isTrue);
+    expect(container.read(recordingSessionProvider).isRecording, isTrue);
     expect(
       (await container.read(qsoCaptureProvider.future)).warningMessage,
-      'streaming_connection_failed',
+      'recording_local_fallback',
     );
-    expect(events, ['streaming.startSession', 'streaming.stop']);
+    expect(events, ['streaming.startSession', 'streaming.stop', 'audio.start']);
   });
 
-  test('实时流在启动阶段已报错时不启动录音', () async {
+  test('实时流在启动阶段已报错时继续仅本地录音', () async {
     final events = <String>[];
     final audio = _FakeAudioCaptureService(events);
     final streaming = _FakeStreamingProvider(
@@ -863,9 +863,9 @@ void main() {
         .read(qsoCaptureProvider.notifier)
         .startRecordingQso(mode: TranscriptionMode.streaming);
 
-    expect(started, isFalse);
-    expect(container.read(recordingSessionProvider).isRecording, isFalse);
-    expect(events, ['streaming.startSession', 'streaming.stop']);
+    expect(started, isTrue);
+    expect(container.read(recordingSessionProvider).isRecording, isTrue);
+    expect(events, ['streaming.startSession', 'streaming.stop', 'audio.start']);
   });
 
   test('实时音频帧发送失败时继续本地录音并记录失败', () async {
