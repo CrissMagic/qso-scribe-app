@@ -26,4 +26,4 @@ Windows 使用 Flutter 3.44.6 和 JDK 21。`flutter analyze` 无问题，`flutte
 - Android 使用模拟器音频数据。弱网延迟、请求顺序、模型失败和重试用合成 PCM 和模拟模型验证。真机强光、夜间单手操作、TalkBack 实际朗读、物理麦克风音量和真实在线模型服务待实测。
 - 合并会重建完整 WAV，保留前段已复核字段。等待自动处理的片段在处理结束后可操作。已确认记录和已删除音频的片段保留原日志，涉及后段人工修改时提供逐条复核。
 - 进程被杀后恢复已写入的音频。处理中断的线上请求可能重新发送，最终草稿仍沿用同一条日志 ID。恢复后的本地录音需要新的手动授权才会送给模型。
-- 全屏通联页等待设计确认，未进入本次开发分支。自动分段由 [#7](https://github.com/CrissMagic/qso-scribe-app/issues/7) 跟踪。
+- 用户确认后的全屏通联页见[全屏验收记录](qa-cockpit-0.3.0.md)。自动分段由 [#7](https://github.com/CrissMagic/qso-scribe-app/issues/7) 跟踪。

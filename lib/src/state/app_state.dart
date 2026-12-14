@@ -593,6 +593,7 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
       mode: state.mode,
       startedAt: startedAt,
     );
+    _startTimer();
   }
 
   void prepareStart(TranscriptionMode mode) {
@@ -629,18 +630,7 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
         mode: mode,
         startedAt: actualStartedAt,
       );
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        final currentStartedAt = state.startedAt;
-        if (currentStartedAt == null || !state.isRecording) {
-          return;
-        }
-        state = state.copyWith(
-          elapsed: ref
-              .read(recordingClockProvider)()
-              .difference(currentStartedAt),
-        );
-      });
+      _startTimer();
     } catch (error) {
       state = RecordingSessionState(
         isRecording: false,
@@ -649,6 +639,17 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
         errorMessage: error.toString(),
       );
     }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final startedAt = state.startedAt;
+      if (startedAt == null || !state.isRecording) return;
+      state = state.copyWith(
+        elapsed: ref.read(recordingClockProvider)().difference(startedAt),
+      );
+    });
   }
 
   Future<String?> stop() async {

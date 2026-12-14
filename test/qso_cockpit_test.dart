@@ -120,7 +120,7 @@ void main() {
       _viewport(tester, const Size(844, 360));
       final started = DateTime.utc(2026);
       final segmentStart = started.add(const Duration(seconds: 42));
-      final now = started.add(const Duration(seconds: 50));
+      var now = started;
       final station = StationSession(
         id: 'session',
         startedAt: started,
@@ -159,9 +159,9 @@ void main() {
       recorder.setSession(
         RecordingSessionState(
           isRecording: true,
-          elapsed: const Duration(seconds: 8),
+          elapsed: Duration.zero,
           mode: TranscriptionMode.afterQso,
-          startedAt: segmentStart,
+          startedAt: started,
         ),
       );
       await tester.pumpWidget(
@@ -169,6 +169,12 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
+      now = segmentStart;
+      recorder.continueAt(segmentStart);
+      await tester.pump();
+      expect(find.text('00:00'), findsOneWidget);
+      now = started.add(const Duration(seconds: 50));
+      await tester.pump(const Duration(seconds: 8));
       expect(
         find.text('00:08'),
         findsOneWidget,
@@ -207,6 +213,7 @@ void main() {
       expect(controller.ended, 1);
       await tester.tap(find.byTooltip('Exit full screen'));
       await tester.pumpAndSettle();
+      recorder.prepareStart(TranscriptionMode.afterQso);
     },
   );
 }
