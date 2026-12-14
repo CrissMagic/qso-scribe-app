@@ -1142,10 +1142,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transcriptionModelStreaming => 'Real-time transcription model';
 
   @override
-  String get tokenUsage => 'Token usage';
+  String get tokenUsage => 'Cloud usage';
 
   @override
-  String get tokenUsageDesc => 'View AI request consumption';
+  String get tokenUsageDesc =>
+      'Provider estimates, budget reminders and recording backfill';
 
   @override
   String get totalTokens => 'Total tokens';
@@ -1166,7 +1167,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noTokenRecords => 'No usage records yet';
 
   @override
-  String get clearRecordsConfirm => 'Clear all token usage records?';
+  String get clearRecordsConfirm =>
+      'Clear all local cloud usage records? Budget progress will use future records only.';
 
   @override
   String get taskTranscription => 'Transcribe after recording';
@@ -1178,7 +1180,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskStreaming => 'Real-time';
 
   @override
-  String get usageUnknown => '—';
+  String get usageUnknown => 'Unknown';
 
   @override
   String get failedReason => 'Failure reason';
@@ -1672,4 +1674,163 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backupRestoreFailed =>
       'Restore could not finish. Your existing logs were kept.';
+
+  @override
+  String get usageEstimateNotice =>
+      'Estimates use public standard rates. Discounts, free quotas, taxes and charges outside this app may differ from your provider bill.';
+
+  @override
+  String get usageMonth => 'This month';
+
+  @override
+  String get usageLastMonth => 'Last month';
+
+  @override
+  String get usageAllTime => 'All time';
+
+  @override
+  String get usagePeriod => 'Usage period (local time)';
+
+  @override
+  String get usageNoData => 'No cloud calls in this period.';
+
+  @override
+  String get usageCalls => 'Recorded calls';
+
+  @override
+  String get usageCallSummary =>
+      'Each HTTP attempt or real-time connection counts once. Legacy records contain successful responses only.';
+
+  @override
+  String get usageDuration => 'Audio duration';
+
+  @override
+  String usagePartialDuration(String duration, String count) {
+    return '$duration measured; $count calls unmeasured';
+  }
+
+  @override
+  String usageSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get usageEstimate => 'Estimated cost';
+
+  @override
+  String usagePartialCost(String count) {
+    return '$count calls with unknown cost';
+  }
+
+  @override
+  String get usageAfterRecording => 'After recording';
+
+  @override
+  String get usageRealtime => 'Real-time transcription';
+
+  @override
+  String get usageBackfill => 'Recording backfill';
+
+  @override
+  String get usageStructure => 'QSO structuring';
+
+  @override
+  String get usageAudioImport => 'Audio import';
+
+  @override
+  String get usageConnectionCheck => 'Provider connection test';
+
+  @override
+  String get usageLegacy => 'Legacy calls';
+
+  @override
+  String usageUnconfirmed(String count) {
+    return '$count failed or unconfirmed attempts';
+  }
+
+  @override
+  String usageRateMinute(String price) {
+    return '$price per audio minute · OpenAI standard API';
+  }
+
+  @override
+  String usageRateSecond(String price) {
+    return '$price per audio second · Alibaba Cloud Model Studio Beijing';
+  }
+
+  @override
+  String usageRateTokens(String input, String output) {
+    return '$input input and $output output per million text tokens · OpenAI standard API at uncached rates';
+  }
+
+  @override
+  String get usageRateUnknown =>
+      'Pricing basis unknown for this model or endpoint.';
+
+  @override
+  String get usageRateSource => 'Open official pricing';
+
+  @override
+  String get usageBudget => 'Monthly budget reminders';
+
+  @override
+  String get usageBudgetEdit => 'Edit budgets';
+
+  @override
+  String get usageBudgetHint =>
+      'Set a limit per currency. Leave it blank to disable that reminder. The app reminds you once per currency each calendar month when known estimates reach the limit.';
+
+  @override
+  String usageBudgetProgress(String spent, String limit) {
+    return '$spent estimated / $limit budget';
+  }
+
+  @override
+  String usageBudgetReached(String currencies) {
+    return 'Estimated cloud usage reached your $currencies monthly budget.';
+  }
+
+  @override
+  String get usageBudgetInvalid =>
+      'Enter an amount greater than zero, or leave blank.';
+
+  @override
+  String get usageBudgetNone => 'No monthly budget set.';
+
+  @override
+  String get usageWifiOnly => 'Wi-Fi only for recording backfill';
+
+  @override
+  String get usageWifiDesc =>
+      'Queued station recordings resume on Wi-Fi while the app is open. Manual retries wait for a usable connection.';
+
+  @override
+  String get usagePause => 'Pause cloud backfill';
+
+  @override
+  String get usagePauseDesc =>
+      'Keep queued recordings and audio on this device. Resume to continue previously authorized backfill.';
+
+  @override
+  String get usageDeferred =>
+      'Recording kept locally. Check the connection and the cloud backfill settings before retrying.';
+
+  @override
+  String get usageReadFailed =>
+      'Could not read cloud usage. Try reopening this page.';
+
+  @override
+  String get usageSaveFailed => 'Could not save the setting. Try again.';
+
+  @override
+  String get usageNetworkWifi => 'Current connection: Wi-Fi';
+
+  @override
+  String get usageNetworkOther => 'Current connection: wired, mobile or VPN';
+
+  @override
+  String get usageNetworkOffline => 'Current connection: offline';
+
+  @override
+  String get usageNetworkUnknown => 'Current connection: unverified';
 }

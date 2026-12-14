@@ -13,7 +13,7 @@ void main() {
 
   for (final version in [12, 13]) {
     test(
-      'SQLite v$version upgrades to v14 without changing old data',
+      'SQLite v$version upgrades to the latest schema without changing old data',
       () async {
         final dir = await Directory.systemTemp.createTemp('qso-v12-upgrade');
         final path = p.join(dir.path, AppDatabase.databaseName);
@@ -74,7 +74,7 @@ void main() {
         expect(row, containsPair('manual_entry', 0));
         expect(row, containsPair('station_session_id', null));
         expect(row, containsPair('recorded_at', null));
-        expect(await upgraded.getVersion(), 14);
+        expect(await upgraded.getVersion(), AppDatabase.databaseVersion);
         expect(await upgraded.query('station_sessions'), isEmpty);
         for (final field in log.entries) {
           expect(row[field.key], field.value);

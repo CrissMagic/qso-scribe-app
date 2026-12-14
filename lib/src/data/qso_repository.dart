@@ -132,7 +132,8 @@ class QsoRepository {
       'qso_logs',
       columns: ['id', 'recording_status'],
       where:
-          "station_session_id IS NOT NULL AND recording_status IN ('queued', 'finishingRealtime')",
+          "station_session_id IN (SELECT id FROM station_sessions WHERE allow_cloud = 1) "
+          "AND recording_status IN ('queued', 'finishingRealtime')",
       orderBy: 'recorded_at, id',
       limit: 1,
     );
@@ -140,6 +141,18 @@ class QsoRepository {
     return first?['recording_status'] == RecordingStatus.queued.name
         ? first!['id'] as String
         : null;
+  }
+
+  Future<bool> canAutoProcessStationRecording(String? sessionId) async {
+    if (sessionId == null) return false;
+    final db = await _database.instance;
+    final rows = await db.query(
+      'station_sessions',
+      columns: ['id'],
+      where: 'id = ? AND allow_cloud = 1',
+      whereArgs: [sessionId],
+    );
+    return rows.isNotEmpty;
   }
 
   Future<bool> discardStationSegment(QsoDraft draft) async {
@@ -231,7 +244,8 @@ class QsoRepository {
     final db = await _database.instance;
     final rows = await db.query(
       'qso_logs',
-      where: "recording_status IN ('capturing', 'finishingRealtime')",
+      where:
+          "recording_status IN ('capturing', 'finishingRealtime', 'processingCloud')",
     );
     final segments = await _loadTranscriptSegments(db, rows);
     return [
@@ -336,7 +350,8 @@ class QsoRepository {
         txn,
         confirmed
             ? qso.copyWith(clearRecordingStatus: true)
-            : qso.recordingStatus == RecordingStatus.queued
+            : qso.recordingStatus == RecordingStatus.queued ||
+                  qso.recordingStatus == RecordingStatus.processingCloud
             ? qso.copyWith(recordingStatus: RecordingStatus.pending)
             : qso,
         id,

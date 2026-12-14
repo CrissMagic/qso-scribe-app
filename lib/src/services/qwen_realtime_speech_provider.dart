@@ -4,6 +4,7 @@ import 'dart:io';
 
 import '../domain/app_models.dart';
 import '../domain/service_contracts.dart';
+import 'cloud_meter.dart';
 
 // Qwen 实时语音识别（qwen3-asr-flash-realtime）WebSocket 实现。
 //
@@ -26,13 +27,16 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
     this.language,
     String webSocketUrl = _qwenRealtimeWsUrl,
     this.readyTimeout = const Duration(seconds: 10),
+    CloudMeter? meter,
   }) : _apiKey = apiKey,
        _modelName = modelName,
-       _webSocketUrl = webSocketUrl;
+       _webSocketUrl = webSocketUrl,
+       _meter = meter;
 
   final String _apiKey;
   final String _modelName;
   final String _webSocketUrl;
+  final CloudMeter? _meter;
   final Duration readyTimeout;
 
   // 语种提示；为 null 时不指定，交由服务端自动检测（与文件转写一致）。
@@ -43,6 +47,10 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
   bool _stopped = false;
   bool _connectionFailed = false;
   bool _sessionFinished = false;
+  bool _started = false;
+  CloudAttempt? _attempt;
+  int _sentBytes = 0;
+  bool _knownPcmDuration = true;
   final _stopCompleter = Completer<void>();
   // 等待服务端通过 session.updated 确认客户端配置已生效。
   final _readyCompleter = Completer<void>();
@@ -61,7 +69,15 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
 
   @override
   Future<void> startSession() async {
+    if (_started || _stopped) throw StateError('streaming_already_started');
+    _started = true;
     try {
+      _attempt = _meter?.start(
+        provider: 'qwen',
+        model: _modelName,
+        kind: CloudUsageKind.realtime,
+        priceScope: _webSocketUrl == _qwenRealtimeWsUrl ? 'official' : null,
+      );
       final connecting = WebSocket.connect(
         _wsUrl,
         headers: {'Authorization': 'Bearer $_apiKey'},
@@ -103,6 +119,7 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
           if (closedBeforeReady) {
             _connectionFailed = true;
           }
+          if (!_sessionFinished) unawaited(_finishUsage());
         },
         cancelOnError: true,
       );
@@ -116,6 +133,7 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
         _stopCompleter.complete();
       }
       await _socket?.close();
+      await _finishUsage();
       rethrow;
     }
   }
@@ -153,6 +171,8 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
       'event_id': _nextEventId(),
       'audio': base64Encode(frame.bytes),
     });
+    _sentBytes += frame.bytes.length;
+    _knownPcmDuration &= frame.sampleRate == 16000 && frame.channels == 1;
   }
 
   @override
@@ -172,9 +192,19 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
       onTimeout: () {},
     );
     await socket?.close();
+    await _finishUsage();
     if (!_transcriptController.isClosed) {
       await _transcriptController.close();
     }
+  }
+
+  Future<void> _finishUsage() async {
+    await _attempt?.finish(
+      outcome: _sessionFinished && !_connectionFailed
+          ? CloudUsageOutcome.completed
+          : CloudUsageOutcome.failed,
+      audioMs: _knownPcmDuration ? (_sentBytes / 32).ceil() : null,
+    );
   }
 
   void _onData(Object? data) {

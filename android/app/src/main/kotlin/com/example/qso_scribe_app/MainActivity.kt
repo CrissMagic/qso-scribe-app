@@ -41,9 +41,17 @@ class MainActivity : FlutterActivity() {
         val navigationBarVisible: Boolean,
     )
     private var cockpitDisplay: CockpitDisplay? = null
+    private var cloudNetwork: CloudNetwork? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        cloudNetwork?.dispose()
+        cloudNetwork = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        cloudNetwork = CloudNetwork(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/display")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

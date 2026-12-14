@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../domain/cloud_usage.dart';
 import 'app_database.dart';
 import 'model_codec.dart';
 
@@ -119,6 +120,51 @@ class SettingsRepository {
 
   Future<void> saveCockpitDaylight(bool enabled) =>
       _saveSetting('cockpitDaylight', enabled.toString());
+
+  Future<({bool wifiOnly, bool paused})> loadCloudBackfillPolicy() async {
+    final values = await _loadSettingsMap();
+    return (
+      wifiOnly: values['cloudBackfillWifiOnly'] == 'true',
+      paused: values['cloudBackfillPaused'] == 'true',
+    );
+  }
+
+  Future<void> saveCloudBackfillWifiOnly(bool value) =>
+      _saveSetting('cloudBackfillWifiOnly', value.toString());
+
+  Future<void> saveCloudBackfillPaused(bool value) =>
+      _saveSetting('cloudBackfillPaused', value.toString());
+
+  Future<Map<UsageCurrency, double>> loadMonthlyCloudBudgets() async {
+    final values = await _loadSettingsMap();
+    return {
+      for (final currency in UsageCurrency.values)
+        if (double.tryParse(values['cloudBudget_${currency.name}'] ?? '')
+            case final double amount when amount.isFinite && amount > 0)
+          currency: amount,
+    };
+  }
+
+  Future<void> saveMonthlyCloudBudgets(Map<UsageCurrency, double?> amounts) =>
+      _saveMany({
+        for (final entry in amounts.entries)
+          'cloudBudget_${entry.key.name}': entry.value?.toString() ?? '',
+      });
+
+  Future<Map<UsageCurrency, String>> loadCloudBudgetReminders() async {
+    final values = await _loadSettingsMap();
+    return {
+      for (final currency in UsageCurrency.values)
+        if (values['cloudBudgetReminder_${currency.name}']
+            case final String month)
+          currency: month,
+    };
+  }
+
+  Future<void> rememberCloudBudgetReminder(
+    UsageCurrency currency,
+    String month,
+  ) => _saveSetting('cloudBudgetReminder_${currency.name}', month);
 
   Future<Map<String, String>> _loadSettingsMap() async {
     final db = await _database.instance;

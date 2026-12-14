@@ -9,6 +9,7 @@ import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/local_backup_service.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/service_contracts.dart';
+import 'package:qso_scribe_app/src/services/cloud_network.dart';
 import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
 import 'package:qso_scribe_app/src/services/qso_intake_service.dart';
 import 'package:qso_scribe_app/src/services/qso_quick_recap.dart';
@@ -50,6 +51,7 @@ void main() {
         overrides: [
           recordingClockProvider.overrideWithValue(clock),
           appDatabaseProvider.overrideWithValue(database),
+          cloudNetworkProvider.overrideWithValue(const _ReachableNetwork()),
           audioCaptureServiceProvider.overrideWithValue(service),
           qsoArtifactServiceProvider.overrideWithValue(artifacts),
           streamingSpeechResolverProvider.overrideWithValue(() async {
@@ -304,6 +306,7 @@ void main() {
           audioCaptureServiceProvider.overrideWithValue(service),
           qsoArtifactServiceProvider.overrideWithValue(artifact),
           qsoIntakeServiceProvider.overrideWithValue(intake),
+          cloudNetworkProvider.overrideWithValue(const _ReachableNetwork()),
         ],
       );
       var container = open();
@@ -492,6 +495,13 @@ void main() {
       );
     },
   );
+}
+
+class _ReachableNetwork extends CloudNetwork {
+  const _ReachableNetwork();
+
+  @override
+  Future<CloudNetworkStatus> current() async => CloudNetworkStatus.wifi;
 }
 
 class _Mic implements AudioRecorder {

@@ -358,15 +358,15 @@
   "paste": "Paste",
   "transcriptionModelAfter": "Model for transcription after recording",
   "transcriptionModelStreaming": "Real-time transcription model",
-  "tokenUsage": "Token usage",
-  "tokenUsageDesc": "View AI request consumption",
+  "tokenUsage": "Cloud usage",
+  "tokenUsageDesc": "Provider estimates, budget reminders and recording backfill",
   "totalTokens": "Total tokens",
   "requestCount": "Requests",
   "promptTokens": "Prompt",
   "completionTokens": "Completion",
   "clearRecords": "Clear records",
   "noTokenRecords": "No usage records yet",
-  "clearRecordsConfirm": "Clear all token usage records?",
+  "clearRecordsConfirm": "Clear all local cloud usage records? Budget progress will use future records only.",
   "taskTranscription": "Transcribe after recording",
   "taskStructuring": "QSO structuring",
   "taskStreaming": "Real-time",
@@ -562,5 +562,122 @@
       }
     }
   },
-  "backupRestoreFailed": "Restore could not finish. Your existing logs were kept."
+"backupRestoreFailed": "Restore could not finish. Your existing logs were kept.",
+  "usageEstimateNotice": "Estimates use public standard rates. Discounts, free quotas, taxes and charges outside this app may differ from your provider bill.",
+  "usageMonth": "This month",
+  "usageLastMonth": "Last month",
+  "usageAllTime": "All time",
+  "usagePeriod": "Usage period (local time)",
+  "usageUnknown": "Unknown",
+  "usageNoData": "No cloud calls in this period.",
+  "usageCalls": "Recorded calls",
+  "usageCallSummary": "Each HTTP attempt or real-time connection counts once. Legacy records contain successful responses only.",
+  "usageDuration": "Audio duration",
+  "usagePartialDuration": "{duration} measured; {count} calls unmeasured",
+  "@usagePartialDuration": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "usageSeconds": "{seconds} s",
+  "@usageSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "usageEstimate": "Estimated cost",
+  "usagePartialCost": "{count} calls with unknown cost",
+  "@usagePartialCost": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "usageAfterRecording": "After recording",
+  "usageRealtime": "Real-time transcription",
+  "usageBackfill": "Recording backfill",
+  "usageStructure": "QSO structuring",
+  "usageAudioImport": "Audio import",
+  "usageConnectionCheck": "Provider connection test",
+  "usageLegacy": "Legacy calls",
+  "usageUnconfirmed": "{count} failed or unconfirmed attempts",
+  "@usageUnconfirmed": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "usageRateMinute": "{price} per audio minute · OpenAI standard API",
+  "@usageRateMinute": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "usageRateSecond": "{price} per audio second · Alibaba Cloud Model Studio Beijing",
+  "@usageRateSecond": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "usageRateTokens": "{input} input and {output} output per million text tokens · OpenAI standard API at uncached rates",
+  "@usageRateTokens": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      },
+      "output": {
+        "type": "String"
+      }
+    }
+  },
+  "usageRateUnknown": "Pricing basis unknown for this model or endpoint.",
+  "usageRateSource": "Open official pricing",
+  "usageBudget": "Monthly budget reminders",
+  "usageBudgetEdit": "Edit budgets",
+  "usageBudgetHint": "Set a limit per currency. Leave it blank to disable that reminder. The app reminds you once per currency each calendar month when known estimates reach the limit.",
+  "usageBudgetProgress": "{spent} estimated / {limit} budget",
+  "@usageBudgetProgress": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetReached": "Estimated cloud usage reached your {currencies} monthly budget.",
+  "@usageBudgetReached": {
+    "placeholders": {
+      "currencies": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetInvalid": "Enter an amount greater than zero, or leave blank.",
+  "usageBudgetNone": "No monthly budget set.",
+  "usageWifiOnly": "Wi-Fi only for recording backfill",
+  "usageWifiDesc": "Queued station recordings resume on Wi-Fi while the app is open. Manual retries wait for a usable connection.",
+  "usagePause": "Pause cloud backfill",
+  "usagePauseDesc": "Keep queued recordings and audio on this device. Resume to continue previously authorized backfill.",
+  "usageDeferred": "Recording kept locally. Check the connection and the cloud backfill settings before retrying.",
+  "usageReadFailed": "Could not read cloud usage. Try reopening this page.",
+  "usageSaveFailed": "Could not save the setting. Try again.",
+  "usageNetworkWifi": "Current connection: Wi-Fi",
+  "usageNetworkOther": "Current connection: wired, mobile or VPN",
+  "usageNetworkOffline": "Current connection: offline",
+  "usageNetworkUnknown": "Current connection: unverified"
 }

@@ -2237,13 +2237,13 @@ abstract class AppLocalizations {
   /// No description provided for @tokenUsage.
   ///
   /// In en, this message translates to:
-  /// **'Token usage'**
+  /// **'Cloud usage'**
   String get tokenUsage;
 
   /// No description provided for @tokenUsageDesc.
   ///
   /// In en, this message translates to:
-  /// **'View AI request consumption'**
+  /// **'Provider estimates, budget reminders and recording backfill'**
   String get tokenUsageDesc;
 
   /// No description provided for @totalTokens.
@@ -2285,7 +2285,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearRecordsConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Clear all token usage records?'**
+  /// **'Clear all local cloud usage records? Budget progress will use future records only.'**
   String get clearRecordsConfirm;
 
   /// No description provided for @taskTranscription.
@@ -2309,7 +2309,7 @@ abstract class AppLocalizations {
   /// No description provided for @usageUnknown.
   ///
   /// In en, this message translates to:
-  /// **'—'**
+  /// **'Unknown'**
   String get usageUnknown;
 
   /// No description provided for @failedReason.
@@ -3167,6 +3167,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore could not finish. Your existing logs were kept.'**
   String get backupRestoreFailed;
+
+  /// No description provided for @usageEstimateNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimates use public standard rates. Discounts, free quotas, taxes and charges outside this app may differ from your provider bill.'**
+  String get usageEstimateNotice;
+
+  /// No description provided for @usageMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get usageMonth;
+
+  /// No description provided for @usageLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month'**
+  String get usageLastMonth;
+
+  /// No description provided for @usageAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get usageAllTime;
+
+  /// No description provided for @usagePeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage period (local time)'**
+  String get usagePeriod;
+
+  /// No description provided for @usageNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No cloud calls in this period.'**
+  String get usageNoData;
+
+  /// No description provided for @usageCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded calls'**
+  String get usageCalls;
+
+  /// No description provided for @usageCallSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Each HTTP attempt or real-time connection counts once. Legacy records contain successful responses only.'**
+  String get usageCallSummary;
+
+  /// No description provided for @usageDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio duration'**
+  String get usageDuration;
+
+  /// No description provided for @usagePartialDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} measured; {count} calls unmeasured'**
+  String usagePartialDuration(String duration, String count);
+
+  /// No description provided for @usageSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String usageSeconds(String seconds);
+
+  /// No description provided for @usageEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated cost'**
+  String get usageEstimate;
+
+  /// No description provided for @usagePartialCost.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} calls with unknown cost'**
+  String usagePartialCost(String count);
+
+  /// No description provided for @usageAfterRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'After recording'**
+  String get usageAfterRecording;
+
+  /// No description provided for @usageRealtime.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription'**
+  String get usageRealtime;
+
+  /// No description provided for @usageBackfill.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording backfill'**
+  String get usageBackfill;
+
+  /// No description provided for @usageStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'QSO structuring'**
+  String get usageStructure;
+
+  /// No description provided for @usageAudioImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio import'**
+  String get usageAudioImport;
+
+  /// No description provided for @usageConnectionCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider connection test'**
+  String get usageConnectionCheck;
+
+  /// No description provided for @usageLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy calls'**
+  String get usageLegacy;
+
+  /// No description provided for @usageUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed or unconfirmed attempts'**
+  String usageUnconfirmed(String count);
+
+  /// No description provided for @usageRateMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} per audio minute · OpenAI standard API'**
+  String usageRateMinute(String price);
+
+  /// No description provided for @usageRateSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} per audio second · Alibaba Cloud Model Studio Beijing'**
+  String usageRateSecond(String price);
+
+  /// No description provided for @usageRateTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{input} input and {output} output per million text tokens · OpenAI standard API at uncached rates'**
+  String usageRateTokens(String input, String output);
+
+  /// No description provided for @usageRateUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing basis unknown for this model or endpoint.'**
+  String get usageRateUnknown;
+
+  /// No description provided for @usageRateSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Open official pricing'**
+  String get usageRateSource;
+
+  /// No description provided for @usageBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly budget reminders'**
+  String get usageBudget;
+
+  /// No description provided for @usageBudgetEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit budgets'**
+  String get usageBudgetEdit;
+
+  /// No description provided for @usageBudgetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a limit per currency. Leave it blank to disable that reminder. The app reminds you once per currency each calendar month when known estimates reach the limit.'**
+  String get usageBudgetHint;
+
+  /// No description provided for @usageBudgetProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{spent} estimated / {limit} budget'**
+  String usageBudgetProgress(String spent, String limit);
+
+  /// No description provided for @usageBudgetReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated cloud usage reached your {currencies} monthly budget.'**
+  String usageBudgetReached(String currencies);
+
+  /// No description provided for @usageBudgetInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero, or leave blank.'**
+  String get usageBudgetInvalid;
+
+  /// No description provided for @usageBudgetNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No monthly budget set.'**
+  String get usageBudgetNone;
+
+  /// No description provided for @usageWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi only for recording backfill'**
+  String get usageWifiOnly;
+
+  /// No description provided for @usageWifiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued station recordings resume on Wi-Fi while the app is open. Manual retries wait for a usable connection.'**
+  String get usageWifiDesc;
+
+  /// No description provided for @usagePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause cloud backfill'**
+  String get usagePause;
+
+  /// No description provided for @usagePauseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep queued recordings and audio on this device. Resume to continue previously authorized backfill.'**
+  String get usagePauseDesc;
+
+  /// No description provided for @usageDeferred.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording kept locally. Check the connection and the cloud backfill settings before retrying.'**
+  String get usageDeferred;
+
+  /// No description provided for @usageReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read cloud usage. Try reopening this page.'**
+  String get usageReadFailed;
+
+  /// No description provided for @usageSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the setting. Try again.'**
+  String get usageSaveFailed;
+
+  /// No description provided for @usageNetworkWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Current connection: Wi-Fi'**
+  String get usageNetworkWifi;
+
+  /// No description provided for @usageNetworkOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Current connection: wired, mobile or VPN'**
+  String get usageNetworkOther;
+
+  /// No description provided for @usageNetworkOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Current connection: offline'**
+  String get usageNetworkOffline;
+
+  /// No description provided for @usageNetworkUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Current connection: unverified'**
+  String get usageNetworkUnknown;
 }
 
 class _AppLocalizationsDelegate

@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -18,20 +19,25 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../data/local_backup_service.dart';
 import '../domain/app_models.dart';
+import '../domain/cloud_usage.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
 import '../domain/qso_radio.dart';
+import '../services/cloud_meter.dart';
+import '../services/cloud_network.dart';
 import '../services/qso_quick_recap.dart';
 import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/wav_audio.dart';
 import '../state/app_state.dart';
+import '../state/cloud_usage_state.dart';
 import '../state/station_session_state.dart';
 import 'band_colors.dart';
 import 'theme.dart';
 
 part 'import_screen.dart';
+part 'cloud_usage_screen.dart';
 part 'local_backup_screen.dart';
 part 'model_settings_screens.dart';
 part 'quick_recap_screen.dart';
@@ -234,10 +240,24 @@ class _MainShellState extends ConsumerState<MainShell> {
   final _openedTabs = {0};
   bool _recordLocked = false;
   bool _startupUpdateCheckStarted = false;
+  bool _showingBudget = false;
+  final _shownBudgets = <(String, UsageCurrency)>{};
+  late final AppLifecycleListener _cloudLifecycle;
 
   @override
   void initState() {
     super.initState();
+    _cloudLifecycle = AppLifecycleListener(
+      onResume: () {
+        ref.invalidate(cloudBudgetRemindersProvider);
+        unawaited(
+          ref
+              .read(stationQueueProvider.notifier)
+              .drain()
+              .catchError((Object _) {}),
+        );
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_checkUpdateOnStartup());
       if (mounted) unawaited(_showRecoveredRecordings());
@@ -337,6 +357,49 @@ class _MainShellState extends ConsumerState<MainShell> {
     }
   }
 
+  @override
+  void dispose() {
+    _cloudLifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _maybeShowBudgetReminder() async {
+    if (!mounted ||
+        _showingBudget ||
+        _isRecordingFlowLocked(ref.read(recordingSessionProvider)) ||
+        ref.read(stationCaptureProvider) != null ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    final month = budgetMonth(ref.read(recordingClockProvider)());
+    final currencies = ref
+        .read(cloudBudgetRemindersProvider)
+        .asData
+        ?.value
+        .where((currency) => !_shownBudgets.contains((month, currency)))
+        .toList();
+    if (currencies == null || currencies.isEmpty) return;
+    _showingBudget = true;
+    try {
+      final labels = currencies
+          .map((currency) => currency.name.toUpperCase())
+          .join(' / ');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.usageBudgetReached(labels))),
+      );
+      final settings = ref.read(settingsRepositoryProvider);
+      _shownBudgets.addAll(currencies.map((currency) => (month, currency)));
+      for (final currency in currencies) {
+        await settings.rememberCloudBudgetReminder(currency, month);
+      }
+    } catch (_) {
+      // The estimate is also shown on the budget page.
+    } finally {
+      if (mounted) ref.invalidate(cloudBudgetRemindersProvider);
+      _showingBudget = false;
+    }
+  }
+
   bool _isRecordingFlowLocked(RecordingSessionState recorder) =>
       _recordLocked || recorder.isRecording || recorder.isProcessing;
 
@@ -344,7 +407,16 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final recorder = ref.watch(recordingSessionProvider);
+    ref.listen(stationQueueProvider, (_, _) {});
     final locked = _isRecordingFlowLocked(recorder);
+    final reminders = ref.watch(cloudBudgetRemindersProvider).asData?.value;
+    if (!locked &&
+        reminders?.isNotEmpty == true &&
+        ModalRoute.isCurrentOf(context) == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_maybeShowBudgetReminder());
+      });
+    }
     final pages = [
       RecordScreen(
         onLockChanged: (value) => setState(() => _recordLocked = value),
@@ -3148,213 +3220,6 @@ class AudioRetentionSettingsScreen extends ConsumerWidget {
   }
 }
 
-class TokenUsageScreen extends ConsumerWidget {
-  const TokenUsageScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final usageState = ref.watch(tokenUsageListProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.tokenUsage),
-        actions: [
-          IconButton(
-            tooltip: l10n.clearRecords,
-            icon: const Icon(Icons.delete_sweep_outlined),
-            onPressed: () => _clearAll(context, ref),
-          ),
-        ],
-      ),
-      body: usageState.when(
-        data: (records) {
-          final totalTokens = records.fold<int>(
-            0,
-            (sum, r) => sum + (r.totalTokens ?? 0),
-          );
-          if (records.isEmpty) {
-            return Center(child: Text(l10n.noTokenRecords));
-          }
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      _UsageStat(
-                        label: l10n.totalTokens,
-                        value: totalTokens.toString(),
-                        icon: Icons.bolt,
-                      ),
-                      const SizedBox(width: 16),
-                      _UsageStat(
-                        label: l10n.requestCount,
-                        value: records.length.toString(),
-                        icon: Icons.request_quote,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                sliver: SliverList.separated(
-                  itemCount: records.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) =>
-                      _TokenUsageItem(record: records[index]),
-                ),
-              ),
-            ],
-          );
-        },
-        error: (error, stack) => Center(child: Text('$error')),
-        loading: () => const Center(child: CircularProgressIndicator()),
-      ),
-    );
-  }
-
-  Future<void> _clearAll(BuildContext context, WidgetRef ref) async {
-    final confirmed = await _confirmDestructiveAction(
-      context,
-      title: context.l10n.clearRecords,
-      message: context.l10n.clearRecordsConfirm,
-    );
-    if (!confirmed) return;
-    await ref.read(tokenUsageRepositoryProvider).clearAll();
-    ref.invalidate(tokenUsageListProvider);
-  }
-}
-
-class _UsageStat extends StatelessWidget {
-  const _UsageStat({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final osc = Theme.of(context).extension<OscilloscopeColors>()!;
-    return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 18, color: osc.phosphor),
-                  const SizedBox(width: 6),
-                  Text(label, style: Theme.of(context).textTheme.appMetadata),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(value, style: Theme.of(context).textTheme.appMetricValue),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TokenUsageItem extends StatelessWidget {
-  const _TokenUsageItem({required this.record});
-
-  final TokenUsageRecord record;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final taskLabel = switch (record.taskType) {
-      'transcription' => l10n.taskTranscription,
-      'structuring' => l10n.taskStructuring,
-      'streaming' => l10n.taskStreaming,
-      _ => record.taskType,
-    };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${record.provider} · ${record.model}',
-                    style: Theme.of(context).textTheme.appCompactTitle,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Text(
-                  taskLabel,
-                  style: Theme.of(context).textTheme.appMicroLabel,
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _formatLocalDateTime(record.createdAt),
-              style: Theme.of(context).textTheme.appMicroLabel.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              children: [
-                _tokenPair(
-                  context,
-                  l10n.promptTokens,
-                  record.promptTokens?.toString(),
-                ),
-                _tokenPair(
-                  context,
-                  l10n.completionTokens,
-                  record.completionTokens?.toString(),
-                ),
-                _tokenPair(
-                  context,
-                  l10n.totalTokens,
-                  record.totalTokens?.toString(),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Widget _tokenPair(BuildContext context, String label, String? value) {
-  return Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        '$label: ',
-        style: Theme.of(context).textTheme.appMetadata.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
-      Text(
-        value ?? '—',
-        style: Theme.of(
-          context,
-        ).textTheme.appMetadata.copyWith(fontWeight: FontWeight.w700),
-      ),
-    ],
-  );
-}
-
 class AboutScreen extends ConsumerStatefulWidget {
   const AboutScreen({super.key});
 
@@ -3652,7 +3517,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 Text(_formatDateTime(time.toLocal())),
               if (_baseDraft.stationLocation?.isNotEmpty == true)
                 Text('${l10n.stationLocation} ${_baseDraft.stationLocation}'),
-              if (_baseDraft.recordingStatus == RecordingStatus.queued)
+              if (_baseDraft.recordingStatus == RecordingStatus.queued ||
+                  _baseDraft.recordingStatus == RecordingStatus.processingCloud)
                 Text(l10n.stationQueued),
               if (_baseDraft.recordingInterrupted)
                 Text(
@@ -3684,6 +3550,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   !const {
                     RecordingStatus.capturing,
                     RecordingStatus.queued,
+                    RecordingStatus.processingCloud,
                     RecordingStatus.finishingRealtime,
                   }.contains(_baseDraft.recordingStatus) &&
                   (_rawTranscript?.trim().isNotEmpty ?? false))
@@ -4650,6 +4517,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         _isAudioPlaying = false;
         _audioPlaybackError = null;
       });
+    } on CloudProcessingDeferred {
+      if (mounted) setState(() => _saveError = l10n.usageDeferred);
     } catch (_) {
       if (mounted) setState(() => _saveError = l10n.recordingProcessingFailed);
     } finally {

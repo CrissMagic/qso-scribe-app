@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
+import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/services/cloud_network.dart';
 import 'package:qso_scribe_app/src/services/local_audio_playback_service.dart';
 import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
 import 'package:qso_scribe_app/src/services/qso_intake_service.dart';
@@ -177,6 +179,9 @@ Future<void> _show(
     ProviderScope(
       overrides: [
         qsoRepositoryProvider.overrideWithValue(repository),
+        recordingRecoveryProvider.overrideWith((ref) async => 0),
+        cloudNetworkProvider.overrideWithValue(const _ReachableNetwork()),
+        settingsRepositoryProvider.overrideWithValue(_CloudSettings()),
         appSettingsProvider.overrideWith(_Settings.new),
         audioPlaybackServiceProvider.overrideWithValue(_Playback()),
         stationEquipmentProvider.overrideWith(_Equipment.new),
@@ -228,6 +233,21 @@ class _Repository extends QsoRepository {
     draft = after;
     return true;
   }
+}
+
+class _ReachableNetwork extends CloudNetwork {
+  const _ReachableNetwork();
+
+  @override
+  Future<CloudNetworkStatus> current() async => CloudNetworkStatus.wifi;
+}
+
+class _CloudSettings extends SettingsRepository {
+  _CloudSettings() : super(AppDatabase());
+
+  @override
+  Future<({bool wifiOnly, bool paused})> loadCloudBackfillPolicy() async =>
+      (wifiOnly: false, paused: false);
 }
 
 class _Settings extends AppSettingsNotifier {

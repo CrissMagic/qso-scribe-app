@@ -20,6 +20,8 @@ import '../domain/provider_catalog.dart';
 import '../domain/service_contracts.dart';
 import '../services/ai_provider_clients.dart';
 import '../services/app_update_service.dart';
+import '../services/cloud_meter.dart';
+import '../services/cloud_network.dart';
 import '../services/heuristic_qso_structuring_service.dart';
 import '../services/local_audio_playback_service.dart';
 import '../services/qso_artifact_service.dart';
@@ -69,6 +71,34 @@ final tokenUsageRepositoryProvider = Provider<TokenUsageRepository>(
   (ref) => TokenUsageRepository(ref.watch(appDatabaseProvider)),
 );
 
+final cloudNetworkProvider = Provider<CloudNetwork>(
+  (ref) => const CloudNetwork(),
+);
+
+final cloudNetworkStatusProvider = StreamProvider<CloudNetworkStatus>((
+  ref,
+) async* {
+  final network = ref.watch(cloudNetworkProvider);
+  yield await network.current();
+  await for (final _ in network.changes) {
+    yield await network.current();
+  }
+});
+
+final cloudBackfillPolicyProvider =
+    FutureProvider<({bool wifiOnly, bool paused})>(
+      (ref) => ref.watch(settingsRepositoryProvider).loadCloudBackfillPolicy(),
+    );
+
+final cloudMeterProvider = Provider<CloudMeter>(
+  (ref) => CloudMeter(
+    ref.watch(tokenUsageRepositoryProvider),
+    onChanged: () {
+      if (ref.mounted) ref.invalidate(tokenUsageListProvider);
+    },
+  ),
+);
+
 final exportServiceProvider = Provider<ExportService>(
   (ref) => ExportService(ref.watch(qsoRepositoryProvider)),
 );
@@ -81,9 +111,16 @@ final qrzLogbookUploadServiceProvider = Provider<QrzLogbookUploadService>((
   return service;
 });
 
-final providerStructuringClientProvider = Provider<ProviderStructuringClient>(
-  (ref) => ProviderStructuringClient(http.Client()),
-);
+final providerStructuringClientProvider = Provider<ProviderStructuringClient>((
+  ref,
+) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return ProviderStructuringClient(
+    client,
+    meter: ref.watch(cloudMeterProvider),
+  );
+});
 
 final releaseInfoServiceProvider = Provider<ReleaseInfoService>((ref) {
   final service = ReleaseInfoService();
@@ -381,6 +418,7 @@ final qsoProcessingServiceProvider = Provider<QsoProcessingService>(
     modelRepository: ref.watch(modelRepositoryProvider),
     heuristicStructuringService: ref.watch(qsoStructuringServiceProvider),
     tokenUsageRepository: ref.watch(tokenUsageRepositoryProvider),
+    meter: ref.watch(cloudMeterProvider),
     loadSettings: () => ref.read(appSettingsProvider.future),
   ),
 );
@@ -401,6 +439,15 @@ final recordingRecoveryProvider = FutureProvider<int>((ref) async {
 });
 
 Future<void> _recoverRecording(QsoRepository repository, QsoDraft draft) async {
+  if (draft.recordingStatus == RecordingStatus.processingCloud) {
+    // A killed process cannot tell whether the server received its last request.
+    // Keep the audio and any completed transcript, then require a manual retry.
+    await repository.replaceRecording(
+      draft,
+      draft.copyWith(recordingStatus: RecordingStatus.failed),
+    );
+    return;
+  }
   final path = draft.audioPath;
   final capturing = draft.recordingStatus == RecordingStatus.capturing;
   final playable = path != null && await finalizeCapturedWav(path);
@@ -792,6 +839,7 @@ final streamingSpeechResolverProvider =
         return QwenRealtimeSpeechProvider(
           apiKey: connection.apiKey!,
           modelName: model.name,
+          meter: ref.read(cloudMeterProvider),
         );
       },
     );
@@ -975,7 +1023,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         audioPath != null &&
         !_localOnly &&
         session.mode == TranscriptionMode.afterQso) {
-      return log.processRecording(id);
+      return log.processRecording(id, afterRecording: true);
     }
     if (draft.recordingStatus == null && draft.rawTranscript != null) {
       await log.applySavedRecognitionRetention(id);
@@ -1932,49 +1980,150 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     ref.invalidate(localDataSummaryProvider);
   }
 
-  Future<QsoDraft?> processRecording(String id) => _processing.putIfAbsent(
+  Future<QsoDraft?> processRecording(
+    String id, {
+    bool afterRecording = false,
+    bool automatic = false,
+  }) => _processing.putIfAbsent(
     id,
-    () => _processRecording(id).whenComplete(() {
-      _processing.remove(id);
-    }),
+    () =>
+        _processRecording(
+          id,
+          afterRecording: afterRecording,
+          automatic: automatic,
+        ).whenComplete(() {
+          _processing.remove(id);
+        }),
   );
 
-  Future<QsoDraft?> _processRecording(String id) async {
+  Future<QsoDraft?> _processRecording(
+    String id, {
+    required bool afterRecording,
+    required bool automatic,
+  }) async {
+    await ref.read(recordingRecoveryProvider.future);
     final repository = ref.read(qsoRepositoryProvider);
-    final before = await repository.findQso(id);
-    if (before == null ||
-        before.recordingStatus == null ||
-        before.recordingStatus == RecordingStatus.capturing ||
-        before.recordingStatus == RecordingStatus.finishingRealtime ||
-        before.audioPath == null) {
-      return before;
+    final original = await repository.findQso(id);
+    if (original == null ||
+        original.recordingStatus == null ||
+        original.recordingStatus == RecordingStatus.capturing ||
+        original.recordingStatus == RecordingStatus.finishingRealtime ||
+        original.recordingStatus == RecordingStatus.processingCloud ||
+        original.audioPath == null ||
+        (automatic && original.recordingStatus != RecordingStatus.queued)) {
+      return original;
     }
+    final settings = ref.read(settingsRepositoryProvider);
+    final network = ref.read(cloudNetworkProvider);
+
+    Future<void> checkBackfill() async {
+      if (afterRecording) return;
+      if (automatic &&
+          !await repository.canAutoProcessStationRecording(
+            original.stationSessionId,
+          )) {
+        throw const CloudProcessingDeferred();
+      }
+      final current = await network.current();
+      final policy = await settings.loadCloudBackfillPolicy();
+      if (policy.paused ||
+          current == CloudNetworkStatus.offline ||
+          current == CloudNetworkStatus.unknown ||
+          (policy.wifiOnly && current != CloudNetworkStatus.wifi)) {
+        throw const CloudProcessingDeferred();
+      }
+    }
+
+    try {
+      await checkBackfill();
+    } on CloudProcessingDeferred {
+      if (!automatic) rethrow;
+      return original;
+    }
+
+    if (!await repository.replaceRecording(
+      original,
+      original.copyWith(recordingStatus: RecordingStatus.processingCloud),
+    )) {
+      return repository.findQso(id);
+    }
+    final claimed = await repository.findQso(id);
+    if (claimed == null ||
+        claimed.recordingStatus != RecordingStatus.processingCloud) {
+      return claimed;
+    }
+    var before = claimed;
     final intake = ref.read(qsoIntakeServiceProvider);
+    final policy = RecordingCloudContext(
+      kind: afterRecording
+          ? CloudUsageKind.afterRecording
+          : CloudUsageKind.backfill,
+      beforeRequest: () async {
+        final latest = await repository.findQso(id);
+        if (latest?.updatedAt != before.updatedAt ||
+            latest?.recordingStatus != RecordingStatus.processingCloud) {
+          throw const CloudProcessingDeferred();
+        }
+        await checkBackfill();
+      },
+      saveTranscript: (text) async {
+        final checkpoint = before.copyWith(
+          rawTranscript: text,
+          transcriptSegments: [
+            TranscriptSegment(
+              speaker: TranscriptSpeaker.unknown,
+              text: text,
+              isFinal: true,
+              audioPath: before.audioPath,
+            ),
+          ],
+        );
+        if (!await repository.replaceRecording(before, checkpoint)) {
+          throw const CloudProcessingDeferred();
+        }
+        final latest = await repository.findQso(id);
+        if (latest == null ||
+            latest.recordingStatus != RecordingStatus.processingCloud ||
+            latest.rawTranscript != text) {
+          throw const CloudProcessingDeferred();
+        }
+        before = latest;
+      },
+    );
     QsoDraft result;
     try {
-      final transcript = before.rawTranscript?.trim();
-      if (transcript != null && transcript.isNotEmpty) {
-        result = await intake.reviewDraftFromText(
-          buildQsoStructuringInput(
-            transcript,
-            ownCallsign: ref.read(callsignProvider),
-            ownQth: ref.read(qthProvider),
-          ),
-          dateTime: before.dateTime.value,
-          audioPath: before.audioPath,
-          retainUntilSaved: true,
-        );
-        result = result.copyWith(
-          rawTranscript: before.rawTranscript,
-          transcriptSegments: before.transcriptSegments,
-        );
-      } else {
-        result = await intake.reviewDraftFromAudio(
+      result = await policy.run(() async {
+        final transcript = before.rawTranscript?.trim();
+        if (transcript != null && transcript.isNotEmpty) {
+          final structured = await intake.reviewDraftFromText(
+            buildQsoStructuringInput(
+              transcript,
+              ownCallsign: ref.read(callsignProvider),
+              ownQth: ref.read(qthProvider),
+            ),
+            dateTime: before.dateTime.value,
+            audioPath: before.audioPath,
+            retainUntilSaved: true,
+          );
+          return structured.copyWith(
+            rawTranscript: before.rawTranscript,
+            transcriptSegments: before.transcriptSegments,
+          );
+        }
+        return intake.reviewDraftFromAudio(
           audioPath: before.audioPath!,
           startedAt: before.dateTime.value,
           retainUntilSaved: true,
         );
-      }
+      });
+    } on CloudProcessingDeferred {
+      await repository.replaceRecording(
+        before,
+        before.copyWith(recordingStatus: original.recordingStatus),
+      );
+      await refresh();
+      if (!automatic && !afterRecording) rethrow;
+      return repository.findQso(id);
     } catch (_) {
       result = before.copyWith(errorMessage: 'recording_processing_failed');
     }

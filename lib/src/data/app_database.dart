@@ -8,7 +8,7 @@ class AppDatabase {
       _databasePath = databasePath;
 
   static const databaseName = 'qso_scribe.db';
-  static const databaseVersion = 14;
+  static const databaseVersion = 15;
 
   Database? _database;
   final String? _databasePath;
@@ -39,6 +39,7 @@ class AppDatabase {
   static Future<void> _create(Database db, int version) async {
     await _createCoreTables(db);
     await _createStationSessions(db);
+    await _addCloudUsageColumns(db);
     await _seedSettings(db);
   }
 
@@ -100,6 +101,21 @@ class AppDatabase {
       }
     }
     if (oldVersion < 14) await _createStationSessions(db);
+    if (oldVersion < 15) await _addCloudUsageColumns(db);
+  }
+
+  static Future<void> _addCloudUsageColumns(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(token_usage)');
+    if (columns.isEmpty) await _migrateToV7(db);
+    for (final (name, type) in [
+      ('audio_ms', 'INTEGER'),
+      ('outcome', 'TEXT'),
+      ('price_scope', 'TEXT'),
+    ]) {
+      if (!columns.any((row) => row['name'] == name)) {
+        await db.execute('ALTER TABLE token_usage ADD COLUMN $name $type');
+      }
+    }
   }
 
   static Future<void> _createStationSessions(Database db) async {
