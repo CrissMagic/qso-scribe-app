@@ -41,6 +41,243 @@ class AppLocalizationsEn extends AppLocalizations {
       'To dictate, use your existing recording and transcription settings in Record. Then open the draft and choose Use transcript for recap.';
 
   @override
+  String get cockpitTranscript => 'Transcript';
+
+  @override
+  String cockpitSegmentNumber(int number) {
+    return 'Segment $number';
+  }
+
+  @override
+  String cockpitNextSegmentNumber(int number) {
+    return 'Next segment $number';
+  }
+
+  @override
+  String get cockpitCurrentQso => 'Current QSO';
+
+  @override
+  String get cockpitTitle => 'Full-screen QSO';
+
+  @override
+  String get cockpitExit => 'Exit full screen';
+
+  @override
+  String get cockpitDay => 'Switch to daylight';
+
+  @override
+  String get cockpitNight => 'Switch to night';
+
+  @override
+  String get cockpitSession => 'Station overview';
+
+  @override
+  String get cockpitRecent => 'Recent contacts';
+
+  @override
+  String get cockpitFinishSegment => 'Finish segment';
+
+  @override
+  String get cockpitEndQuestion => 'End this station session?';
+
+  @override
+  String get cockpitEndDetail =>
+      'This stops the current recording and closes this session. Saved contacts remain available.';
+
+  @override
+  String get cockpitFollow => 'Following';
+
+  @override
+  String get cockpitLatest => 'Go to latest';
+
+  @override
+  String get cockpitPartial => 'Recognizing…';
+
+  @override
+  String get cockpitStable => 'Recognized';
+
+  @override
+  String get cockpitConnecting => 'Connecting for live transcription…';
+
+  @override
+  String get cockpitUnavailable =>
+      'Live transcription is unavailable. Check the model and network.';
+
+  @override
+  String get cockpitStationLive => 'Transcribe during this session';
+
+  @override
+  String get cockpitStationLiveDetail =>
+      'Send audio to the configured real-time model while recording. This may use data and incur charges.';
+
+  @override
+  String get cockpitListening => 'Listening for speech…';
+
+  @override
+  String get cockpitNoInput => 'No microphone data yet';
+
+  @override
+  String get cockpitUnknownSpeaker => 'Unidentified speaker';
+
+  @override
+  String get cockpitSelf => 'My station';
+
+  @override
+  String get cockpitOther => 'Other station';
+
+  @override
+  String get cockpitArchive => 'Segment transcript';
+
+  @override
+  String get cockpitSessionTime => 'Session time';
+
+  @override
+  String get cockpitTime => 'Segment time';
+
+  @override
+  String get stationPracticeConfirm => 'Confirm example';
+
+  @override
+  String get stationNextParameters => 'Parameters for the next contact';
+
+  @override
+  String get stationServiceProbeDetail =>
+      'Send a short test prompt to the selected model. The provider may charge for this request.';
+
+  @override
+  String get stationMode => 'Station sessions';
+
+  @override
+  String get stationStart => 'Start station session';
+
+  @override
+  String get stationEnd => 'End session';
+
+  @override
+  String get stationNext => 'Next station';
+
+  @override
+  String get stationResume => 'Resume recording';
+
+  @override
+  String get stationReview => 'Review this session';
+
+  @override
+  String get stationParameters => 'Station parameters';
+
+  @override
+  String get stationLocation => 'My station location';
+
+  @override
+  String get stationProfiles => 'Presets and favorites';
+
+  @override
+  String get stationPreset => 'Radio preset';
+
+  @override
+  String get stationFavorite => 'Favorite frequency';
+
+  @override
+  String get stationRepeater => 'Favorite repeater';
+
+  @override
+  String get stationAddProfile => 'Add preset or favorite';
+
+  @override
+  String get stationPick => 'Use preset or favorite';
+
+  @override
+  String get stationKeepAwake => 'Keep screen on while recording';
+
+  @override
+  String get stationCloud => 'Allow automatic cloud processing';
+
+  @override
+  String get stationCloudDetail =>
+      'Send completed segments to the configured model services in order. This can use data and incur charges.';
+
+  @override
+  String get stationQueued => 'Queued for processing';
+
+  @override
+  String get stationProcessing => 'Processing segment…';
+
+  @override
+  String get stationLocal => 'Local recording only';
+
+  @override
+  String get stationNoAudio => 'No playable audio';
+
+  @override
+  String get stationCorrect => 'Correct a boundary';
+
+  @override
+  String get stationDiscard => 'Discard segment';
+
+  @override
+  String get stationDiscardConfirm =>
+      'Permanently delete this segment and its recording?';
+
+  @override
+  String get stationJoin => 'Join with previous segment';
+
+  @override
+  String get stationJoinConfirm =>
+      'Join the audio and remove this boundary? The earlier time, parameters and reviewed fields are kept. You can process the merged audio again.';
+
+  @override
+  String get stationNothing => 'No completed segments yet';
+
+  @override
+  String get stationUnknown => 'Callsign pending';
+
+  @override
+  String get microphoneInput => 'Microphone input level';
+
+  @override
+  String get stationCurrent => 'Current segment';
+
+  @override
+  String get stationCompleted => 'Completed segments';
+
+  @override
+  String get stationPractice => 'Practice with an example';
+
+  @override
+  String get stationPracticeLabel => 'Practice example';
+
+  @override
+  String get stationPracticeDetail =>
+      'Complete the sample contact and confirm it. Practice stays on this screen.';
+
+  @override
+  String get stationPracticeDone => 'Practice contact confirmed';
+
+  @override
+  String get stationPracticeHint =>
+      'Example report from W1AW: sent 59, received 57.';
+
+  @override
+  String get stationServiceUnavailable =>
+      'Could not reach the service. Check your connection and the service URL, then retry.';
+
+  @override
+  String get stationServiceDenied =>
+      'The service rejected the credentials. Check the API key and model access, then retry.';
+
+  @override
+  String get stationServiceRate =>
+      'The service is limiting requests. Check the account quota or retry later.';
+
+  @override
+  String get stationServiceUrl =>
+      'Enter the provider’s HTTPS address or a local HTTP address.';
+
+  @override
+  String get stationServiceModel =>
+      'The model is unavailable. Check its ID and endpoint, then retry.';
+
+  @override
   String get appTitle => 'QSO Scribe';
 
   @override

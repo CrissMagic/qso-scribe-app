@@ -44,6 +44,7 @@ class LocalBackupService {
   static const _manifestMaxBytes = 16 * 1024 * 1024;
   static const _magic = 'QSOBACK1';
   static const _tables = [
+    'station_sessions',
     'qso_logs',
     'transcript_segments',
     'import_jobs',
@@ -59,6 +60,8 @@ class LocalBackupService {
     'callsign': '',
     'qth': '',
     'stationEquipment': '[]',
+    'stationProfiles': '[]',
+    'stationKeepAwake': 'false',
   };
 
   final AppDatabase _database;
@@ -91,6 +94,10 @@ class LocalBackupService {
       },
     );
     final qsoIds = rows['qso_logs']!.map((row) => row['id']).toSet();
+    for (final row in rows['station_sessions']!) {
+      row['ended_at'] ??= DateTime.now().toUtc().toIso8601String();
+      row['allow_cloud'] = 0;
+    }
     rows['transcript_segments']!.removeWhere(
       (row) => !qsoIds.contains(row['qso_id']),
     );
@@ -152,14 +159,19 @@ class LocalBackupService {
 
     for (final row in rows['qso_logs']!) {
       await collect(row, 'audio_path');
-      if (row['audio_path'] == null) row['recording_status'] = null;
+      if (row['audio_path'] == null) {
+        row['recording_status'] = null;
+      } else if (row['recording_status'] == RecordingStatus.queued.name ||
+          row['recording_status'] == RecordingStatus.finishingRealtime.name) {
+        row['recording_status'] = RecordingStatus.pending.name;
+      }
     }
     for (final row in rows['import_jobs']!) {
       await collect(row, 'source_path');
     }
     final manifest = utf8.encode(
       jsonEncode({
-        'version': 1,
+        'version': 2,
         'createdAt': DateTime.now().toUtc().toIso8601String(),
         'missingAudio': missing,
         'rows': rows,
@@ -227,7 +239,10 @@ class LocalBackupService {
     } finally {
       await source.close();
     }
-    if (manifest['version'] != 1) throw const FormatException('backup_version');
+    final version = manifest['version'];
+    if (version != 1 && version != 2) {
+      throw const FormatException('backup_version');
+    }
     final time = DateTime.parse(manifest['createdAt'] as String);
     final missing = manifest['missingAudio'] as int;
     if (missing < 0) throw const FormatException('backup_manifest');
@@ -250,14 +265,30 @@ class LocalBackupService {
 
     final db = await _database.instance;
     final rawRows = manifest['rows'] as Map;
-    if (rawRows.length != _tables.length) {
+    final tables = version == 1 ? _tables.skip(1) : _tables;
+    if (rawRows.length != tables.length || !tables.every(rawRows.containsKey)) {
       throw const FormatException('backup_tables');
     }
     final rows = <String, List<_Row>>{};
     for (final table in _tables) {
       final schema = await db.rawQuery('PRAGMA table_info($table)');
+      if (version == 1 && table == 'station_sessions') {
+        rows[table] = [];
+        continue;
+      }
       rows[table] = [
-        for (final value in rawRows[table] as List) _validateRow(value, schema),
+        for (final value in rawRows[table] as List)
+          _validateRow(
+            version == 1 && table == 'qso_logs'
+                ? {
+                    'station_session_id': null,
+                    'station_location': null,
+                    'recorded_at': null,
+                    ...value as Map,
+                  }
+                : value,
+            schema,
+          ),
       ];
     }
     _validateContent(rows, audio);
@@ -318,12 +349,26 @@ class LocalBackupService {
       }
     }
     final logIds = rows['qso_logs']!.map((row) => row['id']).toSet();
+    final sessionIds = rows['station_sessions']!
+        .map((row) => row['id'])
+        .toSet();
+    for (final row in rows['station_sessions']!) {
+      if (row['ended_at'] == null || row['allow_cloud'] != 0) {
+        throw const FormatException('backup_station_session');
+      }
+      StationParameters.fromJson(jsonDecode(row['parameters'] as String));
+    }
     for (final row in rows['qso_logs']!) {
       final qso = decodeQsoRow(row);
-      if (!LogStatus.values.asNameMap().containsKey(row['status']) ||
+      if ((qso.stationSessionId != null &&
+              (!sessionIds.contains(qso.stationSessionId) ||
+                  qso.recordedAt == null)) ||
+          !LogStatus.values.asNameMap().containsKey(row['status']) ||
           (row['recording_status'] != null &&
               (qso.recordingStatus == null ||
                   qso.recordingStatus == RecordingStatus.capturing ||
+                  qso.recordingStatus == RecordingStatus.finishingRealtime ||
+                  qso.recordingStatus == RecordingStatus.queued ||
                   qso.audioPath == null)) ||
           (qso.audioPath != null && !audio.containsKey(qso.audioPath))) {
         throw const FormatException('backup_qso');
@@ -384,7 +429,12 @@ class LocalBackupService {
         ),
         'audioRetentionPolicy' =>
           AudioRetentionPolicy.values.asNameMap().containsKey(value),
-        'checkUpdatesOnStartup' => value == 'true' || value == 'false',
+        'checkUpdatesOnStartup' ||
+        'stationKeepAwake' => value == 'true' || value == 'false',
+        'stationProfiles' =>
+          (jsonDecode(value) as List)
+              .map(StationParameters.fromJson)
+              .every((profile) => profile.name.isNotEmpty),
         'callsign' || 'qth' => true,
         'stationEquipment' => (jsonDecode(value) as List).every(
           (item) =>
@@ -454,6 +504,12 @@ class LocalBackupService {
           columns: ['id'],
         )).map((row) => row['id']).toSet();
         final existingLogs = await existing('qso_logs');
+        final sessions = await existing('station_sessions');
+        for (final row in fresh._rows['station_sessions']!) {
+          if (!sessions.contains(row['id'])) {
+            await txn.insert('station_sessions', row);
+          }
+        }
         final added = <Object?>{};
         for (final row in fresh._rows['qso_logs']!) {
           if (existingLogs.contains(row['id'])) continue;

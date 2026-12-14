@@ -8,7 +8,77 @@ enum FailureHandling { alert, silent }
 
 enum LogStatus { draft, needsReview, confirmed, exported, failed }
 
-enum RecordingStatus { capturing, pending, failed }
+enum RecordingStatus { capturing, pending, finishingRealtime, queued, failed }
+
+enum LiveRecognitionStatus { connecting, live, unavailable, local }
+
+enum StationProfileKind { preset, frequency, repeater }
+
+class StationParameters {
+  const StationParameters({
+    this.name = '',
+    this.frequency = '',
+    this.mode = '',
+    this.power = '',
+    this.location = '',
+    this.kind = StationProfileKind.preset,
+  });
+
+  factory StationParameters.fromJson(Object? value) {
+    final map = value as Map<String, dynamic>;
+    return StationParameters(
+      name: map['name'] as String,
+      frequency: map['frequency'] as String,
+      mode: map['mode'] as String,
+      power: map['power'] as String,
+      location: map['location'] as String,
+      kind: StationProfileKind.values.byName(map['kind'] as String),
+    );
+  }
+
+  final String name;
+  final String frequency;
+  final String mode;
+  final String power;
+  final String location;
+  final StationProfileKind kind;
+
+  Map<String, String> toJson() => {
+    'name': name,
+    'frequency': frequency,
+    'mode': mode,
+    'power': power,
+    'location': location,
+    'kind': kind.name,
+  };
+
+  StationParameters apply(StationParameters profile) {
+    if (profile.kind == StationProfileKind.preset) return profile;
+    return StationParameters(
+      name: name,
+      frequency: profile.frequency,
+      mode: profile.mode.isEmpty ? mode : profile.mode,
+      power: power,
+      location: location,
+    );
+  }
+}
+
+class StationSession {
+  const StationSession({
+    required this.id,
+    required this.startedAt,
+    required this.parameters,
+    required this.allowCloud,
+    this.endedAt,
+  });
+
+  final String id;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final StationParameters parameters;
+  final bool allowCloud;
+}
 
 enum ExternalLogbook { qrz }
 
@@ -145,6 +215,9 @@ class QsoDraft {
     this.recordingStatus,
     this.recordingInterrupted = false,
     this.manualEntry = false,
+    this.stationSessionId,
+    this.stationLocation,
+    this.recordedAt,
   });
 
   final String? id;
@@ -172,8 +245,47 @@ class QsoDraft {
   final RecordingStatus? recordingStatus;
   final bool recordingInterrupted;
   final bool manualEntry;
+  final String? stationSessionId;
+  final String? stationLocation;
+  final DateTime? recordedAt;
 
   bool get isFmo => fmoRelayUid != null;
+
+  bool get canJoinStationAudio =>
+      stationSessionId != null &&
+      audioPath != null &&
+      status != LogStatus.confirmed &&
+      status != LogStatus.exported &&
+      recordingStatus != RecordingStatus.capturing &&
+      recordingStatus != RecordingStatus.finishingRealtime &&
+      recordingStatus != RecordingStatus.queued;
+
+  bool get hasOperatorEdits =>
+      dateTime.userEdited ||
+      [
+        callsign,
+        band,
+        frequency,
+        mode,
+        sentRst,
+        receivedRst,
+        name,
+        qth,
+        notes,
+        rig,
+        antenna,
+        power,
+      ].any((field) => field?.userEdited == true) ||
+      [
+        callsign,
+        sentRst,
+        receivedRst,
+        name,
+        qth,
+        notes,
+        rig,
+        antenna,
+      ].any((field) => field?.reviewed == true);
 
   /// 处理提示（不持久化到数据库）。
   final String? errorMessage;
@@ -288,6 +400,9 @@ class QsoDraft {
           : recordingStatus ?? this.recordingStatus,
       recordingInterrupted: recordingInterrupted ?? this.recordingInterrupted,
       manualEntry: manualEntry,
+      stationSessionId: stationSessionId,
+      stationLocation: stationLocation,
+      recordedAt: recordedAt,
     );
   }
 
@@ -308,6 +423,7 @@ class QsoCaptureState {
     this.transcriptSegments = const [],
     this.warningMessage,
     this.isStructuring = false,
+    this.recognitionStatus,
   });
 
   final QsoDraft currentDraft;
@@ -315,6 +431,7 @@ class QsoCaptureState {
   final String? warningMessage;
 
   final bool isStructuring;
+  final LiveRecognitionStatus? recognitionStatus;
 
   QsoCaptureState copyWith({
     QsoDraft? currentDraft,
@@ -322,6 +439,7 @@ class QsoCaptureState {
     String? warningMessage,
     bool? isStructuring,
     bool clearWarning = false,
+    LiveRecognitionStatus? recognitionStatus,
   }) {
     return QsoCaptureState(
       currentDraft: currentDraft ?? this.currentDraft,
@@ -330,6 +448,7 @@ class QsoCaptureState {
           ? null
           : warningMessage ?? this.warningMessage,
       isStructuring: isStructuring ?? this.isStructuring,
+      recognitionStatus: recognitionStatus ?? this.recognitionStatus,
     );
   }
 }
@@ -385,6 +504,7 @@ class TranscriptSegment {
     this.duration,
     this.startOffset,
     this.endOffset,
+    this.speechStartOffset,
     this.errorMessage,
   });
 
@@ -396,6 +516,7 @@ class TranscriptSegment {
   final Duration? duration;
   final Duration? startOffset;
   final Duration? endOffset;
+  final Duration? speechStartOffset;
   final String? errorMessage;
 
   bool get hasText => text.trim().isNotEmpty;
@@ -409,9 +530,11 @@ class TranscriptSegment {
     Duration? duration,
     Duration? startOffset,
     Duration? endOffset,
+    Duration? speechStartOffset,
     String? errorMessage,
     bool clearAudioPath = false,
     bool clearError = false,
+    bool clearTiming = false,
   }) {
     return TranscriptSegment(
       id: id ?? this.id,
@@ -420,8 +543,11 @@ class TranscriptSegment {
       isFinal: isFinal ?? this.isFinal,
       audioPath: clearAudioPath ? null : audioPath ?? this.audioPath,
       duration: duration ?? this.duration,
-      startOffset: startOffset ?? this.startOffset,
-      endOffset: endOffset ?? this.endOffset,
+      startOffset: clearTiming ? null : startOffset ?? this.startOffset,
+      endOffset: clearTiming ? null : endOffset ?? this.endOffset,
+      speechStartOffset: clearTiming
+          ? null
+          : speechStartOffset ?? this.speechStartOffset,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }

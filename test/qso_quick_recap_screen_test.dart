@@ -127,6 +127,32 @@ void main() {
       expect(transcriptions, 1);
     },
   );
+
+  testWidgets('a queued segment cannot start recap from a checkpoint', (
+    tester,
+  ) async {
+    final repository = _Repository()
+      ..draft = const QsoDraft(
+        id: 'queued-segment',
+        callsign: QsoField(value: 'BG4ABC'),
+        dateTime: QsoField(value: null),
+        band: QsoField(value: ''),
+        frequency: QsoField(value: '14.270'),
+        mode: QsoField(value: 'USB'),
+        sentRst: QsoField(value: ''),
+        receivedRst: QsoField(value: ''),
+        status: LogStatus.needsReview,
+        recordingStatus: RecordingStatus.queued,
+        stationSessionId: 'station-session',
+        audioPath: '/fixture/queued.wav',
+        rawTranscript: _example,
+      );
+    await _show(tester, repository);
+    await _tap(tester, find.text('BG4ABC'));
+    expect(find.byType(QsoReviewScreen), findsOneWidget);
+    expect(find.text('Use transcript for recap'), findsNothing);
+    expect(repository.saves, isEmpty);
+  });
 }
 
 Future<void> _tap(WidgetTester tester, Finder target) async {

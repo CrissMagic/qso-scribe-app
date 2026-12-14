@@ -119,7 +119,16 @@ class _RecapEvidence {
   void scan(String text, String ownCallsign) {
     final declaredOwn = <String>{ownCallsign};
     final clauses = <String>[];
-    for (final turn in text.split(RegExp(r'[。！？!?；;\r\n]+|\.(?=\s|$)'))) {
+    final turns = text
+        .split(RegExp(r'[\r\n]+'))
+        .map((line) => line.trimLeft())
+        .where((line) => !_nonOperatorTranscript.hasMatch(line))
+        .expand(
+          (line) => line
+              .replaceFirst(_operatorTranscriptTag, '')
+              .split(RegExp(r'[。！？!?；;]+|\.(?=\s|$)')),
+        );
+    for (final turn in turns) {
       for (final part in turn.split(RegExp(r'[,，]+'))) {
         final clause = _halfwidth(part).trim();
         if (clause.isEmpty) continue;
@@ -255,6 +264,11 @@ class _RecapEvidence {
     return QsoField(value: '', confidence: 0.5, sourceText: sources.join('\n'));
   }
 }
+
+// Live transcripts prefix each stable line with its speaker for structuring.
+// Only the operator's perspective can supply the recap's sent/received roles.
+final _nonOperatorTranscript = RegExp(r'^\[(?:对方|我方资料)\]');
+final _operatorTranscriptTag = RegExp(r'^\[(?:我方|待确认)\]\s*');
 
 final _own = _pattern(
   r"^(?:我的呼号(?:是)?|我方呼号(?:是)?|我是|本台(?:呼号)?|this is\b|my call(?:sign)?(?: is)?\b)\s*[:：]?\s*",

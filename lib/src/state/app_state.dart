@@ -352,8 +352,14 @@ final localDataSummaryProvider = FutureProvider<LocalDataSummary>((ref) async {
   );
 });
 
+final recordingClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
 final audioCaptureServiceProvider = Provider<AudioCaptureService>((ref) {
-  final service = RecordAudioCaptureService();
+  final service = RecordAudioCaptureService(
+    clock: ref.watch(recordingClockProvider),
+  );
   ref.onDispose(service.dispose);
   return service;
 });
@@ -389,18 +395,23 @@ final recordingRecoveryProvider = FutureProvider<int>((ref) async {
   for (final draft in candidates) {
     await _recoverRecording(repository, draft);
   }
-  return candidates.length;
+  return candidates
+      .where((draft) => draft.recordingStatus == RecordingStatus.capturing)
+      .length;
 });
 
 Future<void> _recoverRecording(QsoRepository repository, QsoDraft draft) async {
   final path = draft.audioPath;
+  final capturing = draft.recordingStatus == RecordingStatus.capturing;
   final playable = path != null && await finalizeCapturedWav(path);
   await repository.replaceRecording(
     draft,
     draft.copyWith(
       status: LogStatus.needsReview,
-      recordingInterrupted: true,
-      recordingStatus: RecordingStatus.pending,
+      recordingInterrupted: capturing || draft.recordingInterrupted,
+      recordingStatus: capturing
+          ? RecordingStatus.pending
+          : RecordingStatus.queued,
       clearAudioPath: !playable,
       clearRecordingStatus: !playable,
     ),
@@ -575,6 +586,16 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
 
   void setSession(RecordingSessionState value) => state = value;
 
+  void continueAt(DateTime startedAt) {
+    state = RecordingSessionState(
+      isRecording: true,
+      elapsed: ref.read(recordingClockProvider)().difference(startedAt),
+      mode: state.mode,
+      startedAt: startedAt,
+    );
+    _startTimer();
+  }
+
   void prepareStart(TranscriptionMode mode) {
     _timer?.cancel();
     state = RecordingSessionState(
@@ -588,15 +609,19 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
   Future<void> start(
     TranscriptionMode mode, {
     DateTime? startedAt,
-    Future<void> Function(String)? journal,
+    Future<void> Function(String path, DateTime time)? journal,
   }) async {
     prepareStart(mode);
     try {
-      final actualStartedAt = startedAt ?? DateTime.now();
+      final DateTime actualStartedAt;
       final service = ref.read(audioCaptureServiceProvider);
       if (service is RecordAudioCaptureService) {
-        await service.startCapture(actualStartedAt, journal: journal);
+        actualStartedAt = await service.startCapture(
+          startedAt: startedAt,
+          journal: journal,
+        );
       } else {
+        actualStartedAt = startedAt ?? ref.read(recordingClockProvider)();
         await service.start();
       }
       state = RecordingSessionState(
@@ -605,16 +630,7 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
         mode: mode,
         startedAt: actualStartedAt,
       );
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        final currentStartedAt = state.startedAt;
-        if (currentStartedAt == null || !state.isRecording) {
-          return;
-        }
-        state = state.copyWith(
-          elapsed: DateTime.now().difference(currentStartedAt),
-        );
-      });
+      _startTimer();
     } catch (error) {
       state = RecordingSessionState(
         isRecording: false,
@@ -623,6 +639,17 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
         errorMessage: error.toString(),
       );
     }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final startedAt = state.startedAt;
+      if (startedAt == null || !state.isRecording) return;
+      state = state.copyWith(
+        elapsed: ref.read(recordingClockProvider)().difference(startedAt),
+      );
+    });
   }
 
   Future<String?> stop() async {
@@ -707,6 +734,68 @@ final qsoSessionProvider = NotifierProvider<QsoSessionNotifier, List<QsoDraft>>(
   QsoSessionNotifier.new,
 );
 
+final streamingSpeechResolverProvider =
+    Provider<Future<SpeechTranscriptionProvider?> Function()>(
+      (ref) => () async {
+        final assignments = await ref
+            .read(modelAssignmentRepositoryProvider)
+            .listAssignments();
+        String? providerId;
+        String? modelId;
+        for (final assignment in assignments) {
+          if (assignment.task == ModelAssignmentTask.transcriptionStreaming) {
+            providerId = assignment.providerId;
+            modelId = assignment.modelId;
+            break;
+          }
+        }
+        // 向后兼容：未单独配置实时转写时回退到后置转写配置
+        if (providerId == null || modelId == null) {
+          for (final assignment in assignments) {
+            if (assignment.task == ModelAssignmentTask.transcription) {
+              providerId = providerId ?? assignment.providerId;
+              modelId = modelId ?? assignment.modelId;
+              break;
+            }
+          }
+        }
+        if (providerId == null || modelId == null) {
+          return null;
+        }
+        final connection = await ref
+            .read(providerRepositoryProvider)
+            .findConnection(providerId);
+        if (connection == null ||
+            connection.apiKey == null ||
+            connection.apiKey!.isEmpty) {
+          return null;
+        }
+        final descriptor = descriptorFor(AiProvider.fromKey(connection.type));
+        if (!descriptor.streamingCapable) {
+          return null;
+        }
+        // 当前仅实现了 Qwen 实时传输。
+        if (descriptor.provider != AiProvider.qwen) {
+          return null;
+        }
+        final models = await ref.read(modelRepositoryProvider).listModels();
+        AiModelOption? model;
+        for (final option in models) {
+          if (option.id == modelId) {
+            model = option;
+            break;
+          }
+        }
+        if (model == null || !model.supports(ModelCapability.streaming)) {
+          return null;
+        }
+        return QwenRealtimeSpeechProvider(
+          apiKey: connection.apiKey!,
+          modelName: model.name,
+        );
+      },
+    );
+
 class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   QsoCaptureNotifier({
     Future<SpeechTranscriptionProvider?> Function()? streamingProviderResolver,
@@ -746,7 +835,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   int _segmentChannels = defaultPcmChannels;
   Duration _segmentTimelineOffset = Duration.zero;
   int _segmentSeq = 0;
-  String? _partial;
+  TranscriptSegment? _partial;
   String? _streamingFailure;
   String? _realtimeStructuringFailure;
   String? _recordingId;
@@ -767,6 +856,12 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     _resetCapture();
     _recordingId = null;
     _localOnly = localOnly;
+    if (localOnly) {
+      _updateCapture(
+        (state) =>
+            state.copyWith(recognitionStatus: LiveRecognitionStatus.local),
+      );
+    }
 
     final recorder = ref.read(recordingSessionProvider.notifier);
     recorder.prepareStart(mode);
@@ -776,12 +871,15 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         await _stopStreaming();
         _localOnly = true;
         _updateCapture(
-          (state) => state.copyWith(warningMessage: 'recording_local_fallback'),
+          (state) => state.copyWith(
+            warningMessage: 'recording_local_fallback',
+            recognitionStatus: LiveRecognitionStatus.unavailable,
+          ),
         );
       }
     }
 
-    final startedAt = DateTime.now();
+    final startedAt = ref.read(recordingClockProvider)();
     final inherited = ref.read(qsoSessionProvider.notifier).latestInheritable();
     _updateCapture(
       (current) => current.copyWith(
@@ -794,13 +892,18 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     await recorder.start(
       mode,
       startedAt: startedAt,
-      journal: (path) async {
+      journal: (path, _) async {
         await ref.read(recordingRecoveryProvider.future);
         final draft = (await future).currentDraft.copyWith(
           audioPath: path,
           recordingStatus: RecordingStatus.capturing,
         );
         _recordingId = await ref.read(qsoRepositoryProvider).saveQso(draft);
+        _updateCapture(
+          (state) => state.copyWith(
+            currentDraft: state.currentDraft.copyWith(id: _recordingId),
+          ),
+        );
       },
     );
     if (!ref.read(recordingSessionProvider).isRecording) {
@@ -896,10 +999,14 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
 
   // 解析并启动流式转写：仅支持实现了实时传输的供应商（当前为 Qwen）。
   Future<bool> _beginStreaming() async {
+    _updateCapture(
+      (state) =>
+          state.copyWith(recognitionStatus: LiveRecognitionStatus.connecting),
+    );
     try {
       final resolver = _streamingProviderResolver;
       final provider = resolver == null
-          ? await _resolveStreamingProvider()
+          ? await ref.read(streamingSpeechResolverProvider)()
           : await resolver();
       if (provider == null) {
         _updateCapture(
@@ -918,7 +1025,12 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
           .frames
           .listen((frame) => _onStreamingAudioFrame(frame, provider));
       if (_streamingFailure == null) {
-        _updateCapture((state) => state.copyWith(clearWarning: true));
+        _updateCapture(
+          (state) => state.copyWith(
+            clearWarning: true,
+            recognitionStatus: LiveRecognitionStatus.live,
+          ),
+        );
       }
       return true;
     } catch (_) {
@@ -929,65 +1041,6 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       );
       return false;
     }
-  }
-
-  Future<SpeechTranscriptionProvider?> _resolveStreamingProvider() async {
-    final assignments = await ref
-        .read(modelAssignmentRepositoryProvider)
-        .listAssignments();
-    String? providerId;
-    String? modelId;
-    for (final assignment in assignments) {
-      if (assignment.task == ModelAssignmentTask.transcriptionStreaming) {
-        providerId = assignment.providerId;
-        modelId = assignment.modelId;
-        break;
-      }
-    }
-    // 向后兼容：未单独配置实时转写时回退到后置转写配置
-    if (providerId == null || modelId == null) {
-      for (final assignment in assignments) {
-        if (assignment.task == ModelAssignmentTask.transcription) {
-          providerId = providerId ?? assignment.providerId;
-          modelId = modelId ?? assignment.modelId;
-          break;
-        }
-      }
-    }
-    if (providerId == null || modelId == null) {
-      return null;
-    }
-    final connection = await ref
-        .read(providerRepositoryProvider)
-        .findConnection(providerId);
-    if (connection == null ||
-        connection.apiKey == null ||
-        connection.apiKey!.isEmpty) {
-      return null;
-    }
-    final descriptor = descriptorFor(AiProvider.fromKey(connection.type));
-    if (!descriptor.streamingCapable) {
-      return null;
-    }
-    // 当前仅实现了 Qwen 实时传输。
-    if (descriptor.provider != AiProvider.qwen) {
-      return null;
-    }
-    final models = await ref.read(modelRepositoryProvider).listModels();
-    AiModelOption? model;
-    for (final option in models) {
-      if (option.id == modelId) {
-        model = option;
-        break;
-      }
-    }
-    if (model == null || !model.supports(ModelCapability.streaming)) {
-      return null;
-    }
-    return QwenRealtimeSpeechProvider(
-      apiKey: connection.apiKey!,
-      modelName: model.name,
-    );
   }
 
   void _onStreamingAudioFrame(
@@ -1013,6 +1066,10 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
 
   void _handleStreamingError(Object error) {
     _streamingFailure = error.toString();
+    _updateCapture(
+      (state) =>
+          state.copyWith(recognitionStatus: LiveRecognitionStatus.unavailable),
+    );
     _addUnrecognizedSegment(error.toString());
     if (ref.read(failureHandlingProvider) == FailureHandling.alert &&
         !_finalSegments.any((segment) => segment.hasText)) {
@@ -1023,11 +1080,25 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   }
 
   void _onTranscript(TranscriptSegment segment) {
+    if (segment.id != null &&
+        _finalSegments.any((saved) => saved.id == segment.id)) {
+      return;
+    }
+    if (segment.hasText) {
+      _updateCapture(
+        (state) =>
+            state.copyWith(recognitionStatus: LiveRecognitionStatus.live),
+      );
+    }
     if (segment.isFinal) {
       _finalSegments = [..._finalSegments, _finalizeTranscriptSegment(segment)];
-      _partial = null;
+      if (segment.id == null ||
+          _partial?.id == null ||
+          _partial?.id == segment.id) {
+        _partial = null;
+      }
     } else {
-      _partial = segment.text;
+      _partial = segment;
     }
     _publishTranscriptSegments();
     if (segment.isFinal && segment.hasText) {
@@ -1179,7 +1250,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   // is approximated from PCM bytes sent since the previous final event.
   TranscriptSegment _finalizeTranscriptSegment(TranscriptSegment segment) {
     final audio = _takeSegmentAudio();
-    final id = 'stream_${_segmentSeq++}';
+    final id = segment.id ?? 'stream_${_segmentSeq++}';
     final duration = audio.duration;
     final startOffset = duration == null ? null : _segmentTimelineOffset;
     final endOffset = duration == null
@@ -1192,8 +1263,8 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       id: id,
       speaker: TranscriptSpeaker.unknown,
       duration: duration,
-      startOffset: startOffset,
-      endOffset: endOffset,
+      startOffset: segment.startOffset ?? startOffset,
+      endOffset: segment.endOffset ?? endOffset,
     );
   }
 
@@ -1367,12 +1438,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
 
   List<TranscriptSegment> _visibleTranscriptSegments() => [
     ..._finalSegments,
-    if (_partial != null && _partial!.trim().isNotEmpty)
-      TranscriptSegment(
-        speaker: TranscriptSpeaker.unknown,
-        text: _partial!,
-        isFinal: false,
-      ),
+    if (_partial != null && _partial!.hasText) _partial!,
   ];
 
   bool _inferUnknownTranscriptSpeakers({String? otherCallsign}) {
@@ -1532,15 +1598,11 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   }) async {
     await future;
     await _stopStreaming();
-    if (_partial != null && _partial!.trim().isNotEmpty) {
+    if (_partial != null && _partial!.hasText) {
       _finalSegments = [
         ..._finalSegments,
         _finalizeTranscriptSegment(
-          TranscriptSegment(
-            speaker: TranscriptSpeaker.unknown,
-            text: _partial!.trim(),
-            isFinal: true,
-          ),
+          _partial!.copyWith(text: _partial!.text.trim(), isFinal: true),
         ),
       ];
       _partial = null;
@@ -1645,7 +1707,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
                     startedAt: startedAt,
                   )
             : await factory(audioPath, startedAt);
-        final draft = _mergeStructuredFields(current.currentDraft, recognized)
+        final draft = mergeStructuredFields(current.currentDraft, recognized)
             .copyWith(
               audioPath: recognized.audioPath,
               clearAudioPath: recognized.audioPath == null,
@@ -1762,7 +1824,7 @@ QsoDraft _mergeRealtimeDraft(
   bool clearName = false,
   bool clearQth = false,
 }) {
-  final merged = _mergeStructuredFields(current, patch);
+  final merged = mergeStructuredFields(current, patch);
   final canClearName =
       clearName &&
       current.name?.userEdited != true &&
@@ -1781,7 +1843,7 @@ QsoDraft _mergeRealtimeDraft(
   );
 }
 
-QsoDraft _mergeStructuredFields(QsoDraft current, QsoDraft patch) {
+QsoDraft mergeStructuredFields(QsoDraft current, QsoDraft patch) {
   QsoField<String> mergeRequired(
     QsoField<String> existing,
     QsoField<String> incoming,
@@ -1883,6 +1945,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     if (before == null ||
         before.recordingStatus == null ||
         before.recordingStatus == RecordingStatus.capturing ||
+        before.recordingStatus == RecordingStatus.finishingRealtime ||
         before.audioPath == null) {
       return before;
     }
@@ -1918,7 +1981,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     final succeeded =
         result.errorMessage == null &&
         result.rawTranscript?.trim().isNotEmpty == true;
-    final merged = _mergeStructuredFields(before, result).copyWith(
+    final merged = mergeStructuredFields(before, result).copyWith(
       status: LogStatus.needsReview,
       rawTranscript: result.rawTranscript,
       transcriptSegments: result.transcriptSegments,
@@ -1955,14 +2018,16 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
 
   Future<void> refresh([QsoQuery query = const QsoQuery()]) async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
+    final result = await AsyncValue.guard(() async {
       final qsos = await ref.read(qsoRepositoryProvider).listQsos(query);
+      if (!ref.mounted) return qsos;
       final session = ref.read(qsoSessionProvider.notifier);
       for (final qso in qsos) {
         session.updateIfPresent(qso);
       }
       return qsos;
     });
+    if (ref.mounted) state = result;
   }
 
   Future<String> save(QsoDraft qso) => _save(qso);

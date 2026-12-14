@@ -1,0 +1,737 @@
+part of 'screens.dart';
+
+Future<void> _keepRecordingScreenAwake(bool enabled) async {
+  if (!Platform.isAndroid) return;
+  try {
+    await const MethodChannel(
+      'qso_scribe/display',
+    ).invokeMethod<void>('keepAwake', enabled);
+  } on PlatformException {
+    // Recording continues if the display flag cannot be changed.
+  } on MissingPluginException {
+    // The host has no Android activity.
+  }
+}
+
+class _MicrophoneMeter extends ConsumerWidget {
+  const _MicrophoneMeter();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final level = ref.watch(microphoneLevelProvider).asData?.value ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.l10n.microphoneInput),
+        const SizedBox(height: AppLayout.smallGap),
+        ExcludeSemantics(
+          child: LinearProgressIndicator(value: level, minHeight: 8),
+        ),
+      ],
+    );
+  }
+}
+
+class _StationSessionScreen extends StatelessWidget {
+  const _StationSessionScreen();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.l10n.stationMode)),
+    body: const _StationSessionBody(),
+  );
+}
+
+class _StationSessionBody extends ConsumerStatefulWidget {
+  const _StationSessionBody();
+
+  @override
+  ConsumerState<_StationSessionBody> createState() =>
+      _StationSessionBodyState();
+}
+
+class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
+  StationParameters _parameters = const StationParameters();
+  bool _cloud = false;
+  bool? _realtime;
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() operation) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await operation();
+    } catch (_) {
+      if (mounted) showTopNotice(context, context.l10n.recordingStorageError);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessions = ref.watch(stationSessionsProvider);
+    final active = sessions.value
+        ?.where((item) => item.endedAt == null)
+        .firstOrNull;
+    final recorder = ref.watch(recordingSessionProvider);
+    final current = ref.watch(stationCaptureProvider);
+    final recording = recorder.isRecording && current != null;
+    final disabled = _busy || recorder.isProcessing;
+    final parameters = active?.parameters ?? _parameters;
+    final l10n = context.l10n;
+    final capture = ref.read(stationCaptureProvider.notifier);
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(AppLayout.gutter),
+              children: [
+                if (sessions.hasError)
+                  OutlinedButton(
+                    onPressed: () => ref.invalidate(stationSessionsProvider),
+                    child: Text(l10n.retry),
+                  )
+                else if (!sessions.hasValue)
+                  const LinearProgressIndicator(),
+                OutlinedButton.icon(
+                  onPressed: disabled || !sessions.hasValue
+                      ? null
+                      : () => _openCockpit(
+                          context,
+                          QsoCockpit(
+                            stationMode: true,
+                            stationParameters: parameters,
+                            allowCloud: active?.allowCloud ?? _cloud,
+                            realtime: _realtime,
+                          ),
+                        ),
+                  icon: const Icon(Icons.fullscreen),
+                  label: Text(l10n.cockpitTitle),
+                ),
+                _StatusPanel(session: recorder, finalizing: false),
+                if (recording) ...[
+                  const SizedBox(height: AppLayout.groupGap),
+                  const _MicrophoneMeter(),
+                ],
+                if (recorder.errorMessage case final error?)
+                  Text(_errorLabel(context, error)),
+                const SizedBox(height: AppLayout.groupGap),
+                Text(
+                  recording ? l10n.stationCurrent : l10n.stationParameters,
+                  style: Theme.of(context).textTheme.appSectionTitle,
+                ),
+                _StationParametersSummary(
+                  parameters: current?.parameters ?? parameters,
+                ),
+                if (recording &&
+                    !mapEquals(
+                      current.parameters.toJson(),
+                      parameters.toJson(),
+                    )) ...[
+                  Text(l10n.stationNextParameters),
+                  _StationParametersSummary(parameters: parameters),
+                ],
+                Wrap(
+                  spacing: AppLayout.smallGap,
+                  children: [
+                    OutlinedButton(
+                      onPressed: disabled
+                          ? null
+                          : () => _changeParameters(active, pick: false),
+                      child: Text(l10n.editField),
+                    ),
+                    OutlinedButton(
+                      onPressed: disabled
+                          ? null
+                          : () => _changeParameters(active, pick: true),
+                      child: Text(l10n.stationPick),
+                    ),
+                  ],
+                ),
+                if (active == null)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.stationCloud),
+                    subtitle: Text(l10n.stationCloudDetail),
+                    value: _cloud,
+                    onChanged: disabled
+                        ? null
+                        : (value) => setState(() => _cloud = value),
+                  )
+                else ...[
+                  Text(
+                    active.allowCloud ? l10n.stationCloud : l10n.stationLocal,
+                  ),
+                  _StationProgress(session: active),
+                  if (!recording)
+                    OutlinedButton.icon(
+                      onPressed: disabled ? null : () => _end(active),
+                      icon: const Icon(Icons.stop),
+                      label: Text(l10n.stationEnd),
+                    ),
+                ],
+                if (!recording && (active?.allowCloud ?? _cloud))
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.cockpitStationLive),
+                    subtitle: Text(l10n.cockpitStationLiveDetail),
+                    value: _realtime ?? capture.usesRealtime(active?.id),
+                    onChanged: disabled
+                        ? null
+                        : (value) => setState(() => _realtime = value),
+                  ),
+                if (!recording) ...[
+                  for (final previous
+                      in sessions.value ?? const <StationSession>[])
+                    if (previous.endedAt != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          previous.parameters.name.isEmpty
+                              ? l10n.stationReview
+                              : previous.parameters.name,
+                        ),
+                        subtitle: Text(
+                          _formatDateTime(previous.startedAt.toLocal()),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _review(previous),
+                      ),
+                ],
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.all(AppLayout.smallGap),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (recording && active != null)
+                  OutlinedButton.icon(
+                    onPressed: disabled ? null : () => _end(active),
+                    icon: const Icon(Icons.stop),
+                    label: Text(l10n.stationEnd),
+                  ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(
+                      AppLayout.recordingActionHeight,
+                    ),
+                  ),
+                  onPressed: disabled || !sessions.hasValue
+                      ? null
+                      : () => _run(() async {
+                          if (active != null && recording) {
+                            unawaited(HapticFeedback.selectionClick());
+                            await capture.next(active);
+                          } else {
+                            final target =
+                                active ??
+                                await ref
+                                    .read(stationRepositoryProvider)
+                                    .start(parameters, allowCloud: _cloud);
+                            ref.invalidate(stationSessionsProvider);
+                            await capture.start(target, realtime: _realtime);
+                          }
+                        }),
+                  icon: Icon(recording ? Icons.skip_next : Icons.mic),
+                  label: Text(
+                    recording
+                        ? l10n.stationNext
+                        : active == null
+                        ? l10n.stationStart
+                        : l10n.stationResume,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _end(StationSession station) => _run(() async {
+    if (!await _confirmStationEnd(context) || !mounted) return;
+    await ref.read(stationCaptureProvider.notifier).end(station);
+    if (!mounted) return;
+    setState(() => _parameters = station.parameters);
+    await _review(station);
+  });
+
+  Future<void> _review(StationSession station) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => Scaffold(
+            appBar: AppBar(title: Text(context.l10n.stationReview)),
+            body: ListView(
+              padding: const EdgeInsets.all(AppLayout.gutter),
+              children: [_StationProgress(session: station)],
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _changeParameters(
+    StationSession? session, {
+    required bool pick,
+  }) async {
+    final current = session?.parameters ?? _parameters;
+    final value = pick
+        ? await Navigator.of(context).push<StationParameters>(
+            MaterialPageRoute(
+              builder: (_) => const _StationProfilesScreen(pick: true),
+            ),
+          )
+        : await Navigator.of(context).push<StationParameters>(
+            MaterialPageRoute(
+              builder: (_) => _StationProfileForm(initial: current),
+            ),
+          );
+    if (!mounted || value == null) return;
+    final updated = pick ? current.apply(value) : value;
+    if (session == null) {
+      setState(() => _parameters = updated);
+    } else {
+      await _run(() async {
+        await ref
+            .read(stationRepositoryProvider)
+            .updateParameters(session.id, updated);
+        ref.invalidate(stationSessionsProvider);
+      });
+    }
+  }
+}
+
+class _StationParametersSummary extends StatelessWidget {
+  const _StationParametersSummary({required this.parameters});
+
+  final StationParameters parameters;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final frequency = parameters.frequency;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppLayout.smallGap),
+      child: Wrap(
+        spacing: AppLayout.groupGap,
+        runSpacing: AppLayout.smallGap,
+        children: [
+          if (parameters.name.isNotEmpty) Text(parameters.name),
+          Text(
+            '${l10n.frequency} ${frequency.isEmpty ? '—' : '$frequency MHz'}',
+          ),
+          Text(
+            '${l10n.mode} ${parameters.mode.isEmpty ? '—' : parameters.mode}',
+          ),
+          Text(
+            '${l10n.power} ${parameters.power.isEmpty ? '—' : parameters.power}',
+          ),
+          Text(
+            '${l10n.stationLocation} ${parameters.location.isEmpty ? '—' : parameters.location}',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StationProgress extends ConsumerWidget {
+  const _StationProgress({required this.session});
+
+  final StationSession session;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final recording = ref.watch(stationCaptureProvider) != null;
+    final processing = ref.watch(stationQueueProvider);
+    final provider = stationRecordsProvider(session.id);
+    return ref
+        .watch(provider)
+        .when(
+          loading: () => const LinearProgressIndicator(),
+          error: (_, _) => OutlinedButton(
+            onPressed: () => ref.invalidate(provider),
+            child: Text(l10n.retry),
+          ),
+          data: (drafts) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: AppLayout.groupGap),
+              Text('${l10n.stationCompleted} ${drafts.length}'),
+              if (drafts.isEmpty) Text(l10n.stationNothing),
+              for (final (index, draft) in drafts.indexed)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${index + 1}. ${draft.callsign.value.isEmpty ? l10n.stationUnknown : draft.callsign.value}',
+                  ),
+                  subtitle: Text(
+                    [
+                      if (draft.recordedAt case final time?)
+                        _formatDateTime(time.toLocal()),
+                      if (draft.frequency.value.isNotEmpty)
+                        '${draft.frequency.value} MHz',
+                      if (draft.mode.value.isNotEmpty) draft.mode.value,
+                      if (draft.stationLocation?.isNotEmpty == true)
+                        draft.stationLocation!,
+                      if (draft.recordingInterrupted) l10n.interruptedRecording,
+                      if (draft.audioPath == null &&
+                          !draft.originalAudioDeleted)
+                        l10n.stationNoAudio,
+                      if (draft.id == processing)
+                        l10n.stationProcessing
+                      else
+                        switch (draft.recordingStatus) {
+                          RecordingStatus.queued => l10n.stationQueued,
+                          RecordingStatus.finishingRealtime =>
+                            l10n.stationProcessing,
+                          RecordingStatus.failed =>
+                            l10n.recordingProcessingFailed,
+                          RecordingStatus.pending => l10n.stationLocal,
+                          _ => _statusLabel(context, draft.status),
+                        },
+                    ].join(' · '),
+                  ),
+                  onTap:
+                      recording ||
+                          draft.id == processing ||
+                          draft.recordingStatus == RecordingStatus.queued ||
+                          draft.recordingStatus ==
+                              RecordingStatus.finishingRealtime
+                      ? null
+                      : () async {
+                          final current = await ref
+                              .read(qsoRepositoryProvider)
+                              .findQso(draft.id!);
+                          if (!context.mounted || current == null) return;
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<LogStatus>(
+                              builder: (_) => QsoReviewScreen(draft: current),
+                            ),
+                          );
+                        },
+                  trailing:
+                      !recording &&
+                          draft.id != processing &&
+                          draft.recordingStatus != RecordingStatus.queued &&
+                          draft.recordingStatus !=
+                              RecordingStatus.finishingRealtime &&
+                          ![
+                            LogStatus.confirmed,
+                            LogStatus.exported,
+                          ].contains(draft.status)
+                      ? PopupMenuButton<bool>(
+                          tooltip: l10n.stationCorrect,
+                          itemBuilder: (_) => [
+                            if (index > 0 &&
+                                drafts[index - 1].canJoinStationAudio &&
+                                draft.canJoinStationAudio &&
+                                !draft.hasOperatorEdits)
+                              PopupMenuItem(
+                                value: true,
+                                child: Text(l10n.stationJoin),
+                              ),
+                            PopupMenuItem(
+                              value: false,
+                              child: Text(l10n.stationDiscard),
+                            ),
+                          ],
+                          onSelected: (join) => _correct(
+                            context,
+                            ref,
+                            draft,
+                            join ? drafts[index - 1] : null,
+                          ),
+                        )
+                      : null,
+                ),
+            ],
+          ),
+        );
+  }
+
+  Future<void> _correct(
+    BuildContext context,
+    WidgetRef ref,
+    QsoDraft draft,
+    QsoDraft? first,
+  ) async {
+    final l10n = context.l10n;
+    final title = first == null ? l10n.stationDiscard : l10n.stationJoin;
+    final message = first == null
+        ? l10n.stationDiscardConfirm
+        : l10n.stationJoinConfirm;
+    final consent = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(title),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || consent != true) return;
+    final repository = ref.read(qsoRepositoryProvider);
+    final artifacts = ref.read(qsoArtifactServiceProvider);
+    final log = ref.read(qsoLogProvider.notifier);
+    try {
+      if (first == null) {
+        if (!await repository.discardStationSegment(draft)) {
+          throw StateError('recording_changed');
+        }
+      } else {
+        final root = await getApplicationDocumentsDirectory();
+        final dir = await Directory(
+          p.join(root.path, 'audio'),
+        ).create(recursive: true);
+        final output = File(
+          p.join(dir.path, 'qso_${DateTime.now().microsecondsSinceEpoch}.wav'),
+        );
+        try {
+          await joinCapturedWavs(
+            File(first.audioPath!),
+            File(draft.audioPath!),
+            output,
+          );
+          await repository.joinStationSegments(first, draft, output.path);
+        } catch (_) {
+          await artifacts.deleteOwnedAudioFileIfExists(output.path);
+          rethrow;
+        }
+        await artifacts.deleteOwnedAudioFileIfExists(first.audioPath!);
+      }
+      if (draft.audioPath case final path?) {
+        await artifacts.deleteOwnedAudioFileIfExists(path);
+      }
+      await log.refresh();
+      if (context.mounted) ref.invalidate(localDataSummaryProvider);
+    } catch (_) {
+      if (context.mounted) showTopNotice(context, l10n.recordingStorageError);
+    }
+  }
+}
+
+class _StationProfilesScreen extends ConsumerWidget {
+  const _StationProfilesScreen({this.pick = false});
+
+  final bool pick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.stationProfiles)),
+      body: ref
+          .watch(stationProfilesProvider)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => Center(
+              child: OutlinedButton(
+                onPressed: () => ref.invalidate(stationProfilesProvider),
+                child: Text(l10n.retry),
+              ),
+            ),
+            data: (profiles) => ListView(
+              padding: const EdgeInsets.all(AppLayout.gutter),
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _edit(context, ref, profiles, null),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.stationAddProfile),
+                ),
+                for (final (index, profile) in profiles.indexed)
+                  ListTile(
+                    title: Text(profile.name),
+                    subtitle: Text(
+                      [
+                        _stationProfileKindLabel(l10n, profile.kind),
+                        if (profile.frequency.isNotEmpty)
+                          '${profile.frequency} MHz',
+                        if (profile.mode.isNotEmpty) profile.mode,
+                        if (profile.location.isNotEmpty) profile.location,
+                      ].join(' · '),
+                    ),
+                    onTap: pick
+                        ? () => Navigator.of(context).pop(profile)
+                        : () => _edit(context, ref, profiles, index),
+                  ),
+              ],
+            ),
+          ),
+    );
+  }
+
+  Future<void> _edit(
+    BuildContext context,
+    WidgetRef ref,
+    List<StationParameters> profiles,
+    int? index,
+  ) async {
+    final edited = await Navigator.of(context).push<StationParameters>(
+      MaterialPageRoute(
+        builder: (_) => _StationProfileForm(
+          initial: index == null ? const StationParameters() : profiles[index],
+          named: true,
+        ),
+      ),
+    );
+    if (!context.mounted || edited == null) return;
+    try {
+      await ref.read(settingsRepositoryProvider).saveStationProfiles([
+        for (final (position, profile) in profiles.indexed)
+          position == index ? edited : profile,
+        if (index == null) edited,
+      ]);
+      if (context.mounted) ref.invalidate(stationProfilesProvider);
+      if (context.mounted && pick) Navigator.of(context).pop(edited);
+    } catch (_) {
+      if (context.mounted) {
+        showTopNotice(context, context.l10n.recordingStorageError);
+      }
+    }
+  }
+}
+
+String _stationProfileKindLabel(
+  AppLocalizations l10n,
+  StationProfileKind kind,
+) => switch (kind) {
+  StationProfileKind.preset => l10n.stationPreset,
+  StationProfileKind.frequency => l10n.stationFavorite,
+  StationProfileKind.repeater => l10n.stationRepeater,
+};
+
+class _StationProfileForm extends StatefulWidget {
+  const _StationProfileForm({required this.initial, this.named = false});
+
+  final StationParameters initial;
+  final bool named;
+
+  @override
+  State<_StationProfileForm> createState() => _StationProfileFormState();
+}
+
+class _StationProfileFormState extends State<_StationProfileForm> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.initial.name);
+  late final _frequency = TextEditingController(text: widget.initial.frequency);
+  late final _power = TextEditingController(text: widget.initial.power);
+  late final _location = TextEditingController(text: widget.initial.location);
+  late String? _mode = _dropdownValue(widget.initial.mode);
+  late StationProfileKind _kind = widget.initial.kind;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _frequency.dispose();
+    _power.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.stationParameters)),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(AppLayout.gutter),
+          children: [
+            if (widget.named) ...[
+              DropdownButtonFormField<StationProfileKind>(
+                initialValue: _kind,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: l10n.stationProfiles),
+                items: [
+                  for (final kind in StationProfileKind.values)
+                    DropdownMenuItem(
+                      value: kind,
+                      child: Text(_stationProfileKindLabel(l10n, kind)),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _kind = value!),
+              ),
+              const SizedBox(height: AppLayout.groupGap),
+              TextFormField(
+                controller: _name,
+                decoration: InputDecoration(labelText: l10n.displayName),
+                validator: (value) => value?.trim().isNotEmpty == true
+                    ? null
+                    : l10n.providerRequiredFields,
+              ),
+              const SizedBox(height: AppLayout.groupGap),
+            ],
+            TextFormField(
+              controller: _frequency,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(labelText: '${l10n.frequency} (MHz)'),
+              validator: (value) {
+                final text = value?.trim() ?? '';
+                if (text.isEmpty && _kind == StationProfileKind.preset) {
+                  return null;
+                }
+                final rate = double.tryParse(text);
+                return rate != null && rate >= 0.1 && rate <= 30000
+                    ? null
+                    : l10n.invalidFrequency;
+              },
+            ),
+            const SizedBox(height: AppLayout.groupGap),
+            _ModeDropdown(value: _mode, onChanged: (value) => _mode = value),
+            const SizedBox(height: AppLayout.groupGap),
+            if (_kind == StationProfileKind.preset) ...[
+              TextFormField(
+                controller: _power,
+                decoration: InputDecoration(labelText: l10n.power),
+              ),
+              const SizedBox(height: AppLayout.groupGap),
+              TextFormField(
+                controller: _location,
+                decoration: InputDecoration(labelText: l10n.stationLocation),
+              ),
+              const SizedBox(height: AppLayout.groupGap),
+            ],
+            FilledButton(
+              onPressed: () {
+                if (!_form.currentState!.validate()) return;
+                Navigator.of(context).pop(
+                  StationParameters(
+                    name: _name.text.trim(),
+                    kind: _kind,
+                    frequency: _frequency.text.trim(),
+                    mode: _mode ?? '',
+                    power: _kind == StationProfileKind.preset
+                        ? _power.text.trim()
+                        : '',
+                    location: _kind == StationProfileKind.preset
+                        ? _location.text.trim()
+                        : '',
+                  ),
+                );
+              },
+              child: Text(l10n.save),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

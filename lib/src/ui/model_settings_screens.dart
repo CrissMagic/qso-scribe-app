@@ -478,6 +478,7 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
                             label: Text(l10n.testConnection),
                           ),
                         ),
+                        Text(l10n.stationServiceProbeDetail),
                       ],
                     ),
                   ),
@@ -674,29 +675,67 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
   }
 
   Future<void> _testConnection() async {
+    if (_busy) return;
+    final l10n = context.l10n;
     final descriptor = descriptorFor(_providerKey);
-    final structuringModel = descriptor.structuringModels.isNotEmpty
-        ? descriptor.structuringModels.first.name
-        : '';
+    final structuringModel =
+        _models
+            .where(
+              (model) =>
+                  model.selected &&
+                  model.capabilities.contains(ModelCapability.structuring),
+            )
+            .firstOrNull
+            ?.id ??
+        descriptor.structuringModels.firstOrNull?.name ??
+        '';
     if (structuringModel.isEmpty) {
-      _showSnack(context.l10n.connectionTestFailed);
+      _showSnack(l10n.stationServiceModel);
       return;
     }
-    await _runBusy(() async {
+    final baseUrl =
+        _blankToNull(_baseUrlController.text) ?? descriptor.defaultBaseUrl;
+    final uri = Uri.tryParse(baseUrl);
+    final host = uri?.host ?? '';
+    final local =
+        host == 'localhost' ||
+        host == '::1' ||
+        host == '10.0.2.2' ||
+        InternetAddress.tryParse(host)?.isLoopback == true;
+    if (uri == null ||
+        host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        (uri.scheme != 'https' && !(local && uri.scheme == 'http'))) {
+      _showSnack(l10n.stationServiceUrl);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
       await ref
           .read(providerStructuringClientProvider)
           .probe(
             descriptor: descriptor,
-            baseUrl: _baseUrlController.text.trim().isEmpty
-                ? descriptor.defaultBaseUrl
-                : _baseUrlController.text.trim(),
+            baseUrl: baseUrl,
             apiKey: _blankToNull(_apiKeyController.text),
             modelName: structuringModel,
           );
-      if (mounted) {
-        _showSnack(context.l10n.connectionTestSucceeded);
-      }
-    });
+      if (mounted) _showSnack(l10n.connectionTestSucceeded);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is StateError ? error.message.toString() : '';
+      _showSnack(switch (message) {
+        'connection_test_failed:401' ||
+        'connection_test_failed:403' => l10n.stationServiceDenied,
+        'connection_test_failed:429' => l10n.stationServiceRate,
+        'connection_test_failed:400' ||
+        'connection_test_failed:404' => l10n.stationServiceModel,
+        _ => l10n.stationServiceUnavailable,
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _saveProvider() async {

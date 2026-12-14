@@ -110,6 +110,48 @@ Future<bool> finalizeCapturedWav(String path) async {
   }
 }
 
+/// Joins sealed captures from the same recorder into a fresh file.
+Future<void> joinCapturedWavs(File first, File second, File output) async {
+  final headers = <Uint8List>[];
+  var bytes = 0;
+  for (final input in [first, second]) {
+    final header = await input
+        .openRead(0, 44)
+        .expand((chunk) => chunk)
+        .toList();
+    if (header.length != 44) throw const FormatException('wav_header');
+    final buffer = Uint8List.fromList(header);
+    final length = ByteData.sublistView(buffer).getUint32(40, Endian.little);
+    if (length == 0 || await input.length() != length + 44) {
+      throw const FormatException('wav_length');
+    }
+    bytes += length;
+    headers.add(buffer);
+  }
+  final a = ByteData.sublistView(headers[0]);
+  final b = ByteData.sublistView(headers[1]);
+  for (var i = 8; i < 40; i++) {
+    if (a.getUint8(i) != b.getUint8(i)) {
+      throw const FormatException('wav_format');
+    }
+  }
+  if (bytes > 0xFFFFFFFF - 36) throw const FormatException('wav_length');
+  final sink = output.openWrite();
+  try {
+    sink.add(
+      wavHeader(
+        dataLength: bytes,
+        sampleRate: a.getUint32(24, Endian.little),
+        channels: a.getUint16(22, Endian.little),
+      ),
+    );
+    await sink.addStream(first.openRead(44));
+    await sink.addStream(second.openRead(44));
+  } finally {
+    await sink.close();
+  }
+}
+
 Future<bool> _isFreshWavSidecar(File target, FileStat sourceStat) async {
   if (!target.existsSync()) {
     return false;

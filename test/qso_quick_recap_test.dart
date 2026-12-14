@@ -7,6 +7,27 @@ import 'package:qso_scribe_app/src/services/qso_quick_recap.dart';
 void main() {
   final time = DateTime(2026, 12, 14, 19, 30);
 
+  test(
+    'speaker tags preserve the operator perspective across stable lines',
+    () {
+      const other =
+          '[对方] Worked N0OTHER. 7.160 MHz, LSB, sent 33, received 55.';
+      expect(parseQuickRecap(other, defaultTime: time), isNull);
+      final draft = parseQuickRecap(
+        '[我方资料] Worked K1OWN, 3.750 MHz, sent 55.\n'
+        '[待确认] 刚才和 BG4ABC，14.270 MHz，USB\n'
+        '$other\n'
+        '[我方] 我给五九，收五七',
+        defaultTime: time,
+      )!;
+      expect(draft.callsign.value, 'BG4ABC');
+      expect(draft.frequency.value, '14.270');
+      expect(draft.mode.value, 'USB');
+      expect(draft.sentRst.value, '59');
+      expect(draft.receivedRst.value, '57');
+    },
+  );
+
   test('synthetic recap corpus reports field errors by category', () {
     final issues = <String>[];
     for (final (category, examples) in _corpus.entries.map(
