@@ -401,5 +401,81 @@
   "@logCount": {"placeholders": {"count": {"type": "int"}}},
   "reviewSourceExcerpt": "Source excerpt: {excerpt}",
   "@reviewSourceExcerpt": {"placeholders": {"excerpt": {"type": "String"}}},
-  "logLoadFailed": "Could not load QSO logs."
+  "logLoadFailed": "Could not load QSO logs.",
+  "manualQso": "Enter QSO manually",
+  "skipSetup": "Skip setup",
+  "invalidManualCallsign": "Use letters and digits, with / for portable callsigns.",
+  "recordLocally": "Record locally",
+  "recordLocallyDetail": "Save audio for review or transcription later.",
+  "recordingLocalFallback": "Real-time transcription is unavailable. Recording will stay on this device.",
+  "recordingStorageError": "Could not finish saving the recording. Reopen the app to check for recoverable audio.",
+  "interruptedRecording": "Recording was interrupted. You can play or process the audio that survived.",
+  "interruptedNoAudio": "Recording was interrupted and no playable audio was found. You can enter the contact details here.",
+  "interruptedRecordingShort": "Interrupted recording",
+  "discardInterruptedRecording": "Discard interrupted recording",
+  "discardInterruptedRecordingConfirm": "Delete this recording, its transcript and its unconfirmed QSO draft?",
+  "discardInterruptedRecordingFailed": "Could not discard this recording. Reopen it and try again.",
+  "recordingsRecovered": "Interrupted recordings are available in Logs for review.",
+  "recordingPending": "Recording saved locally. Review it or send it to your configured AI service for processing.",
+  "recordingPendingShort": "Audio pending",
+  "recordingProcessingFailed": "Processing could not finish. Check your network and AI settings, then try again.",
+  "recordingProcessingFailedShort": "Processing failed",
+  "processRecording": "Process recording",
+  "processRecordingConsent": "The configured AI services may receive audio, transcript text, and station details. Your current audio retention setting applies.",
+  "saveBeforeProcessing": "Save your edits and reopen this log to process its recording.",
+  "localBackup": "Local backup and restore",
+  "localBackupSubtitle": "Copy logs, transcripts, retained audio, and preferences",
+  "backupScope": "A backup includes logs and drafts, transcripts, QRZ upload status, import history, retained audio, and station and app preferences. The limit is 1 GB per file.",
+  "backupPrivacy": "The backup is unencrypted and may contain recordings and personal information. Store it somewhere private. API keys, provider connections, and model configuration are excluded.",
+  "backupPreview": "Backup preview",
+  "backupContents": "Logs and drafts: {logs} · Transcript segments: {segments} · Audio files: {audio}",
+  "@backupContents": {
+    "placeholders": {
+      "logs": {
+        "type": "int"
+      },
+      "segments": {
+        "type": "int"
+      },
+      "audio": {
+        "type": "int"
+      }
+    }
+  },
+  "backupDuplicates": "Existing records are kept. {count} log IDs from this backup already exist.",
+  "@backupDuplicates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupMissingAudio": "{count} audio references were unavailable when this backup was made.",
+  "@backupMissingAudio": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoreSettings": "Fill in default preferences",
+  "backupRestoreSettingsDetail": "Use backed-up preferences where this app still has default values.",
+  "backupCreate": "Create backup",
+  "backupChoose": "Choose backup file",
+  "backupConfirmRestore": "Confirm restore",
+  "backupSaved": "Backup saved.",
+  "backupWriteFailed": "Could not save the backup. Check storage space and try again.",
+  "backupInvalid": "Could not verify this backup. Choose a supported, complete backup file under 1 GB.",
+  "backupRestored": "Restored {added} logs and skipped {skipped} existing logs.",
+  "@backupRestored": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoreFailed": "Restore could not finish. Your existing logs were kept."
 }

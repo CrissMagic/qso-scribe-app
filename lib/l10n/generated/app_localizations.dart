@@ -2435,6 +2435,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load QSO logs.'**
   String get logLoadFailed;
+
+  /// No description provided for @manualQso.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter QSO manually'**
+  String get manualQso;
+
+  /// No description provided for @skipSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip setup'**
+  String get skipSetup;
+
+  /// No description provided for @invalidManualCallsign.
+  ///
+  /// In en, this message translates to:
+  /// **'Use letters and digits, with / for portable callsigns.'**
+  String get invalidManualCallsign;
+
+  /// No description provided for @recordLocally.
+  ///
+  /// In en, this message translates to:
+  /// **'Record locally'**
+  String get recordLocally;
+
+  /// No description provided for @recordLocallyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Save audio for review or transcription later.'**
+  String get recordLocallyDetail;
+
+  /// No description provided for @recordingLocalFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription is unavailable. Recording will stay on this device.'**
+  String get recordingLocalFallback;
+
+  /// No description provided for @recordingStorageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not finish saving the recording. Reopen the app to check for recoverable audio.'**
+  String get recordingStorageError;
+
+  /// No description provided for @interruptedRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording was interrupted. You can play or process the audio that survived.'**
+  String get interruptedRecording;
+
+  /// No description provided for @interruptedNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording was interrupted and no playable audio was found. You can enter the contact details here.'**
+  String get interruptedNoAudio;
+
+  /// No description provided for @interruptedRecordingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted recording'**
+  String get interruptedRecordingShort;
+
+  /// No description provided for @discardInterruptedRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard interrupted recording'**
+  String get discardInterruptedRecording;
+
+  /// No description provided for @discardInterruptedRecordingConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this recording, its transcript and its unconfirmed QSO draft?'**
+  String get discardInterruptedRecordingConfirm;
+
+  /// No description provided for @discardInterruptedRecordingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not discard this recording. Reopen it and try again.'**
+  String get discardInterruptedRecordingFailed;
+
+  /// No description provided for @recordingsRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted recordings are available in Logs for review.'**
+  String get recordingsRecovered;
+
+  /// No description provided for @recordingPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording saved locally. Review it or send it to your configured AI service for processing.'**
+  String get recordingPending;
+
+  /// No description provided for @recordingPendingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio pending'**
+  String get recordingPendingShort;
+
+  /// No description provided for @recordingProcessingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing could not finish. Check your network and AI settings, then try again.'**
+  String get recordingProcessingFailed;
+
+  /// No description provided for @recordingProcessingFailedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing failed'**
+  String get recordingProcessingFailedShort;
+
+  /// No description provided for @processRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Process recording'**
+  String get processRecording;
+
+  /// No description provided for @processRecordingConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'The configured AI services may receive audio, transcript text, and station details. Your current audio retention setting applies.'**
+  String get processRecordingConsent;
+
+  /// No description provided for @saveBeforeProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your edits and reopen this log to process its recording.'**
+  String get saveBeforeProcessing;
+
+  /// No description provided for @localBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Local backup and restore'**
+  String get localBackup;
+
+  /// No description provided for @localBackupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy logs, transcripts, retained audio, and preferences'**
+  String get localBackupSubtitle;
+
+  /// No description provided for @backupScope.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup includes logs and drafts, transcripts, QRZ upload status, import history, retained audio, and station and app preferences. The limit is 1 GB per file.'**
+  String get backupScope;
+
+  /// No description provided for @backupPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup is unencrypted and may contain recordings and personal information. Store it somewhere private. API keys, provider connections, and model configuration are excluded.'**
+  String get backupPrivacy;
+
+  /// No description provided for @backupPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup preview'**
+  String get backupPreview;
+
+  /// No description provided for @backupContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs and drafts: {logs} · Transcript segments: {segments} · Audio files: {audio}'**
+  String backupContents(int logs, int segments, int audio);
+
+  /// No description provided for @backupDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing records are kept. {count} log IDs from this backup already exist.'**
+  String backupDuplicates(int count);
+
+  /// No description provided for @backupMissingAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} audio references were unavailable when this backup was made.'**
+  String backupMissingAudio(int count);
+
+  /// No description provided for @backupRestoreSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in default preferences'**
+  String get backupRestoreSettings;
+
+  /// No description provided for @backupRestoreSettingsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Use backed-up preferences where this app still has default values.'**
+  String get backupRestoreSettingsDetail;
+
+  /// No description provided for @backupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create backup'**
+  String get backupCreate;
+
+  /// No description provided for @backupChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose backup file'**
+  String get backupChoose;
+
+  /// No description provided for @backupConfirmRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm restore'**
+  String get backupConfirmRestore;
+
+  /// No description provided for @backupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved.'**
+  String get backupSaved;
+
+  /// No description provided for @backupWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the backup. Check storage space and try again.'**
+  String get backupWriteFailed;
+
+  /// No description provided for @backupInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify this backup. Choose a supported, complete backup file under 1 GB.'**
+  String get backupInvalid;
+
+  /// No description provided for @backupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {added} logs and skipped {skipped} existing logs.'**
+  String backupRestored(int added, int skipped);
+
+  /// No description provided for @backupRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore could not finish. Your existing logs were kept.'**
+  String get backupRestoreFailed;
 }
 
 class _AppLocalizationsDelegate

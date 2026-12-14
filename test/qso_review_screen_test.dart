@@ -11,6 +11,64 @@ import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets(
+    'first run permits manual QSO and retains validation in a narrow dark form',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 680);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _CapturingQsoRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appSettingsProvider.overrideWith(_TestAppSettingsNotifier.new),
+            stationEquipmentProvider.overrideWith(
+              _EmptyStationEquipmentNotifier.new,
+            ),
+            qsoRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            theme: buildAppTheme(Brightness.dark),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: const FirstRunSetupScreen(),
+          ),
+        ),
+      );
+      final before = DateTime.now();
+      await tester.tap(find.text('Enter QSO manually'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QsoReviewScreen), findsOneWidget);
+      final callsign = find.widgetWithText(TextFormField, 'Callsign *');
+      await tester.enterText(callsign, 'invalid!');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Use letters and digits, with / for portable callsigns.'),
+        findsOneWidget,
+      );
+      expect(find.text('Confirm and save'), findsNothing);
+      await tester.enterText(callsign, 'K1ABC/P');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Keep pending review'));
+      await tester.pumpAndSettle();
+      final saved = repository.saved!;
+      expect(saved.callsign.value, 'K1ABC/P');
+      expect(saved.manualEntry, isTrue);
+      expect(saved.dateTime.value!.isBefore(before), isFalse);
+      expect(saved.status, LogStatus.needsReview);
+      expect(find.byType(FirstRunSetupScreen), findsOneWidget);
+    },
+  );
+
   testWidgets('review saves the stated unfinished status and retries errors', (
     tester,
   ) async {
@@ -509,6 +567,9 @@ class _CapturingQsoRepository extends QsoRepository {
 
   QsoDraft? saved;
   bool failNextSave = false;
+
+  @override
+  Future<List<QsoDraft>> interruptedCandidates() async => const [];
 
   @override
   Future<String> saveQso(QsoDraft qso) async {
