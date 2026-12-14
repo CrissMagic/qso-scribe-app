@@ -108,6 +108,44 @@ void main() {
       socket.add(jsonEncode({'type': 'session.updated'}));
       await startFuture;
       expect(started, isTrue);
+      final heard = provider.transcriptEvents.take(3).toList();
+      for (final event in [
+        {
+          'type': 'input_audio_buffer.speech_started',
+          'item_id': 'one',
+          'audio_start_ms': 1250,
+        },
+        {
+          'type': 'conversation.item.input_audio_transcription.text',
+          'item_id': 'one',
+          'text': 'JA1',
+        },
+        {
+          'type': 'input_audio_buffer.speech_stopped',
+          'item_id': 'one',
+          'audio_end_ms': 2300,
+        },
+        {
+          'type': 'conversation.item.input_audio_transcription.completed',
+          'item_id': 'one',
+          'transcript': 'JA1ABC',
+        },
+        {
+          'type': 'conversation.item.input_audio_transcription.completed',
+          'item_id': 'two',
+          'transcript': 'No timestamp supplied',
+        },
+      ]) {
+        socket.add(jsonEncode(event));
+      }
+      final lines = await heard;
+      expect(lines[0].isFinal, isFalse);
+      expect(lines[1].isFinal, isTrue);
+      expect(lines[0].id, lines[1].id);
+      expect(lines[0].speechStartOffset, const Duration(milliseconds: 1250));
+      expect(lines[1].speechStartOffset, lines[0].speechStartOffset);
+      expect(lines[1].endOffset, const Duration(milliseconds: 2300));
+      expect(lines[2].speechStartOffset, isNull);
       await provider.stop();
     });
 

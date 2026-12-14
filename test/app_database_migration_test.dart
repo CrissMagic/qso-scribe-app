@@ -11,75 +11,88 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  test(
-    '0.1.9 SQLite v12 upgrades in place without changing old data',
-    () async {
-      final dir = await Directory.systemTemp.createTemp('qso-v12-upgrade');
-      final path = p.join(dir.path, AppDatabase.databaseName);
-      final columns = [
-        'recording_status',
-        'recording_interrupted',
-        'manual_entry',
-      ];
-      final created = await AppDatabase(databasePath: path).instance;
-      for (final column in columns) {
-        await created.execute('ALTER TABLE qso_logs DROP COLUMN $column');
-      }
-      final log = {
-        'id': 'legacy',
-        'status': 'confirmed',
-        'callsign': 'K1LEG',
-        'callsign_confidence': 1.0,
-        'callsign_user_edited': 1,
-        'qso_datetime': '2026-12-09T00:00:00.000Z',
-        'band': '20m',
-        'frequency': '14.250',
-        'mode': 'USB',
-        'sent_rst': '59',
-        'received_rst': '57',
-        'raw_transcript': 'Legacy fixture',
-        'created_at': '2026-12-09T00:00:00.000Z',
-        'updated_at': '2026-12-09T00:00:00.000Z',
-      };
-      await created.insert('qso_logs', log);
-      await created.insert('transcript_segments', {
-        'qso_id': 'legacy',
-        'speaker': 'other',
-        'text': 'Legacy fixture',
-        'is_final': 1,
-        'created_at': '2026-12-09T00:00:00.000Z',
-      });
-      await created.insert('app_settings', {
-        'key': 'qrzApiKey',
-        'value': 'synthetic-key',
-      });
-      await created.setVersion(12);
-      await created.close();
-      final upgraded = await AppDatabase(databasePath: path).instance;
-      addTearDown(() async {
-        await upgraded.close();
-        await dir.delete(recursive: true);
-      });
-      final row = (await upgraded.query('qso_logs')).single;
-      expect(row, containsPair('recording_status', null));
-      expect(row, containsPair('recording_interrupted', 0));
-      expect(row, containsPair('manual_entry', 0));
-      for (final field in log.entries) {
-        expect(row[field.key], field.value);
-      }
-      expect(
-        (await upgraded.query('transcript_segments')).single['qso_id'],
-        'legacy',
-      );
-      expect(
-        (await upgraded.query(
-          'app_settings',
-          where: "key = 'qrzApiKey'",
-        )).single['value'],
-        'synthetic-key',
-      );
-    },
-  );
+  for (final version in [12, 13]) {
+    test(
+      'SQLite v$version upgrades to v14 without changing old data',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('qso-v12-upgrade');
+        final path = p.join(dir.path, AppDatabase.databaseName);
+        final columns = [
+          if (version == 12) ...[
+            'recording_status',
+            'recording_interrupted',
+            'manual_entry',
+          ],
+          'station_session_id',
+          'station_location',
+          'recorded_at',
+        ];
+        final created = await AppDatabase(databasePath: path).instance;
+        await created.execute('DROP INDEX qso_station_session');
+        await created.execute('DROP TABLE station_sessions');
+        for (final column in columns) {
+          await created.execute('ALTER TABLE qso_logs DROP COLUMN $column');
+        }
+        final log = {
+          'id': 'legacy',
+          'status': 'confirmed',
+          'callsign': 'K1LEG',
+          'callsign_confidence': 1.0,
+          'callsign_user_edited': 1,
+          'qso_datetime': '2026-12-09T00:00:00.000Z',
+          'band': '20m',
+          'frequency': '14.250',
+          'mode': 'USB',
+          'sent_rst': '59',
+          'received_rst': '57',
+          'raw_transcript': 'Legacy fixture',
+          'created_at': '2026-12-09T00:00:00.000Z',
+          'updated_at': '2026-12-09T00:00:00.000Z',
+        };
+        await created.insert('qso_logs', log);
+        await created.insert('transcript_segments', {
+          'qso_id': 'legacy',
+          'speaker': 'other',
+          'text': 'Legacy fixture',
+          'is_final': 1,
+          'created_at': '2026-12-09T00:00:00.000Z',
+        });
+        await created.insert('app_settings', {
+          'key': 'qrzApiKey',
+          'value': 'synthetic-key',
+        });
+        await created.setVersion(version);
+        await created.close();
+        final upgraded = await AppDatabase(databasePath: path).instance;
+        addTearDown(() async {
+          await upgraded.close();
+          await dir.delete(recursive: true);
+        });
+        final row = (await upgraded.query('qso_logs')).single;
+        expect(row, containsPair('recording_status', null));
+        expect(row, containsPair('recording_interrupted', 0));
+        expect(row, containsPair('manual_entry', 0));
+        expect(row, containsPair('station_session_id', null));
+        expect(row, containsPair('recorded_at', null));
+        expect(await upgraded.getVersion(), 14);
+        expect(await upgraded.query('station_sessions'), isEmpty);
+        for (final field in log.entries) {
+          expect(row[field.key], field.value);
+        }
+        expect(
+          (await upgraded.query('transcript_segments')).single['qso_id'],
+          'legacy',
+        );
+        expect(
+          (await upgraded.query(
+            'app_settings',
+            where: "key = 'qrzApiKey'",
+          )).single['value'],
+          'synthetic-key',
+        );
+      },
+    );
+  }
 
   test('真实 SQLite 文件从 v8 升级到当前版本并保留原有 QSO', () async {
     final tempDir = await Directory.systemTemp.createTemp(

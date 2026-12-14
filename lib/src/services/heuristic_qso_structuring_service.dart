@@ -149,10 +149,17 @@ class HeuristicQsoStructuringService {
   }
 
   String? _extractFrequency(String text) {
-    final match = RegExp(
-      r'\b(1[0-9]|2[0-9]|4[0-9]|5[0-9]|7[0-9]|14|18|21|24|28|50|144|430|432)(?:\.(\d{2,4}))?\b',
-    ).firstMatch(text);
-    return match?.group(0);
+    final explicit = RegExp(
+      r'\b(\d{1,5}(?:\.\d{1,6})?)\s*MHz\b',
+      caseSensitive: false,
+    ).allMatches(text);
+    final decimals = RegExp(r'\b(\d{1,5}\.\d{2,6})\b').allMatches(text);
+    for (final match in [...explicit, ...decimals]) {
+      final value = match.group(1)!;
+      final frequency = double.parse(value);
+      if (frequency >= 0.1 && frequency <= 30000) return value;
+    }
+    return null;
   }
 
   String? _extractBand(String text, String? frequency) {
