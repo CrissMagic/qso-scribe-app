@@ -281,11 +281,11 @@ class QsoRepository {
       final rows = await txn.query(
         'qso_logs',
         columns: ['id'],
-        where: 'id = ? AND updated_at = ? AND recording_status = ?',
+        where: 'id = ? AND updated_at = ? AND recording_status IS ?',
         whereArgs: [
           before.id,
           before.updatedAt!.toIso8601String(),
-          before.recordingStatus!.name,
+          before.recordingStatus?.name,
         ],
       );
       if (rows.isEmpty) return false;
@@ -320,7 +320,8 @@ class QsoRepository {
     await db.transaction((txn) async {
       final confirmed =
           qso.status == LogStatus.confirmed || qso.status == LogStatus.exported;
-      if (qso.stationSessionId != null && qso.updatedAt != null) {
+      if (qso.updatedAt != null &&
+          (qso.stationSessionId != null || qso.audioPath != null)) {
         final current = await txn.query(
           'qso_logs',
           columns: ['updated_at'],
@@ -673,6 +674,9 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         if (qso.rig != null) 'rig': _encodeFieldMetadata(qso.rig!),
         if (qso.antenna != null) 'antenna': _encodeFieldMetadata(qso.antenna!),
         if (qso.power != null) 'power': _encodeFieldMetadata(qso.power!),
+        if (qso.locallyTranscribed) 'locallyTranscribed': true,
+        if (qso.errorMessage?.startsWith('local_asr_') == true)
+          'localTranscriptionError': qso.errorMessage,
       }),
       'created_at': createdAt ?? timestamp,
       'updated_at': timestamp,
@@ -777,6 +781,8 @@ QsoDraft decodeQsoRow(
     stationLocation: row['station_location'] as String?,
     recordedAt: DateTime.tryParse(row['recorded_at'] as String? ?? ''),
     rawTranscript: row['raw_transcript'] as String?,
+    locallyTranscribed: metadata?['locallyTranscribed'] == true,
+    errorMessage: metadata?['localTranscriptionError'] as String?,
     transcriptSegments: transcriptSegments,
     updatedAt: DateTime.parse(row['updated_at'] as String).toUtc(),
   );

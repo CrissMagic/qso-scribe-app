@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 enum AppLocaleMode { system, zh, en }
 
-enum TranscriptionMode { streaming, afterQso }
+enum TranscriptionMode { streaming, afterQso, localAfterQso }
 
 enum FailureHandling { alert, silent }
 
@@ -207,6 +207,7 @@ class QsoDraft {
     this.audioPath,
     this.originalAudioDeleted = false,
     this.rawTranscript,
+    this.locallyTranscribed = false,
     this.transcriptSegments = const [],
     this.errorMessage,
     this.updatedAt,
@@ -238,6 +239,7 @@ class QsoDraft {
   final String? audioPath;
   final bool originalAudioDeleted;
   final String? rawTranscript;
+  final bool locallyTranscribed;
   final List<TranscriptSegment> transcriptSegments;
   final DateTime? updatedAt;
   final String? fmoRelayUid;
@@ -336,6 +338,7 @@ class QsoDraft {
     String? audioPath,
     bool? originalAudioDeleted,
     String? rawTranscript,
+    bool? locallyTranscribed,
     List<TranscriptSegment>? transcriptSegments,
     String? errorMessage,
     DateTime? updatedAt,
@@ -388,6 +391,9 @@ class QsoDraft {
       rawTranscript: clearRawTranscript
           ? null
           : rawTranscript ?? this.rawTranscript,
+      locallyTranscribed:
+          !clearRawTranscript &&
+          (locallyTranscribed ?? this.locallyTranscribed),
       transcriptSegments: resolvedSegments,
       errorMessage: clearErrorMessage
           ? null

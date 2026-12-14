@@ -562,5 +562,59 @@
       }
     }
   },
-  "backupRestoreFailed": "Restore could not finish. Your existing logs were kept."
+  "backupRestoreFailed": "Restore could not finish. Your existing logs were kept.",
+  "localAsrTab": "Local after",
+  "localAsrTitle": "On-device transcription",
+  "localAsrEnable": "Use on-device transcription",
+  "localAsrSettingsHelp": "Transcribe saved recordings in Chinese and English on this device, without an API key. Audio and transcript stay on the device.",
+  "localAsrRecordHelp": "Open a saved recording and choose Transcribe on device. This mode works after recording.",
+  "localAsrRequirements": "Multilingual ? {bytes} bytes (30.7 MiB) ? 64-bit Android (arm64 or x86-64). 2 GB RAM or more recommended.",
+  "localAsrInstalled": "Installed ? {bytes} bytes",
+  "localAsrNotInstalled": "Model not installed",
+  "localAsrProgress": "{received} / {total} bytes",
+  "localAsrProcess": "Transcribe on device",
+  "localAsrPending": "Recording saved. Use the on-device model or edit the log manually.",
+  "localAsrDownload": "Download model",
+  "localAsrImport": "Import model file",
+  "localAsrVerify": "Verify model",
+  "localAsrDelete": "Delete model",
+  "localAsrInstallSuccess": "Model verified and installed.",
+  "localAsrVerifySuccess": "Model integrity verified.",
+  "localAsrDeleteSuccess": "Model deleted.",
+  "localAsrUnsupported": "On-device transcription requires 64-bit Android.",
+  "localAsrMissing": "Install the model in Settings ? On-device transcription, then retry.",
+  "localAsrCorrupt": "Model size or checksum is incorrect. Download or import the supported file again.",
+  "localAsrBusy": "The model is in use. Try again when the current operation finishes.",
+  "localAsrSpace": "Free up storage for the model, then retry.",
+  "localAsrDownloadFailed": "Model download failed. Check the connection or import the model file.",
+  "localAsrStorage": "Could not open or save the model file. Check storage and try again.",
+  "localAsrCancelled": "Model transfer cancelled.",
+  "localAsrAudio": "On-device transcription requires a 16 kHz mono PCM WAV recording.",
+  "localAsrTooLong": "This recording exceeds the two-hour on-device processing limit.",
+  "localAsrEmpty": "No speech was recognized. Play the recording or edit the log manually.",
+  "localAsrFailed": "On-device transcription failed. The saved recording is available for retry.",
+  "@localAsrRequirements": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "@localAsrInstalled": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "@localAsrProgress": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  }
 }

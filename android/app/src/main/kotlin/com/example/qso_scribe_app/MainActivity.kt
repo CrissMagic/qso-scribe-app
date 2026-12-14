@@ -21,6 +21,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var localSpeech: LocalSpeech? = null
     private data class BackupTransfer(
         val file: File,
         val exporting: Boolean,
@@ -44,6 +45,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        localSpeech = LocalSpeech(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/display")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -155,6 +157,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (localSpeech?.onActivityResult(requestCode, resultCode, data?.data) == true) return
         if (requestCode != backupRequest) {
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -198,6 +201,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        localSpeech?.close()
         stopAudio()
         super.onDestroy()
     }
