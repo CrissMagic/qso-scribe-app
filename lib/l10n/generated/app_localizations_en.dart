@@ -1259,6 +1259,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualQso => 'Enter QSO manually';
 
   @override
+  String get manualRequiredFields =>
+      'Fill the required fields to confirm, or save for later.';
+
+  @override
   String get skipSetup => 'Skip setup';
 
   @override

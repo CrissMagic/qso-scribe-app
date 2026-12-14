@@ -3528,7 +3528,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               if (!canConfirm && !uploadHasEligibleStatus)
                 Padding(
                   padding: const EdgeInsets.only(top: AppLayout.smallGap),
-                  child: Text(l10n.qsoConfirmRequirements),
+                  child: Text(
+                    _baseDraft.manualEntry
+                        ? l10n.manualRequiredFields
+                        : l10n.qsoConfirmRequirements,
+                  ),
                 ),
             ],
           ),
@@ -3971,53 +3975,54 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     bool bandOrFrequencyMissing,
   ) {
     final l10n = context.l10n;
+    final manual = _baseDraft.manualEntry;
+    final band = _FieldReviewFrame(
+      needsReview: _needsStringReview(
+        QsoFieldKey.band,
+        _baseDraft.band,
+        requiredMissing: bandOrFrequencyMissing,
+      ),
+      sourceText: _baseDraft.band.sourceText,
+      onReviewed: () => _markFieldReviewed(QsoFieldKey.band),
+      child: _BandDropdown(
+        value: _band,
+        helperText: _bandSuggested ? l10n.suggestedBand : null,
+        onChanged: (value) => setState(() {
+          _editedFields.add(QsoFieldKey.band);
+          _band = value;
+          _bandSuggested = false;
+        }),
+      ),
+    );
+    final frequency = _FieldReviewFrame(
+      needsReview: _needsStringReview(
+        QsoFieldKey.frequency,
+        _baseDraft.frequency,
+        requiredMissing: bandOrFrequencyMissing,
+      ),
+      sourceText: _baseDraft.frequency.sourceText,
+      onReviewed: () => _markFieldReviewed(QsoFieldKey.frequency),
+      child: TextFormField(
+        controller: _frequencyController,
+        decoration: InputDecoration(
+          labelText: manual ? '${l10n.frequency} *' : l10n.frequency,
+          errorText: _frequencyError,
+          suffixText: 'MHz',
+        ),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (value) => _handleFrequencyChanged(value, l10n),
+      ),
+    );
     return [
-      Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 8),
-        child: Text(
-          fmo ? l10n.fmoOptionalFields : l10n.bandOrFrequencyRequired,
-          style: Theme.of(context).textTheme.appMetadata,
-        ),
-      ),
-      _TwoColumnFields(
-        left: _FieldReviewFrame(
-          needsReview: _needsStringReview(
-            QsoFieldKey.band,
-            _baseDraft.band,
-            requiredMissing: bandOrFrequencyMissing,
-          ),
-          sourceText: _baseDraft.band.sourceText,
-          onReviewed: () => _markFieldReviewed(QsoFieldKey.band),
-          child: _BandDropdown(
-            value: _band,
-            helperText: _bandSuggested ? l10n.suggestedBand : null,
-            onChanged: (value) => setState(() {
-              _editedFields.add(QsoFieldKey.band);
-              _band = value;
-              _bandSuggested = false;
-            }),
+      if (!manual)
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 8),
+          child: Text(
+            fmo ? l10n.fmoOptionalFields : l10n.bandOrFrequencyRequired,
+            style: Theme.of(context).textTheme.appMetadata,
           ),
         ),
-        right: _FieldReviewFrame(
-          needsReview: _needsStringReview(
-            QsoFieldKey.frequency,
-            _baseDraft.frequency,
-            requiredMissing: bandOrFrequencyMissing,
-          ),
-          sourceText: _baseDraft.frequency.sourceText,
-          onReviewed: () => _markFieldReviewed(QsoFieldKey.frequency),
-          child: TextFormField(
-            controller: _frequencyController,
-            decoration: InputDecoration(
-              labelText: l10n.frequency,
-              errorText: _frequencyError,
-              suffixText: 'MHz',
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (value) => _handleFrequencyChanged(value, l10n),
-          ),
-        ),
-      ),
+      if (manual) frequency else _TwoColumnFields(left: frequency, right: band),
       const SizedBox(height: 12),
       _FieldReviewFrame(
         needsReview: _needsStringReview(
@@ -4029,6 +4034,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         onReviewed: () => _markFieldReviewed(QsoFieldKey.mode),
         child: _ModeDropdown(
           value: _mode,
+          requiredField: manual,
           onChanged: (value) => setState(() {
             _editedFields.add(QsoFieldKey.mode);
             _mode = value;
@@ -4064,6 +4070,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           onChanged: (_) => _markFieldEdited(QsoFieldKey.receivedRst),
         ),
       ),
+      if (manual) band,
     ];
   }
 
@@ -4288,7 +4295,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       return false;
     }
     return (field.value.trim().isNotEmpty && field.confidence < 0.75) ||
-        requiredMissing;
+        (requiredMissing && !_baseDraft.manualEntry);
   }
 
   bool _needsDateTimeReview({required bool requiredMissing}) {
@@ -7196,11 +7203,13 @@ class _ModeDropdown extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.includeAll = false,
+    this.requiredField = false,
   });
 
   final String? value;
   final ValueChanged<String?> onChanged;
   final bool includeAll;
+  final bool requiredField;
 
   static const _modes = <String>[
     'CW',
@@ -7223,7 +7232,9 @@ class _ModeDropdown extends StatelessWidget {
     final modes = _dropdownOptions(_modes, currentValue);
     return DropdownButtonFormField<String>(
       initialValue: currentValue,
-      decoration: InputDecoration(labelText: context.l10n.mode),
+      decoration: InputDecoration(
+        labelText: requiredField ? '${context.l10n.mode} *' : context.l10n.mode,
+      ),
       hint: includeAll ? Text(context.l10n.all) : null,
       isExpanded: true,
       items: [

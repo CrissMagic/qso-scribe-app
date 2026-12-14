@@ -403,6 +403,7 @@
   "@reviewSourceExcerpt": {"placeholders": {"excerpt": {"type": "String"}}},
   "logLoadFailed": "无法加载 QSO 日志。",
   "manualQso": "手工录入 QSO",
+  "manualRequiredFields": "填写必填字段后可确认，也可先保存为待确认。",
   "skipSetup": "跳过设置",
   "invalidManualCallsign": "请输入字母和数字，便携呼号可用 /。",
   "recordLocally": "仅本地录音",

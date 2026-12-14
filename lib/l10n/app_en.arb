@@ -403,6 +403,7 @@
   "@reviewSourceExcerpt": {"placeholders": {"excerpt": {"type": "String"}}},
   "logLoadFailed": "Could not load QSO logs.",
   "manualQso": "Enter QSO manually",
+  "manualRequiredFields": "Fill the required fields to confirm, or save for later.",
   "skipSetup": "Skip setup",
   "invalidManualCallsign": "Use letters and digits, with / for portable callsigns.",
   "recordLocally": "Record locally",

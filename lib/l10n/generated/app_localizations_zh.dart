@@ -1201,6 +1201,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get manualQso => '手工录入 QSO';
 
   @override
+  String get manualRequiredFields => '填写必填字段后可确认，也可先保存为待确认。';
+
+  @override
   String get skipSetup => '跳过设置';
 
   @override

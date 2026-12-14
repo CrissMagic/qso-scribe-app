@@ -2442,6 +2442,12 @@ abstract class AppLocalizations {
   /// **'Enter QSO manually'**
   String get manualQso;
 
+  /// No description provided for @manualRequiredFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the required fields to confirm, or save for later.'**
+  String get manualRequiredFields;
+
   /// No description provided for @skipSetup.
   ///
   /// In en, this message translates to:
