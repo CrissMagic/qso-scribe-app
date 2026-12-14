@@ -98,6 +98,22 @@ class SettingsRepository {
     await _saveSetting('setupCompleted', completed.toString());
   }
 
+  Future<List<StationParameters>> loadStationProfiles() async {
+    final settings = await _loadSettingsMap();
+    return (jsonDecode(settings['stationProfiles'] ?? '[]') as List)
+        .map(StationParameters.fromJson)
+        .toList();
+  }
+
+  Future<void> saveStationProfiles(List<StationParameters> profiles) =>
+      _saveSetting('stationProfiles', jsonEncode(profiles));
+
+  Future<bool> loadStationKeepAwake() async =>
+      (await _loadSettingsMap())['stationKeepAwake'] == 'true';
+
+  Future<void> saveStationKeepAwake(bool enabled) =>
+      _saveSetting('stationKeepAwake', enabled.toString());
+
   Future<Map<String, String>> _loadSettingsMap() async {
     final db = await _database.instance;
     final rows = await db.query('app_settings');

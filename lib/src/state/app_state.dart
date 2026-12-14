@@ -575,6 +575,15 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
 
   void setSession(RecordingSessionState value) => state = value;
 
+  void continueAt(DateTime startedAt) {
+    state = RecordingSessionState(
+      isRecording: true,
+      elapsed: DateTime.now().difference(startedAt),
+      mode: state.mode,
+      startedAt: startedAt,
+    );
+  }
+
   void prepareStart(TranscriptionMode mode) {
     _timer?.cancel();
     state = RecordingSessionState(

@@ -8,7 +8,75 @@ enum FailureHandling { alert, silent }
 
 enum LogStatus { draft, needsReview, confirmed, exported, failed }
 
-enum RecordingStatus { capturing, pending, failed }
+enum RecordingStatus { capturing, pending, queued, failed }
+
+enum StationProfileKind { preset, frequency, repeater }
+
+class StationParameters {
+  const StationParameters({
+    this.name = '',
+    this.frequency = '',
+    this.mode = '',
+    this.power = '',
+    this.location = '',
+    this.kind = StationProfileKind.preset,
+  });
+
+  factory StationParameters.fromJson(Object? value) {
+    final map = value as Map<String, dynamic>;
+    return StationParameters(
+      name: map['name'] as String,
+      frequency: map['frequency'] as String,
+      mode: map['mode'] as String,
+      power: map['power'] as String,
+      location: map['location'] as String,
+      kind: StationProfileKind.values.byName(map['kind'] as String),
+    );
+  }
+
+  final String name;
+  final String frequency;
+  final String mode;
+  final String power;
+  final String location;
+  final StationProfileKind kind;
+
+  Map<String, String> toJson() => {
+    'name': name,
+    'frequency': frequency,
+    'mode': mode,
+    'power': power,
+    'location': location,
+    'kind': kind.name,
+  };
+
+  StationParameters apply(StationParameters profile) {
+    if (profile.kind == StationProfileKind.preset) return profile;
+    return StationParameters(
+      name: name,
+      frequency: profile.frequency,
+      mode: profile.mode.isEmpty ? mode : profile.mode,
+      power: power,
+      location: location,
+    );
+  }
+}
+
+class StationSession {
+  const StationSession({
+    required this.id,
+    required this.startedAt,
+    required this.parameters,
+    required this.allowCloud,
+    this.endedAt,
+  });
+
+  final String id;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final StationParameters parameters;
+  final bool allowCloud;
+}
 
 enum ExternalLogbook { qrz }
 
@@ -145,6 +213,9 @@ class QsoDraft {
     this.recordingStatus,
     this.recordingInterrupted = false,
     this.manualEntry = false,
+    this.stationSessionId,
+    this.stationLocation,
+    this.recordedAt,
   });
 
   final String? id;
@@ -172,6 +243,9 @@ class QsoDraft {
   final RecordingStatus? recordingStatus;
   final bool recordingInterrupted;
   final bool manualEntry;
+  final String? stationSessionId;
+  final String? stationLocation;
+  final DateTime? recordedAt;
 
   bool get isFmo => fmoRelayUid != null;
 
@@ -288,6 +362,9 @@ class QsoDraft {
           : recordingStatus ?? this.recordingStatus,
       recordingInterrupted: recordingInterrupted ?? this.recordingInterrupted,
       manualEntry: manualEntry,
+      stationSessionId: stationSessionId,
+      stationLocation: stationLocation,
+      recordedAt: recordedAt,
     );
   }
 

@@ -101,6 +101,86 @@ class QsoRepository {
 
   Future<String> saveQso(QsoDraft qso) => _saveQso(qso);
 
+  Future<List<QsoDraft>> stationRecordings(String sessionId) async {
+    final db = await _database.instance;
+    final rows = await db.query(
+      'qso_logs',
+      where:
+          "station_session_id = ? AND (recording_status IS NULL OR recording_status != 'capturing')",
+      whereArgs: [sessionId],
+      orderBy: 'recorded_at, id',
+    );
+    final segments = await _loadTranscriptSegments(db, rows);
+    return [
+      for (final row in rows)
+        decodeQsoRow(row, transcriptSegments: segments[row['id']] ?? const []),
+    ];
+  }
+
+  Future<String?> firstQueuedStationRecording() async {
+    final db = await _database.instance;
+    final rows = await db.query(
+      'qso_logs',
+      columns: ['id'],
+      where: "station_session_id IS NOT NULL AND recording_status = 'queued'",
+      orderBy: 'recorded_at, id',
+      limit: 1,
+    );
+    return rows.firstOrNull?['id'] as String?;
+  }
+
+  Future<bool> discardStationSegment(QsoDraft draft) async {
+    final db = await _database.instance;
+    return await db.delete(
+          'qso_logs',
+          where:
+              "id = ? AND updated_at = ? AND station_session_id IS NOT NULL AND status IN ('draft','needsReview','failed')",
+          whereArgs: [draft.id, draft.updatedAt?.toIso8601String()],
+        ) ==
+        1;
+  }
+
+  Future<void> joinStationSegments(
+    QsoDraft first,
+    QsoDraft second,
+    String path,
+  ) async {
+    final db = await _database.instance;
+    await db.transaction((txn) async {
+      final session = first.stationSessionId;
+      if (session == null || session != second.stationSessionId) {
+        throw StateError('recording_changed');
+      }
+      final rows = await txn.query(
+        'qso_logs',
+        where:
+            "station_session_id = ? AND recorded_at >= ? AND (recording_status != 'capturing' OR recording_status IS NULL)",
+        whereArgs: [session, first.recordedAt!.toIso8601String()],
+        orderBy: 'recorded_at, id',
+        limit: 2,
+      );
+      if (rows.length != 2 ||
+          rows[0]['id'] != first.id ||
+          rows[1]['id'] != second.id ||
+          rows[0]['updated_at'] != first.updatedAt!.toIso8601String() ||
+          rows[1]['updated_at'] != second.updatedAt!.toIso8601String()) {
+        throw StateError('recording_changed');
+      }
+      await _writeQso(
+        txn,
+        first.copyWith(
+          audioPath: path,
+          recordingStatus: RecordingStatus.pending,
+          recordingInterrupted:
+              first.recordingInterrupted || second.recordingInterrupted,
+        ),
+        first.id!,
+        DateTime.now().toUtc().toIso8601String(),
+      );
+      await txn.delete('qso_logs', where: 'id = ?', whereArgs: [second.id]);
+    });
+  }
+
   Future<List<QsoDraft>> interruptedCandidates() async {
     final db = await _database.instance;
     final rows = await db.query(
@@ -166,9 +246,25 @@ class QsoRepository {
     await db.transaction((txn) async {
       final confirmed =
           qso.status == LogStatus.confirmed || qso.status == LogStatus.exported;
+      if (qso.stationSessionId != null && qso.updatedAt != null) {
+        final current = await txn.query(
+          'qso_logs',
+          columns: ['updated_at'],
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        if (current.firstOrNull?['updated_at'] !=
+            qso.updatedAt!.toIso8601String()) {
+          throw StateError('recording_changed');
+        }
+      }
       await _writeQso(
         txn,
-        confirmed ? qso.copyWith(clearRecordingStatus: true) : qso,
+        confirmed
+            ? qso.copyWith(clearRecordingStatus: true)
+            : qso.recordingStatus == RecordingStatus.queued
+            ? qso.copyWith(recordingStatus: RecordingStatus.pending)
+            : qso,
         id,
         now,
       );
@@ -472,6 +568,9 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
       'recording_status': qso.recordingStatus?.name,
       'recording_interrupted': encodeBool(qso.recordingInterrupted),
       'manual_entry': encodeBool(qso.manualEntry),
+      'station_session_id': qso.stationSessionId,
+      'station_location': qso.stationLocation,
+      'recorded_at': qso.recordedAt?.toUtc().toIso8601String(),
       'raw_transcript': qso.rawTranscript,
       'field_metadata': jsonEncode({
         'callsign': _encodeFieldMetadata(qso.callsign),
@@ -587,6 +686,9 @@ QsoDraft decodeQsoRow(
         .asNameMap()[row['recording_status']],
     recordingInterrupted: decodeBool(row['recording_interrupted']),
     manualEntry: decodeBool(row['manual_entry']),
+    stationSessionId: row['station_session_id'] as String?,
+    stationLocation: row['station_location'] as String?,
+    recordedAt: DateTime.tryParse(row['recorded_at'] as String? ?? ''),
     rawTranscript: row['raw_transcript'] as String?,
     transcriptSegments: transcriptSegments,
     updatedAt: DateTime.parse(row['updated_at'] as String).toUtc(),

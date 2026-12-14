@@ -8,7 +8,7 @@ class AppDatabase {
       _databasePath = databasePath;
 
   static const databaseName = 'qso_scribe.db';
-  static const databaseVersion = 13;
+  static const databaseVersion = 14;
 
   Database? _database;
   final String? _databasePath;
@@ -38,6 +38,7 @@ class AppDatabase {
 
   static Future<void> _create(Database db, int version) async {
     await _createCoreTables(db);
+    await _createStationSessions(db);
     await _seedSettings(db);
   }
 
@@ -98,6 +99,29 @@ class AppDatabase {
         );
       }
     }
+    if (oldVersion < 14) await _createStationSessions(db);
+  }
+
+  static Future<void> _createStationSessions(Database db) async {
+    await db.execute('''
+CREATE TABLE station_sessions (
+  id TEXT PRIMARY KEY,
+  started_at TEXT NOT NULL,
+  ended_at TEXT,
+  parameters TEXT NOT NULL,
+  allow_cloud INTEGER NOT NULL CHECK (allow_cloud IN (0, 1))
+)
+''');
+    await db.execute('''
+CREATE UNIQUE INDEX one_open_station_session
+ON station_sessions ((1)) WHERE ended_at IS NULL
+''');
+    await db.execute('ALTER TABLE qso_logs ADD COLUMN station_session_id TEXT');
+    await db.execute('ALTER TABLE qso_logs ADD COLUMN station_location TEXT');
+    await db.execute('ALTER TABLE qso_logs ADD COLUMN recorded_at TEXT');
+    await db.execute('''
+CREATE INDEX qso_station_session ON qso_logs (station_session_id, recorded_at)
+''');
   }
 
   static Future<void> _createCoreTables(DatabaseExecutor db) async {

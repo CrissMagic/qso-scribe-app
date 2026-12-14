@@ -12,11 +12,15 @@ import 'wav_audio.dart';
 class RecordAudioCaptureService implements AudioCaptureService {
   RecordAudioCaptureService({
     AudioRecorder? recorder,
+    Future<Directory> Function()? applicationDirectory,
     this.sampleRate = 16000,
     this.channels = 1,
-  }) : _recorder = recorder ?? AudioRecorder();
+  }) : _recorder = recorder ?? AudioRecorder(),
+       _applicationDirectory =
+           applicationDirectory ?? getApplicationDocumentsDirectory;
 
   final AudioRecorder _recorder;
+  final Future<Directory> Function() _applicationDirectory;
   final int sampleRate;
   final int channels;
   final _frames = StreamController<AudioFrame>.broadcast();
@@ -51,23 +55,11 @@ class RecordAudioCaptureService implements AudioCaptureService {
       throw StateError('microphone_permission_denied');
     }
 
-    final dir = await getApplicationDocumentsDirectory();
-    final audioDir = Directory(p.join(dir.path, 'audio'));
-    if (!audioDir.existsSync()) {
-      await audioDir.create(recursive: true);
-    }
-
-    final timestamp = startedAt.microsecondsSinceEpoch;
-    _audioPath = p.join(audioDir.path, 'qso_$timestamp.wav');
-
     late final Stream<Uint8List> stream;
     try {
-      await journal?.call(_audioPath!);
-      _audioFile = await File(_audioPath!).open(mode: FileMode.write);
-      await _audioFile!.writeFrom(
-        wavHeader(dataLength: 0, sampleRate: sampleRate, channels: channels),
-      );
-      await _audioFile!.flush();
+      final next = await _prepareAudio(startedAt, journal);
+      _audioPath = next.path;
+      _audioFile = next.file;
       stream = await _recorder.startStream(
         RecordConfig(
           encoder: AudioEncoder.pcm16bits,
@@ -111,6 +103,59 @@ class RecordAudioCaptureService implements AudioCaptureService {
       onError: (Object _) => _signalInterruption(),
       onDone: _signalInterruption,
     );
+  }
+
+  // Keep the microphone stream running across a boundary. No callback can
+  // write to the previous file after the two references have been swapped.
+  Future<({DateTime startedAt, bool playable})> rotate(
+    Future<void> Function(String path, DateTime startedAt) journal,
+  ) async {
+    if (!_isRecording || _stopping) throw StateError('recording_stopped');
+    final startedAt = DateTime.now();
+    final next = await _prepareAudio(
+      startedAt,
+      (path) => journal(path, startedAt),
+    );
+    final previous = _audioFile!;
+    final previousPath = _audioPath!;
+    _audioFile = next.file;
+    _audioPath = next.path;
+    _sinceFlush.reset();
+    try {
+      await previous.close();
+      return (
+        startedAt: startedAt,
+        playable: await finalizeCapturedWav(previousPath),
+      );
+    } on FileSystemException {
+      return (startedAt: startedAt, playable: false);
+    }
+  }
+
+  Future<({String path, RandomAccessFile file})> _prepareAudio(
+    DateTime startedAt,
+    Future<void> Function(String path)? journal,
+  ) async {
+    final dir = await _applicationDirectory();
+    final audioDir = Directory(p.join(dir.path, 'audio'));
+    await audioDir.create(recursive: true);
+    final path = p.join(
+      audioDir.path,
+      'qso_${startedAt.microsecondsSinceEpoch}.wav',
+    );
+    final file = await File(path).open(mode: FileMode.write);
+    try {
+      await file.writeFrom(
+        wavHeader(dataLength: 0, sampleRate: sampleRate, channels: channels),
+      );
+      await file.flush();
+      await journal?.call(path);
+      return (path: path, file: file);
+    } catch (_) {
+      await file.close();
+      await File(path).delete();
+      rethrow;
+    }
   }
 
   void _signalInterruption() {
