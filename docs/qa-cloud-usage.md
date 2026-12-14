@@ -25,6 +25,8 @@ flutter test
 
 测试使用合成 PCM WAV、临时 SQLite、可计数的 HTTP 模拟供应商及回环 WebSocket。覆盖月界和历史迁移、按币种达到预算、提醒跨重启去重、自定义端点和缺失时长的未知估价、失败重试、连接事件去重、移动网络和未知状态拦截、Wi-Fi 恢复、授权暂停、转写检查点、原日志 ID 和原音频字节。相关回归还覆盖手动录入、本地补记、架台切段归属及实时识别和复核。
 
+功能提交 `043f30c215a24ccd2edb217365d7b9fcadfc52d5` 使用 Flutter 3.44.6 验证，静态分析无问题，相关回归 37 项通过，全量 168 项通过。
+
 ## Android 隔离复验
 
 在专用 Android 16 / API 36 x86_64 AVD 上使用调试包。脚本要求应用数据库为空，向调试沙盒写入两个合成音频与对应日志，供应商由 `adb reverse` 接到本机回环 HTTP 服务。供应商只返回合成文本，不保存请求内容。预估和历史展示另外使用两条标明的合成用量；调试包实际发起的补处理请求记为自定义端点，费用显示未知。
@@ -39,6 +41,13 @@ python tool/verify_usage_controls.py --serial emulator-5562 --apk build/app/outp
 
 模拟器的 `captive_portal_mode` 配置仅用于专用 AVD，规避宿主访问公共探测端点的差异。应用自身仍要求 Android 报告验证通过的默认 Wi-Fi。脚本输出 `verified.json`，包含模拟供应商收到的路径、日志状态和 SHA-256。模拟回归覆盖网络未验证及蜂窝回调、请求途中的撤权等无法稳定重现的时序。设备演示使用合成数据和模拟供应商，不用于推断生产计费、真实通联转写准确率或 Android 真机表现。已经开始的请求可能被供应商接收，后续暂停会阻止下一次请求。系统默认路由在请求发起之后仍可能变化。
 
+### 实测结果
+
+- Android 调试包由 JDK 21 和 `gradlew assembleDebug --offline -Ptarget-platform=android-arm64,android-x64` 构建。直接下载 SQLite 原生库超时后，构建使用同版本并通过哈希校验的本地 SQLite 与 Flutter 引擎缓存。调试 APK 的 SHA-256 为 `f04b0d6a2396629381d4a4763aceb8b723dfafd1b6e8e5f02ba11b9886e13f29`。
+- 从断网切换至蜂窝默认网络，再切至暂停授权的已验证 Wi-Fi，模拟服务各阶段收到 0 次请求。离开 Wi-Fi 后取消暂停仍为 0 次。恢复 Wi-Fi 后收到恰好 1 次 `/v1/audio/transcriptions`，请求包含授权录音且没有本地录音的样本。[断网与预算](screenshots/cloud-usage/01-offline-settings.png)、[Wi-Fi 下仍暂停](screenshots/cloud-usage/02-wifi-paused.png)。
+- 处理后及重启后共保留两条原日志。授权日志仍为 `qso-allowed`，本地日志 `qso-local` 仍待处理。实际补处理记录为 1 次、1 秒，端点费用未知。两份 WAV 前后 SHA-256 一致，分别为 `e9cb13e48621929dace9db11cf1a02c750e846bf739c70d5ab0b74925eaf3ec0` 和 `c609857a643af2f0b7e2e5f48c82535025de760fff03ae023fc29ac6f55259cc`。[供应商用量和计价](screenshots/cloud-usage/03-provider-estimates.png)。
+- 在 390 dp 下检查中文亮色 1.0 倍和暗色 1.3 倍字号，开关、预算状态与周期控件可读。TalkBack 与物理设备上的切网表现留待设备回归。[大字号暗色](screenshots/cloud-usage/04-large-dark.png)。
+
 ## 与离线转写 PR 的整合
 
-本分支基于 `1a26e3724ec7fbf6d04f9cb2217cabadc7db1a67`。与 [PR #20](https://github.com/CrissMagic/qso-scribe-app/pull/20) 在 `processRecording`、复核操作、Android `MainActivity` 和本地化文件有交叉。整合时需保留本地模型分支及本地补处理入口，将云端请求校验和计量留在云端路径。架台本地转写保持独立于云端队列；保留 `processingCloud` 的重启恢复和两套原生通道，并从两份 ARB 重新生成本地化文件。整合后重跑本报告的回归命令和 #20 的未授权离线验证。
+本分支基于 `1a26e3724ec7fbf6d04f9cb2217cabadc7db1a67`。对 [PR #20](https://github.com/CrissMagic/qso-scribe-app/pull/20) 的 `f911a6d` 运行 `git merge-tree`，确认 `app_state.dart`、`screens.dart`、`MainActivity.kt`、两份 ARB、生成的本地化文件和 `offline_recordings_test.dart` 有冲突。整合时需保留本地模型分支及本地补处理入口，将云端请求校验和计量留在云端路径。架台本地转写保持独立于云端队列。整合需保留 `processingCloud` 的重启恢复和两套原生通道，并从两份 ARB 重新生成本地化文件。整合后重跑本报告的回归命令和 #20 的未授权离线验证。
