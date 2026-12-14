@@ -20,6 +20,8 @@ import '../data/local_backup_service.dart';
 import '../domain/app_models.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
+import '../domain/qso_radio.dart';
+import '../services/qso_quick_recap.dart';
 import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
@@ -32,6 +34,7 @@ import 'theme.dart';
 part 'import_screen.dart';
 part 'local_backup_screen.dart';
 part 'model_settings_screens.dart';
+part 'quick_recap_screen.dart';
 part 'station_session_screen.dart';
 part 'qso_cockpit.dart';
 
@@ -1365,6 +1368,15 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                   sliver: SliverToBoxAdapter(
                     child: Column(
                       children: [
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openQuickRecap(context),
+                            icon: const Icon(Icons.edit_note),
+                            label: Text(l10n.quickRecap),
+                          ),
+                        ),
+                        const SizedBox(height: AppLayout.smallGap),
                         TextField(
                           controller: _searchController,
                           decoration: InputDecoration(
@@ -3508,10 +3520,12 @@ class QsoReviewScreen extends ConsumerStatefulWidget {
     required this.draft,
     this.importJobId,
     this.recordInSession = false,
+    this.isQuickRecap = false,
     this.practice = false,
   });
 
   final QsoDraft draft;
+  final bool isQuickRecap;
   final String? importJobId;
   final bool recordInSession;
   final bool practice;
@@ -3662,6 +3676,22 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   ),
                 ),
               if (_audioPlaybackError != null) Text(_audioPlaybackError!),
+              if (!widget.isQuickRecap &&
+                  !widget.practice &&
+                  !_baseDraft.isFmo &&
+                  !uploadHasEligibleStatus &&
+                  widget.importJobId == null &&
+                  !const {
+                    RecordingStatus.capturing,
+                    RecordingStatus.queued,
+                    RecordingStatus.finishingRealtime,
+                  }.contains(_baseDraft.recordingStatus) &&
+                  (_rawTranscript?.trim().isNotEmpty ?? false))
+                OutlinedButton.icon(
+                  onPressed: busy ? null : _recapFromTranscript,
+                  icon: const Icon(Icons.edit_note),
+                  label: Text(l10n.quickRecapFromTranscript),
+                ),
               if (_baseDraft.recordingStatus
                   case RecordingStatus.pending || RecordingStatus.failed) ...[
                 Text(
@@ -4276,10 +4306,14 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       if (importJobId != null) {
         await log.saveImported(updated, importJobId);
         ref.invalidate(importJobsProvider);
-      } else if (widget.recordInSession) {
-        await log.saveAndRecordInSession(updated);
       } else {
-        await log.save(updated);
+        final id = widget.recordInSession
+            ? await log.saveAndRecordInSession(updated)
+            : await log.save(updated);
+        if (widget.isQuickRecap && updated.audioPath != null) {
+          await log.applySavedRecognitionRetention(id);
+          await log.refresh();
+        }
       }
       if (!mounted) return;
       Navigator.of(context).pop(targetStatus);
@@ -4289,6 +4323,15 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _recapFromTranscript() async {
+    final saved = await _openQuickRecap(
+      context,
+      existingDraft: _buildDraft(),
+      recordInSession: widget.recordInSession,
+    );
+    if (mounted && saved != null) Navigator.of(context).pop(saved);
   }
 
   String? _manualCallsignError(AppLocalizations l10n) {
@@ -4302,7 +4345,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
 
   void _handleFrequencyChanged(String value, AppLocalizations l10n) {
     final parsed = double.tryParse(value.trim());
-    final suggestedBand = parsed == null ? null : _suggestBand(parsed);
+    final suggestedBand = parsed == null
+        ? null
+        : suggestBandForFrequency(parsed);
     setState(() {
       _editedFields.add(QsoFieldKey.frequency);
       _frequencyError = _frequencyErrorText(value, l10n);
@@ -4473,7 +4518,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         field.reviewed) {
       return false;
     }
-    return (field.value.trim().isNotEmpty && field.confidence < 0.75) ||
+    return ((field.value.trim().isNotEmpty ||
+                (field.sourceText?.trim().isNotEmpty ?? false)) &&
+            field.confidence < 0.75) ||
         (requiredMissing && !_baseDraft.manualEntry);
   }
 
@@ -7243,31 +7290,6 @@ DateTime? _inclusiveDateEnd(DateTime? date) {
     return null;
   }
   return parseFilterEndDate(_formatDate(date));
-}
-
-String? _suggestBand(double mhz) {
-  const table = <(double, double, String)>[
-    (1.8, 2.0, '160m'),
-    (3.5, 4.0, '80m'),
-    (5.06, 5.45, '60m'),
-    (7.0, 7.3, '40m'),
-    (10.1, 10.2, '30m'),
-    (14.0, 14.35, '20m'),
-    (18.06, 18.17, '17m'),
-    (21.0, 21.45, '15m'),
-    (24.89, 24.99, '12m'),
-    (28.0, 29.7, '10m'),
-    (50.0, 54.0, '6m'),
-    (70.0, 71.0, '4m'),
-    (144.0, 148.0, '2m'),
-    (430.0, 440.0, '70cm'),
-  ];
-  for (final entry in table) {
-    if (mhz >= entry.$1 && mhz <= entry.$2) {
-      return entry.$3;
-    }
-  }
-  return null;
 }
 
 class _DatePickerField extends StatelessWidget {

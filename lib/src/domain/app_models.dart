@@ -407,7 +407,9 @@ class QsoDraft {
   }
 
   static bool _stringFieldNeedsReview(QsoField<String> field) {
-    return field.value.trim().isNotEmpty && field.needsReview;
+    return field.needsReview &&
+        (field.value.trim().isNotEmpty ||
+            (field.sourceText?.trim().isNotEmpty ?? false));
   }
 
   static bool _optionalFieldNeedsReview(QsoField<String>? field) {

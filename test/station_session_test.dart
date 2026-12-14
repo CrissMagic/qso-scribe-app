@@ -11,6 +11,7 @@ import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/service_contracts.dart';
 import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
 import 'package:qso_scribe_app/src/services/qso_intake_service.dart';
+import 'package:qso_scribe_app/src/services/qso_quick_recap.dart';
 import 'package:qso_scribe_app/src/services/record_audio_capture_service.dart';
 import 'package:qso_scribe_app/src/services/wav_audio.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
@@ -163,7 +164,7 @@ void main() {
       // Finish the newer transports first. No result can move to another row.
       for (var i = 10; i >= 1; i--) {
         final provider = providers[i - 1];
-        provider.sentence(i, finalText: true);
+        provider.sentence(i, finalText: true, operatorRecap: i == 2);
         provider.finish();
       }
       await _until(() => structured.length == 10);
@@ -184,6 +185,43 @@ void main() {
         expect(row.frequency.value, '14.250');
         expect((await File(row.audioPath!).readAsBytes())[44], index + 1);
       }
+
+      final target = rows[1];
+      final recap = parseQuickRecap(
+        target.rawTranscript!,
+        defaultTime: now,
+        existingDraft: target,
+      )!;
+      expect(recap.callsign.value, 'BG4ABC');
+      expect(recap.frequency.value, '14.250');
+      expect(recap.receivedRst.value, '57');
+      final savedId = await container
+          .read(qsoLogProvider.notifier)
+          .save(recap.copyWith(status: LogStatus.confirmed));
+      expect(savedId, target.id);
+      final after = await store.stationRecordings(station.id);
+      expect(after.map((row) => row.id), rows.map((row) => row.id));
+      expect(
+        after.map((row) => row.audioPath),
+        rows.map((row) => row.audioPath),
+      );
+      expect(
+        after.map((row) => row.rawTranscript),
+        rows.map((row) => row.rawTranscript),
+      );
+      expect(
+        after.map((row) => row.recordedAt),
+        rows.map((row) => row.recordedAt),
+      );
+      expect(after.first.callsign.value, 'K1EDIT');
+      expect(after[1].status, LogStatus.confirmed);
+      expect(after[1].callsign.value, 'BG4ABC');
+      expect(
+        after[1].transcriptSegments.single.startOffset,
+        const Duration(milliseconds: 250),
+      );
+      expect((await File(after[1].audioPath!).readAsBytes())[44], 2);
+      await expectLater(store.saveQso(recap), throwsStateError);
 
       final local = await stations.start(
         const StationParameters(),
@@ -521,12 +559,21 @@ class _LiveFixture implements SpeechTranscriptionProvider {
     if (!_finished.isCompleted) _finished.complete();
   }
 
-  void sentence(int index, {required bool finalText}) {
+  void sentence(
+    int index, {
+    required bool finalText,
+    bool operatorRecap = false,
+  }) {
+    final text = operatorRecap
+        ? 'Worked BG4ABC, 14.275 MHz, USB, sent 59, received 57. K1LIVE$index'
+        : 'K1LIVE$index sent 59';
     _events.add(
       TranscriptSegment(
         id: 'utterance',
-        speaker: TranscriptSpeaker.other,
-        text: finalText ? 'K1LIVE$index sent 59' : 'K1LI',
+        speaker: operatorRecap
+            ? TranscriptSpeaker.self
+            : TranscriptSpeaker.other,
+        text: finalText ? text : 'K1LI',
         isFinal: finalText,
         speechStartOffset: const Duration(milliseconds: 250),
         startOffset: const Duration(milliseconds: 250),

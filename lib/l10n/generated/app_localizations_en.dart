@@ -9,6 +9,38 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get quickRecap => 'Quick recap';
+
+  @override
+  String get quickRecapFromTranscript => 'Use transcript for recap';
+
+  @override
+  String get quickRecapHelp =>
+      'Enter a contact in one sentence. The app reads it on this device. The time defaults to now and can be changed in review.';
+
+  @override
+  String get quickRecapTranscriptHelp =>
+      'Check or shorten the transcript to one contact. The app reads this text on this device.';
+
+  @override
+  String get quickRecapInput => 'Contact recap';
+
+  @override
+  String get quickRecapExample =>
+      'Example: Worked BG4ABC, 14.270 MHz, USB, sent 59, received 57.';
+
+  @override
+  String get quickRecapNoContact =>
+      'No clear contact found. Add the other station’s call sign or specify the frequency and a sent or received report.';
+
+  @override
+  String get quickRecapReview => 'Review recap';
+
+  @override
+  String get quickRecapVoiceHelp =>
+      'To dictate, use your existing recording and transcription settings in Record. Then open the draft and choose Use transcript for recap.';
+
+  @override
   String get cockpitTranscript => 'Transcript';
 
   @override
