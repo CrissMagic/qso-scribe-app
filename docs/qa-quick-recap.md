@@ -25,6 +25,16 @@ flutter test
 
 ## 流程验证
 
+### Android 离线实测
+
+功能提交 `5bb6137` 使用 Flutter 3.44.6、JDK 21 和 Gradle `assembleDebug` 构建了 `android-arm64,android-x64` 调试包。Maven 下载未完成后，使用本机缓存中哈希匹配的 Flutter 引擎工件完成离线构建。安装包为 `0.2.0-debug`，构建号 `11`，SHA-256 为 `541E226043A39B7A034BC97946E08056652420E31D4E62789211B460B3AF02B5`。
+
+1. 在独立的 Android 16 / API 36 x86_64 AVD `qso_quick_recap` 安装调试包，跳过设置。保持飞行模式、关闭 Wi-Fi 和数据，核对系统无默认网络、应用麦克风权限未授予。
+2. 在日志页打开补记，输入 `worked bg4abc, 14.270 MHz, USB, sent 59, received 57.`。初次复核显示对方 `BG4ABC`、`14.270 MHz`、`USB`、发送 `59`、接收 `57`，未填写的波段为空。见[离线输入](screenshots/quick-recap/01-offline-entry.png)和[复核字段](screenshots/quick-recap/02-reviewed-fields.png)。
+3. 把接收 RST 改为 `58`、日期从 12 月 14 日改为 12 日，确认保存。强制停止应用后从 SQLite 读回一条已确认记录，时间为 `2026-12-12T11:37:00.000Z`，接收 RST 为 `58`，两项均有人工编辑标记，未保存音频及原始转写。重新打开应用并搜索 `BG4ABC`，显示该条日志，可重新进入复核。见[人工修改](screenshots/quick-recap/03-edited-and-ready.png)和[重启后搜索](screenshots/quick-recap/04-reopened-log.png)。
+
+### 部件测试中的模拟流程
+
 - Flutter 部件测试输入指定中文样例，核对 `BG4ABC`、`14.270 MHz`、`USB`、发送 `59`、接收 `57`。修改日期与接收 RST，保存后再搜索并打开。测试用内存仓库，文字入口设置为一旦调用转写服务即失败。
 - Flutter 部件测试从待处理录音走现有的处理入口。转写服务返回合成文字，再点击「用转写补记」并复核保存，核对原日志 ID、时间、已有人工修改值、音频引用及原始转写。转写服务与音频播放均使用测试替身。
 
