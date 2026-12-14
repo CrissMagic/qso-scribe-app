@@ -9,6 +9,33 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get quickRecap => '一句话补记';
+
+  @override
+  String get quickRecapFromTranscript => '用转写补记';
+
+  @override
+  String get quickRecapHelp => '输入一句通联摘要，由本机提取字段。通联时间默认为当前时间，可在复核时修改。';
+
+  @override
+  String get quickRecapTranscriptHelp => '核对转写文字，可编辑为单条通联摘要。本机提取字段。';
+
+  @override
+  String get quickRecapInput => '通联摘要';
+
+  @override
+  String get quickRecapExample => '例如：刚才和 BG4ABC，14.270 MHz，USB，我给五九，收五七。';
+
+  @override
+  String get quickRecapNoContact => '未识别到明确的通联。请补上对方呼号，或写明频率和一项发送或接收报告。';
+
+  @override
+  String get quickRecapReview => '复核补记';
+
+  @override
+  String get quickRecapVoiceHelp => '要口述补记，请在「记录」页按现有设置录音并转写，再打开草稿，选择「用转写补记」。';
+
+  @override
   String get appTitle => '通联随记';
 
   @override

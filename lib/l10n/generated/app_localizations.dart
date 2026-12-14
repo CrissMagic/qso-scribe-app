@@ -98,6 +98,60 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @quickRecap.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick recap'**
+  String get quickRecap;
+
+  /// No description provided for @quickRecapFromTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Use transcript for recap'**
+  String get quickRecapFromTranscript;
+
+  /// No description provided for @quickRecapHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a contact in one sentence. The app reads it on this device. The time defaults to now and can be changed in review.'**
+  String get quickRecapHelp;
+
+  /// No description provided for @quickRecapTranscriptHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Check or shorten the transcript to one contact. The app reads this text on this device.'**
+  String get quickRecapTranscriptHelp;
+
+  /// No description provided for @quickRecapInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact recap'**
+  String get quickRecapInput;
+
+  /// No description provided for @quickRecapExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: Worked BG4ABC, 14.270 MHz, USB, sent 59, received 57.'**
+  String get quickRecapExample;
+
+  /// No description provided for @quickRecapNoContact.
+  ///
+  /// In en, this message translates to:
+  /// **'No clear contact found. Add the other station’s call sign or specify the frequency and a sent or received report.'**
+  String get quickRecapNoContact;
+
+  /// No description provided for @quickRecapReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review recap'**
+  String get quickRecapReview;
+
+  /// No description provided for @quickRecapVoiceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'To dictate, use your existing recording and transcription settings in Record. Then open the draft and choose Use transcript for recap.'**
+  String get quickRecapVoiceHelp;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
