@@ -688,6 +688,10 @@ class QsoSessionNotifier extends Notifier<List<QsoDraft>> {
     ];
   }
 
+  void remove(String id) {
+    state = state.where((qso) => qso.id != id).toList();
+  }
+
   QsoDraft? latestInheritable() {
     for (final qso in state.reversed) {
       if (qso.status == LogStatus.confirmed ||
@@ -1858,6 +1862,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
       await artifacts.restoreFromTrash(trash);
       rethrow;
     }
+    ref.read(qsoSessionProvider.notifier).remove(draft.id!);
     for (final entry in trash) {
       await artifacts.deleteOwnedAudioFileIfExists(entry.key);
     }

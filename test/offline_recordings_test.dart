@@ -111,7 +111,12 @@ void main() {
       );
       repository = QsoRepository(database);
       final container = ProviderContainer(
-        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          qsoArtifactServiceProvider.overrideWithValue(
+            QsoArtifactService(appDirectoryProvider: () async => directory),
+          ),
+        ],
       );
       addTearDown(container.dispose);
 
@@ -135,6 +140,14 @@ void main() {
       }
       expect(await repository.interruptedCandidates(), isEmpty);
       expect(await repository.listQsos(), hasLength(3));
+      container.read(qsoSessionProvider.notifier).record(restored);
+      await container.read(qsoLogProvider.future);
+      await container
+          .read(qsoLogProvider.notifier)
+          .discardInterruptedRecording(restored);
+      expect(await repository.findQso(found), isNull);
+      expect(await valid.exists(), isFalse);
+      expect(container.read(qsoSessionProvider), isEmpty);
     },
   );
 
