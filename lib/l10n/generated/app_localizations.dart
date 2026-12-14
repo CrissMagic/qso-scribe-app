@@ -3240,6 +3240,60 @@ abstract class AppLocalizations {
   /// **'Download model'**
   String get localAsrDownload;
 
+  /// No description provided for @localAsrDownloadAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Download model again'**
+  String get localAsrDownloadAgain;
+
+  /// No description provided for @localAsrSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources and licenses'**
+  String get localAsrSources;
+
+  /// No description provided for @localAsrModelAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Model weights · OpenAI Whisper tiny, converted to Q5_1 by the whisper.cpp project and hosted on Hugging Face. MIT license.'**
+  String get localAsrModelAttribution;
+
+  /// No description provided for @localAsrEngineAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device engine · whisper.cpp v1.9.6 by the ggml authors. MIT license. Redistribution requires keeping the corresponding copyright and license notices.'**
+  String get localAsrEngineAttribution;
+
+  /// No description provided for @localAsrManualImport.
+  ///
+  /// In en, this message translates to:
+  /// **'To install manually, save {fileName} from the model source to your device, then select it with Import model file. The app verifies the file before installing it.'**
+  String localAsrManualImport(String fileName);
+
+  /// No description provided for @localAsrModelSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Model source file'**
+  String get localAsrModelSource;
+
+  /// No description provided for @localAsrModelLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Model MIT license'**
+  String get localAsrModelLicense;
+
+  /// No description provided for @localAsrEngineLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine source and MIT license'**
+  String get localAsrEngineLicense;
+
+  /// No description provided for @localAsrLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link. The source and license summary is available here.'**
+  String get localAsrLinkFailed;
+
   /// No description provided for @localAsrImport.
   ///
   /// In en, this message translates to:

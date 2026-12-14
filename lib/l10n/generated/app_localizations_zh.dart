@@ -1622,6 +1622,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localAsrDownload => '下载模型';
 
   @override
+  String get localAsrDownloadAgain => '重新下载模型';
+
+  @override
+  String get localAsrSources => '来源与许可';
+
+  @override
+  String get localAsrModelAttribution =>
+      '模型权重 · OpenAI Whisper tiny，由 whisper.cpp 项目转换为 Q5_1，托管于 Hugging Face。采用 MIT 许可。';
+
+  @override
+  String get localAsrEngineAttribution =>
+      '端侧引擎 · ggml 作者维护的 whisper.cpp v1.9.6，采用 MIT 许可。再分发时需保留对应的版权和许可声明。';
+
+  @override
+  String localAsrManualImport(String fileName) {
+    return '手动安装时，从模型来源页面将 $fileName 保存到设备，再用「导入模型文件」选择它。应用会先校验文件再安装。';
+  }
+
+  @override
+  String get localAsrModelSource => '模型来源文件';
+
+  @override
+  String get localAsrModelLicense => '模型 MIT 许可';
+
+  @override
+  String get localAsrEngineLicense => '引擎源码与 MIT 许可';
+
+  @override
+  String get localAsrLinkFailed => '无法打开链接。仍可在本页查看来源和许可说明。';
+
+  @override
   String get localAsrImport => '导入模型文件';
 
   @override

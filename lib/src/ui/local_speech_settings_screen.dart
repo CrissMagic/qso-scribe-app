@@ -1,5 +1,15 @@
 part of 'screens.dart';
 
+const _localModelFile = 'ggml-tiny-q5_1.bin';
+const _localModelSource =
+    'https://huggingface.co/ggerganov/whisper.cpp/blob/'
+    'c521a4b02f422512d734391fdf08bb08c0862f68/$_localModelFile';
+const _localModelLicense =
+    'https://github.com/openai/whisper/blob/main/LICENSE';
+const _localEngineLicense =
+    'https://github.com/ggml-org/whisper.cpp/blob/'
+    '96ec4d9823e9d0211944172da35f9f29134af990/LICENSE';
+
 class _LocalSpeechSettingsScreen extends ConsumerStatefulWidget {
   const _LocalSpeechSettingsScreen();
 
@@ -84,6 +94,7 @@ class _LocalSpeechSettingsScreenState
     final enabled =
         ref.watch(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
     final recorder = ref.watch(recordingSessionProvider);
+    final download = !supported || busy ? null : () => _manage('download');
     return Scaffold(
       appBar: AppBar(title: Text(l10n.localAsrTitle)),
       body: ListView(
@@ -116,6 +127,7 @@ class _LocalSpeechSettingsScreenState
                   'Whisper tiny Q5_1',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                Text(_localModelFile),
                 const SizedBox(height: AppLayout.smallGap),
                 Text(l10n.localAsrRequirements(format.format(expected))),
                 const SizedBox(height: AppLayout.smallGap),
@@ -128,6 +140,8 @@ class _LocalSpeechSettingsScreenState
                     (_status != null ||
                         !ref.watch(localSpeechServiceProvider).isAndroid))
                   Text(l10n.localAsrUnsupported),
+                const SizedBox(height: AppLayout.smallGap),
+                const _LocalSpeechSources(),
                 if (busy) ...[
                   const SizedBox(height: AppLayout.smallGap),
                   LinearProgressIndicator(
@@ -160,29 +174,33 @@ class _LocalSpeechSettingsScreenState
                 const SizedBox(height: AppLayout.smallGap),
                 Wrap(
                   spacing: AppLayout.smallGap,
+                  runSpacing: AppLayout.smallGap,
                   children: [
-                    FilledButton.tonal(
-                      onPressed: !supported || busy
-                          ? null
-                          : () => _manage('download'),
-                      child: Text(l10n.localAsrDownload),
-                    ),
+                    if (installed) ...[
+                      FilledButton.tonal(
+                        onPressed: busy ? null : () => _manage('verify'),
+                        child: Text(l10n.localAsrVerify),
+                      ),
+                      OutlinedButton(
+                        onPressed: download,
+                        child: Text(l10n.localAsrDownloadAgain),
+                      ),
+                    ] else
+                      FilledButton.tonal(
+                        onPressed: download,
+                        child: Text(l10n.localAsrDownload),
+                      ),
                     OutlinedButton(
                       onPressed: !supported || busy
                           ? null
                           : () => _manage('import'),
                       child: Text(l10n.localAsrImport),
                     ),
-                    if (installed) ...[
-                      OutlinedButton(
-                        onPressed: busy ? null : () => _manage('verify'),
-                        child: Text(l10n.localAsrVerify),
-                      ),
+                    if (installed)
                       TextButton(
                         onPressed: busy ? null : () => _manage('delete'),
                         child: Text(l10n.localAsrDelete),
                       ),
-                    ],
                   ],
                 ),
               ],
@@ -190,6 +208,64 @@ class _LocalSpeechSettingsScreenState
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LocalSpeechSources extends StatelessWidget {
+  const _LocalSpeechSources();
+
+  Future<void> _open(BuildContext context, String url) async {
+    try {
+      if (await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } on PlatformException {
+      // Keep the source and license summary available in the app.
+    }
+    if (context.mounted) {
+      showTopNotice(context, context.l10n.localAsrLinkFailed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: AppLayout.smallGap),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      expandedAlignment: Alignment.centerLeft,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      title: Text(l10n.localAsrSources),
+      children: [
+        Text(l10n.localAsrModelAttribution),
+        const SizedBox(height: AppLayout.smallGap),
+        Text(l10n.localAsrEngineAttribution),
+        const SizedBox(height: AppLayout.smallGap),
+        Text(l10n.localAsrManualImport(_localModelFile)),
+        Wrap(
+          spacing: AppLayout.smallGap,
+          children: [
+            TextButton(
+              onPressed: () => _open(context, _localModelSource),
+              child: Text(l10n.localAsrModelSource),
+            ),
+            TextButton(
+              onPressed: () => _open(context, _localModelLicense),
+              child: Text(l10n.localAsrModelLicense),
+            ),
+            TextButton(
+              onPressed: () => _open(context, _localEngineLicense),
+              child: Text(l10n.localAsrEngineLicense),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

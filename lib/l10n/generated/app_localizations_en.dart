@@ -1719,6 +1719,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localAsrDownload => 'Download model';
 
   @override
+  String get localAsrDownloadAgain => 'Download model again';
+
+  @override
+  String get localAsrSources => 'Sources and licenses';
+
+  @override
+  String get localAsrModelAttribution =>
+      'Model weights · OpenAI Whisper tiny, converted to Q5_1 by the whisper.cpp project and hosted on Hugging Face. MIT license.';
+
+  @override
+  String get localAsrEngineAttribution =>
+      'On-device engine · whisper.cpp v1.9.6 by the ggml authors. MIT license. Redistribution requires keeping the corresponding copyright and license notices.';
+
+  @override
+  String localAsrManualImport(String fileName) {
+    return 'To install manually, save $fileName from the model source to your device, then select it with Import model file. The app verifies the file before installing it.';
+  }
+
+  @override
+  String get localAsrModelSource => 'Model source file';
+
+  @override
+  String get localAsrModelLicense => 'Model MIT license';
+
+  @override
+  String get localAsrEngineLicense => 'Engine source and MIT license';
+
+  @override
+  String get localAsrLinkFailed =>
+      'Could not open the link. The source and license summary is available here.';
+
+  @override
   String get localAsrImport => 'Import model file';
 
   @override

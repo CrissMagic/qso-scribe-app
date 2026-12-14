@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Process
 import android.os.StatFs
 import android.system.Os
+import android.util.Log
 import androidx.annotation.Keep
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -38,6 +39,7 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
 
     companion object {
         private const val PICK_MODEL = 2043
+        private const val TAG = "QsoLocalSpeech"
         private const val MODEL_NAME = "ggml-tiny-q5_1.bin"
         private const val MODEL_BYTES = 32_152_673L
         private const val MODEL_SHA256 = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
@@ -165,9 +167,16 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
             connection.readTimeout = 15_000
             connection.setRequestProperty("Accept-Encoding", "identity")
             install {
-                if (connection.responseCode != 200) throw Failure("local_asr_download_failed")
+                val status = connection.responseCode
+                if (status != HttpsURLConnection.HTTP_OK) {
+                    Log.w(TAG, "Model source returned HTTP $status")
+                    throw Failure("local_asr_download_failed")
+                }
                 connection.inputStream
             }
+        } catch (error: java.io.IOException) {
+            if (!cancelled.get()) Log.w(TAG, "Model transfer failed (${error.javaClass.simpleName})")
+            throw error
         } finally {
             connection.disconnect()
         }

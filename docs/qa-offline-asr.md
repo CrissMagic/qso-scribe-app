@@ -23,7 +23,7 @@
 | 中文单条 | 刚才和 B G 四 A B C 通联，频率十四点二七零兆赫，USB，我给五九，收到五七。 | 9.641 秒 | 20.29 秒 | 呼号及 RST 正确。「兆赫」被识别为「照顾」，频率没有自动填入。手工补齐 14.270 MHz，把接收 RST 改为 58 后确认。 |
 | 英文第 2 段 | I worked Kilo One Alpha Bravo Charlie. Frequency fourteen point two seven zero megahertz. U S B. I sent five nine and received five seven. | 11.868 秒 | 21.25 秒 | 频率、模式和 RST 正确。呼号语音被识别成 `Kilo 1/L for Bravo Charlie`，补记保留呼号为空，手工填入 K1ABC 后确认。 |
 
-中文转写原文：
+### 中文转写原文
 
 ```text
 刚才和BG4ABC通联
@@ -32,7 +32,7 @@ USB
 我给59收到57
 ```
 
-英文转写原文：
+### 英文转写原文
 
 ```text
 I worked Kilo 1/L for Bravo Charlie.
@@ -60,6 +60,29 @@ adb -s emulator-5556 shell svc data disable
 adb -s emulator-5556 shell dumpsys connectivity
 ```
 
-Flutter 3.44.6 静态分析通过，全量 164 项测试通过。Android 构建使用 JDK 21、NDK 28.2.13676358、CMake 3.22.1 和本机已校验的 Flutter 引擎 Maven 缓存。首次 CMake 配置从固定提交获取 whisper.cpp。双 ABI 调试包约 135 MiB，其中 arm64-v8a 和 x86_64 的引擎分别约为 4.96 MiB 和 4.89 MiB，两个 ELF 均通过 `llvm-readelf -lW` 检查到 16 KiB 加载段对齐。模型另占 30.7 MiB。最终调试包 SHA-256 为 `bfd8fbf2238559ed52ab763431def228801265e59295ae2710e90a00c76d527c`。没有调用付费供应商。
+Flutter 3.44.6 静态分析通过，全量 164 项测试通过。Android 构建使用 JDK 21、NDK 28.2.13676358、CMake 3.22.1 和本机已校验的 Flutter 引擎 Maven 缓存。首次 CMake 配置从固定提交获取 whisper.cpp。双 ABI 调试包约 135 MiB，其中 arm64-v8a 和 x86_64 的引擎分别约为 4.96 MiB 和 4.89 MiB，两个 ELF 均通过 `llvm-readelf -lW` 检查到 16 KiB 加载段对齐。模型另占 30.7 MiB。首轮调试包 SHA-256 为 `bfd8fbf2238559ed52ab763431def228801265e59295ae2710e90a00c76d527c`。没有调用付费供应商。
 
 已在 x86_64 AVD 实测文件导入、校验、模型缺失、重试及双语推理。arm64 已构建，实机速度、耗电、长录音、存储耗尽和电台噪声的识别效果尚未实测。导入文件经过固定 SHA-256 校验，本次离线验收通过文件导入准备模型，无法据此确认应用内公网下载的可达性。
+
+## 模型来源与下载补验
+
+从「设置 → 端侧转写」可直接看到文件名 `ggml-tiny-q5_1.bin`，展开「来源与许可」可离线查看 OpenAI 模型权重、whisper.cpp 转换与分发来源，以及独立的端侧推理引擎及各自的 MIT 许可。详情提供固定模型文件、模型许可及引擎源码许可的上游入口。手动导入时，把该文件保存到设备，再用「导入模型文件」选择它。安装后，校验成为首个按钮，「重新下载模型」仍可用。传输期间下载、导入、校验和删除均禁用，并提供取消入口。换行操作按钮之间保留 8 dp 间距，390 dp 与 1.3 倍字体验证覆盖了安装前后的入口。
+
+在同一独立 Android 16 x86_64 AVD 关闭飞行模式、启用移动数据后，系统报告默认网络 101。使用常规调试包点击「重新下载模型」，应用访问固定的 Hugging Face 公开源时记录 `SocketTimeoutException`，界面提示「模型下载失败。请检查网络或导入模型文件」。宿主使用相同 URL 发出带 Range 的请求也在建立连接前超时，未收到 HTTP 状态。设备内原文件的大小及 SHA-256 保持一致。[公网下载超时](screenshots/offline-asr/10-public-download-timeout.png)
+
+受控测试用临时调试包把模型下载地址指向 Android 模拟器宿主别名 `https://10.0.2.2:11443/`。Python HTTPS 夹具只监听宿主回环地址，证书包含该 IP，测试包只对该地址信任临时 QA CA。TLS 主机名、证书链及原模型的固定字节数、SHA-256 均参与校验。常规构建使用固定公网地址和系统 TLS 信任配置。夹具请求只包含公开模型文件路径。
+
+| 受控情形 | 应用和文件结果 |
+| --- | --- |
+| HTTP 503 | 显示下载失败，文件大小与 SHA-256 保持一致，临时文件已清理。 |
+| HTTP 200，传输与原文件等长的损坏字节 | 收到 32,152,673 字节后显示大小或校验值不符，原模型 SHA-256 保持一致。 |
+| HTTP 200，限速传输后取消 | 点击取消前已暂存 1,441,792 字节。显示已取消，原模型 SHA-256 保持一致，临时文件已清理。 |
+| 删除旧模型后重新下载 | 完整接收 32,152,673 字节，显示「模型校验通过，已安装」，设备 `sha256sum` 与上游一致。 |
+
+[安装前的来源与许可](screenshots/offline-asr/09-model-sources-before-install.png) · [取消与原模型保留](screenshots/offline-asr/11-local-download-cancelled.png) · [受控下载安装成功](screenshots/offline-asr/12-local-download-installed.png)
+
+关闭夹具，启用飞行模式并关闭 Wi-Fi 与移动数据。覆盖安装常规调试包并保留刚下载的模型，设备报告 `Active default network: none`。新录音条目使用同一份 9.641 秒的合成中文 WAV，实际推理并写回 SQLite 用时 20.35 秒。原文仍含「頻率14.270照顾」，与首轮样本的频率识别误差一致。[下载模型断网转写](screenshots/offline-asr/13-downloaded-model-offline-transcript.png)
+
+随后在常规调试包中删除模型并保持断网，通过系统文件选择器重新导入同名文件。应用校验与设备 SHA-256 均通过，已安装状态下仍可展开「来源与许可」。[手动导入后离线查看来源与许可](screenshots/offline-asr/14-installed-model-sources-offline.png)
+
+补验的 Flutter 3.44.6 静态分析和 165 项测试均通过，arm64-v8a 和 x86_64 常规调试包构建通过。常规 APK 的 SHA-256 为 `fed9a63398e5cbca965e42aaab398231885eaafecfc66607bb676dbddc64fde6`，检查确认其中仍为固定公网 URL，未包含夹具地址或 CA 资源。ARM64 真机、长录音表现和真实电台环境准确率仍未实测。

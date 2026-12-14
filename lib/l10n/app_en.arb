@@ -575,6 +575,22 @@
   "localAsrProcess": "Transcribe on device",
   "localAsrPending": "Recording saved. Use the on-device model or edit the log manually.",
   "localAsrDownload": "Download model",
+  "localAsrDownloadAgain": "Download model again",
+  "localAsrSources": "Sources and licenses",
+  "localAsrModelAttribution": "Model weights · OpenAI Whisper tiny, converted to Q5_1 by the whisper.cpp project and hosted on Hugging Face. MIT license.",
+  "localAsrEngineAttribution": "On-device engine · whisper.cpp v1.9.6 by the ggml authors. MIT license. Redistribution requires keeping the corresponding copyright and license notices.",
+  "localAsrManualImport": "To install manually, save {fileName} from the model source to your device, then select it with Import model file. The app verifies the file before installing it.",
+  "@localAsrManualImport": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "localAsrModelSource": "Model source file",
+  "localAsrModelLicense": "Model MIT license",
+  "localAsrEngineLicense": "Engine source and MIT license",
+  "localAsrLinkFailed": "Could not open the link. The source and license summary is available here.",
   "localAsrImport": "Import model file",
   "localAsrVerify": "Verify model",
   "localAsrDelete": "Delete model",
