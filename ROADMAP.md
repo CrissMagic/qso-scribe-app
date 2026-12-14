@@ -1,8 +1,8 @@
 # 通联随记路线图
 
-当前优先开发 **0.2.0**，让用户在断网、未配置 AI 或录音被打断时，仍能记下通联并在之后核对。可以在 [0.2.0 进度与路线图总议题（#4）](https://github.com/CrissMagic/qso-scribe-app/issues/4) 跟踪开发进度和讨论优先级。
+当前优先开发 **0.3.0**，重点是连续通联和户外操作。0.2.0+11 已合入主线，最新正式版为 0.1.9+10。可以在 [路线图总议题（#4）](https://github.com/CrissMagic/qso-scribe-app/issues/4) 跟踪开发进度和讨论优先级。
 
-## 0.2.0 正在开发
+## 0.2.0 已合入主线，未发布
 
 | 使用场景 | 验收结果 |
 | --- | --- |
@@ -14,13 +14,13 @@
 
 离线录音在断网时保存音频和时间，使用在线模型时等联网再处理。0.4.0 候选的端侧转写需要设备具备可用的本地语音模型，目标是在断网时也能生成文字。
 
-## 0.3.0 至 1.0.0 候选计划
+## 0.3.0 开发中及后续候选计划
 
 版本号表示建议顺序，可根据使用反馈、实现依赖和实测结果调整。各项的详细验收条件见对应议题。
 
 | 候选版本 | 议题 | 先后关系与验证重点 |
 | --- | --- | --- |
-| 0.3.0 | [连续通联一键切台与集中复核（#5）](https://github.com/CrissMagic/qso-scribe-app/issues/5)、[上手引导、户外单手操作与电台预设（#6）](https://github.com/CrissMagic/qso-scribe-app/issues/6) | 在单条通联可保存和恢复的基础上，先验证手动分段。切到下一台时，上一段进入后台队列，收台后再逐条核对。用样例验证弱网重试，并在户外验证单手操作和预设切换。 |
+| 0.3.0（开发中） | [连续通联一键切台与集中复核（#5）](https://github.com/CrissMagic/qso-scribe-app/issues/5)、[上手引导、户外单手操作与电台预设（#6）](https://github.com/CrissMagic/qso-scribe-app/issues/6) | 手动切台后可继续录音，获准的上一段进入后台队列，收台后再逐条核对。验收涵盖合成样例、弱网重试、预设切换及户外操作。 |
 | 0.4.0 | [呼号、收发报告与自动分段评测（#7）](https://github.com/CrissMagic/qso-scribe-app/issues/7)、[口述补记、端侧转写与用量控制（#8）](https://github.com/CrissMagic/qso-scribe-app/issues/8) | 用经授权并脱敏的通联样本检验识别效果。手动分段稳定后再验证自动分段，用户可以拆分、合并。验证口述摘要能生成可复核的草稿，用户可查看在线用量并限制补处理的网络条件。 |
 | 0.5.0 | [ADIF 旧日志导入、去重与呼号档案（#9）](https://github.com/CrissMagic/qso-scribe-app/issues/9)、[QRZ 批量上传与其他平台接入评估（#10）](https://github.com/CrissMagic/qso-scribe-app/issues/10) | 先验证导入预览和去重，再用已有记录做呼号档案。批量上传从已确认的日志开始，先验证 QRZ 的逐条结果和失败重试，再评估其他平台的接入条件。 |
 | 0.6.0 | [通联地图、网格与架台报告（#11）](https://github.com/CrissMagic/qso-scribe-app/issues/11)、[电子 QSL 卡与收发状态（#12）](https://github.com/CrissMagic/qso-scribe-app/issues/12) | 基于已确认日志生成统计和卡片。核对报告数字与原记录，标出估算或未知的位置，分享报告或导出卡片前可预览。 |
