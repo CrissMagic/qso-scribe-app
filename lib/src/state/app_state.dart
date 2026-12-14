@@ -2018,14 +2018,16 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
 
   Future<void> refresh([QsoQuery query = const QsoQuery()]) async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
+    final result = await AsyncValue.guard(() async {
       final qsos = await ref.read(qsoRepositoryProvider).listQsos(query);
+      if (!ref.mounted) return qsos;
       final session = ref.read(qsoSessionProvider.notifier);
       for (final qso in qsos) {
         session.updateIfPresent(qso);
       }
       return qsos;
     });
+    if (ref.mounted) state = result;
   }
 
   Future<String> save(QsoDraft qso) => _save(qso);

@@ -98,6 +98,30 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @cockpitTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get cockpitTranscript;
+
+  /// No description provided for @cockpitSegmentNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Segment {number}'**
+  String cockpitSegmentNumber(int number);
+
+  /// No description provided for @cockpitNextSegmentNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Next segment {number}'**
+  String cockpitNextSegmentNumber(int number);
+
+  /// No description provided for @cockpitCurrentQso.
+  ///
+  /// In en, this message translates to:
+  /// **'Current QSO'**
+  String get cockpitCurrentQso;
+
   /// No description provided for @cockpitTitle.
   ///
   /// In en, this message translates to:

@@ -9,6 +9,22 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get cockpitTranscript => '转写';
+
+  @override
+  String cockpitSegmentNumber(int number) {
+    return '第 $number 段';
+  }
+
+  @override
+  String cockpitNextSegmentNumber(int number) {
+    return '下一段 $number';
+  }
+
+  @override
+  String get cockpitCurrentQso => '当前 QSO';
+
+  @override
   String get cockpitTitle => '全屏通联';
 
   @override

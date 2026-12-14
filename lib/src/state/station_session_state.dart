@@ -35,15 +35,17 @@ final stationKeepAwakeProvider = FutureProvider<bool>(
   (ref) => ref.watch(settingsRepositoryProvider).loadStationKeepAwake(),
 );
 
-final stationLiveProvider = NotifierProvider<StationLive, QsoCaptureState?>(
+typedef StationLiveDraft = ({int segmentNumber, QsoCaptureState capture});
+
+final stationLiveProvider = NotifierProvider<StationLive, StationLiveDraft?>(
   StationLive.new,
 );
 
-class StationLive extends Notifier<QsoCaptureState?> {
+class StationLive extends Notifier<StationLiveDraft?> {
   @override
-  QsoCaptureState? build() => null;
+  StationLiveDraft? build() => null;
 
-  void publish(QsoCaptureState? snapshot) => state = snapshot;
+  void publish(StationLiveDraft? snapshot) => state = snapshot;
 }
 
 final microphoneLevelProvider = StreamProvider.autoDispose<double>((
@@ -107,6 +109,7 @@ final stationCaptureProvider =
 
 class StationCapture extends Notifier<StationSession?> {
   QsoDraft? _current;
+  int _segmentNumber = 0;
   StationRealtimeCapture? _live;
   StreamSubscription<AudioFrame>? _frames;
   bool _realtime = false;
@@ -133,6 +136,9 @@ class StationCapture extends Notifier<StationSession?> {
       final current = ref.read(recordingSessionProvider);
       if (current.isRecording || current.isProcessing) return;
       await ref.read(recordingRecoveryProvider.future);
+      final count = await ref
+          .read(qsoRepositoryProvider)
+          .countStationSegments(station.id);
       state = station;
       _realtime = (realtime ?? usesRealtime(station.id)) && station.allowCloud;
       _liveSessionId = station.id;
@@ -145,7 +151,7 @@ class StationCapture extends Notifier<StationSession?> {
       await recorder.start(
         _realtime ? TranscriptionMode.streaming : TranscriptionMode.afterQso,
         journal: (path, startedAt) async {
-          _bind(await _journal(station, path, startedAt));
+          _bind(await _journal(station, path, startedAt), count + 1);
         },
       );
       if (!ref.read(recordingSessionProvider).isRecording) {
@@ -168,7 +174,7 @@ class StationCapture extends Notifier<StationSession?> {
           next = await _journal(station, path, startedAt),
       onBoundary: (startedAt) {
         state = station;
-        _bind(next);
+        _bind(next, _segmentNumber + 1);
         ref.read(recordingSessionProvider.notifier).continueAt(startedAt);
       },
     );
@@ -193,11 +199,14 @@ class StationCapture extends Notifier<StationSession?> {
     }
   });
 
-  void _bind(QsoDraft draft) {
+  void _bind(QsoDraft draft, int number) {
     _current = draft;
+    _segmentNumber = number;
     final publisher = ref.read(stationLiveProvider.notifier);
+    void publish(QsoCaptureState capture) =>
+        publisher.publish((segmentNumber: number, capture: capture));
     if (!_realtime) {
-      publisher.publish(QsoCaptureState(currentDraft: draft));
+      publish(QsoCaptureState(currentDraft: draft));
       return;
     }
     final repository = ref.read(qsoRepositoryProvider);
@@ -206,7 +215,7 @@ class StationCapture extends Notifier<StationSession?> {
       resolve: ref.read(streamingSpeechResolverProvider),
       onChange: () {
         if (!ref.mounted || !identical(_live, live)) return;
-        publisher.publish(
+        publish(
           QsoCaptureState(
             currentDraft: _transcribedDraft(draft, live.stable),
             transcriptSegments: live.visible,
@@ -223,7 +232,7 @@ class StationCapture extends Notifier<StationSession?> {
       },
     );
     _live = live;
-    publisher.publish(
+    publish(
       QsoCaptureState(
         currentDraft: draft,
         recognitionStatus: LiveRecognitionStatus.connecting,

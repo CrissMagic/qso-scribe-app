@@ -117,6 +117,15 @@ class QsoRepository {
     ];
   }
 
+  Future<int> countStationSegments(String sessionId) async {
+    final db = await _database.instance;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) FROM qso_logs WHERE station_session_id = ?',
+      [sessionId],
+    );
+    return Sqflite.firstIntValue(rows)!;
+  }
+
   Future<String?> firstQueuedStationRecording() async {
     final db = await _database.instance;
     final rows = await db.query(

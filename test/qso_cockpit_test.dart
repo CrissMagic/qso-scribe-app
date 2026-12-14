@@ -60,6 +60,14 @@ void main() {
       await tester.pumpAndSettle();
       final title = find.text('Full-screen QSO');
       expect(Theme.of(tester.element(title)).brightness, Brightness.dark);
+      expect(
+        tester.getTopLeft(find.byTooltip('Exit full screen')).dx,
+        greaterThanOrEqualTo(72),
+      );
+      expect(
+        tester.getBottomRight(find.byTooltip('Switch to daylight')).dx,
+        lessThanOrEqualTo(844 - 72),
+      );
       expect(find.text('00:42'), findsWidgets);
       expect(find.text('JA1ABC'), findsOneWidget);
       expect(find.textContaining('Recognizing…'), findsOneWidget);
@@ -77,6 +85,19 @@ void main() {
         matching: find.byType(Scrollable),
       );
       await tester.drag(transcriptScroll, const Offset(0, 138));
+      await tester.pumpAndSettle();
+      expect(find.text('Go to latest'), findsOneWidget);
+      live.connection(LiveRecognitionStatus.unavailable);
+      await tester.pumpAndSettle();
+      expect(find.text('Following'), findsNothing);
+      expect(find.text('Go to latest'), findsNothing);
+      expect(
+        find.text(
+          'Live transcription is unavailable. Check the model and network.',
+        ),
+        findsOneWidget,
+      );
+      live.connection(LiveRecognitionStatus.live);
       await tester.pumpAndSettle();
       expect(find.text('Go to latest'), findsOneWidget);
       live.history(19);
@@ -111,6 +132,70 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls, [true, false, true, false]);
       expect(stopped, 1);
+    },
+  );
+
+  testWidgets(
+    'waiting, starting, local, after recording and finishing never offer live follow',
+    (tester) async {
+      _viewport(tester, const Size(844, 390));
+      final startedAt = DateTime.utc(2026);
+      final recorder = RecordingSessionNotifier();
+      final live = _TestCapture(_draft(startedAt));
+      final scope = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(_DisplaySettings()),
+          recordingSessionProvider.overrideWith(() => recorder),
+          qsoCaptureProvider.overrideWith(() => live),
+        ],
+      );
+      addTearDown(scope.dispose);
+      await tester.pumpWidget(_fixture(scope, const QsoCockpit()));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      void expectNoFollow() {
+        expect(find.text('Following'), findsNothing);
+        expect(find.text('Go to latest'), findsNothing);
+      }
+
+      expect(find.text('Waiting to record'), findsWidgets);
+      expectNoFollow();
+      recorder.prepareStart(TranscriptionMode.afterQso);
+      await tester.pump();
+      expect(find.text('Starting recording…'), findsWidgets);
+      expect(find.text('Recording ended. Processing…'), findsNothing);
+      expectNoFollow();
+
+      final recording = RecordingSessionState(
+        isRecording: true,
+        elapsed: const Duration(seconds: 1),
+        mode: TranscriptionMode.afterQso,
+        startedAt: startedAt,
+      );
+      recorder.setSession(recording);
+      await tester.pump();
+      expect(find.text('Transcribe after recording'), findsOneWidget);
+      expectNoFollow();
+      live.connection(LiveRecognitionStatus.local);
+      await tester.pump();
+      expect(find.text('Local recording only'), findsOneWidget);
+      expectNoFollow();
+
+      live.connection(LiveRecognitionStatus.connecting);
+      final streaming = recording.copyWith(mode: TranscriptionMode.streaming);
+      recorder.setSession(streaming);
+      await tester.pump();
+      expect(find.text('Connecting for live transcription…'), findsOneWidget);
+      expectNoFollow();
+
+      recorder.setSession(streaming.copyWith(isProcessing: true));
+      await tester.pump();
+      expect(find.text('Recording ended. Processing…'), findsWidgets);
+      expect(find.text('Connecting for live transcription…'), findsNothing);
+      expectNoFollow();
+      await tester.tap(find.byTooltip('Exit full screen'));
+      await tester.pumpAndSettle();
     },
   );
 
@@ -171,6 +256,13 @@ void main() {
       await tester.pumpAndSettle();
       now = segmentStart;
       recorder.continueAt(segmentStart);
+      final stationLive = scope.read(stationLiveProvider.notifier);
+      stationLive.publish((
+        segmentNumber: 11,
+        capture: QsoCaptureState(
+          currentDraft: _draft(segmentStart).copyWith(id: 'active'),
+        ),
+      ));
       await tester.pump();
       expect(find.text('00:00'), findsOneWidget);
       now = started.add(const Duration(seconds: 50));
@@ -185,7 +277,8 @@ void main() {
       );
       expect(find.text('Session time 00:50'), findsOneWidget);
       expect(find.text('Completed segments 10'), findsOneWidget);
-      expect(find.text('Failed 1'), findsOneWidget);
+      expect(find.text('Segment 11'), findsOneWidget);
+      expect(find.text('Failed 1', findRichText: true), findsOneWidget);
       expect(find.text('K1ABC9'), findsOneWidget);
       expect(find.text('K1ABC0'), findsNothing);
       final meter = find.text('Microphone input level');
@@ -206,6 +299,16 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.text('Session time 00:50'), findsOneWidget);
+      expect(find.text('Segment 11'), findsOneWidget);
+      recorder.setSession(
+        scope.read(recordingSessionProvider).copyWith(isRecording: false),
+      );
+      stationLive.publish(null);
+      await tester.pump();
+      expect(find.text('Segment 11'), findsNothing);
+      expect(find.text('Next segment 11'), findsOneWidget);
+      expect(find.text('Resume recording'), findsOneWidget);
+      expect(find.text('Following'), findsNothing);
       await tester.tap(find.text('End session'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'End session'));
@@ -293,6 +396,9 @@ class _TestCapture extends QsoCaptureNotifier {
   Future<QsoCaptureState> build() async => _state(false);
 
   void finalizeSentence() => state = AsyncData(_state(true));
+
+  void connection(LiveRecognitionStatus status) =>
+      state = AsyncData(state.requireValue.copyWith(recognitionStatus: status));
 
   void history(int count) => state = AsyncData(
     QsoCaptureState(

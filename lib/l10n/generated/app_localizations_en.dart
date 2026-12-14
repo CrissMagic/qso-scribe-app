@@ -9,6 +9,22 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get cockpitTranscript => 'Transcript';
+
+  @override
+  String cockpitSegmentNumber(int number) {
+    return 'Segment $number';
+  }
+
+  @override
+  String cockpitNextSegmentNumber(int number) {
+    return 'Next segment $number';
+  }
+
+  @override
+  String get cockpitCurrentQso => 'Current QSO';
+
+  @override
   String get cockpitTitle => 'Full-screen QSO';
 
   @override

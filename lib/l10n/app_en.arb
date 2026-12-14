@@ -1,4 +1,10 @@
 {
+  "cockpitTranscript": "Transcript",
+  "cockpitSegmentNumber": "Segment {number}",
+  "@cockpitSegmentNumber": {"placeholders": {"number": {"type": "int"}}},
+  "cockpitNextSegmentNumber": "Next segment {number}",
+  "@cockpitNextSegmentNumber": {"placeholders": {"number": {"type": "int"}}},
+  "cockpitCurrentQso": "Current QSO",
   "cockpitTitle": "Full-screen QSO",
   "cockpitExit": "Exit full screen",
   "cockpitDay": "Switch to daylight",

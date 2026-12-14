@@ -106,7 +106,9 @@ void main() {
         await _until(() => provider.frames.isNotEmpty);
         expect(provider.frames, [i]);
         provider.sentence(i, finalText: false);
-        final live = container.read(stationLiveProvider)!;
+        final snapshot = container.read(stationLiveProvider)!;
+        expect(snapshot.segmentNumber, i);
+        final live = snapshot.capture;
         expect(live.transcriptSegments.single.isFinal, isFalse);
         expect(live.currentDraft.callsign.value, isEmpty);
         expect(live.currentDraft.sentRst.value, isEmpty);
@@ -115,7 +117,7 @@ void main() {
         if (i < 10) {
           await capture.next(station);
           expect(
-            container.read(stationLiveProvider)!.transcriptSegments,
+            container.read(stationLiveProvider)!.capture.transcriptSegments,
             isEmpty,
           );
           expect(
@@ -188,6 +190,7 @@ void main() {
         allowCloud: false,
       );
       await capture.start(local, realtime: true);
+      expect(container.read(stationLiveProvider)!.segmentNumber, 1);
       await mic.write(service, 11);
       await capture.interrupt();
       expect(providers, hasLength(10));
@@ -199,6 +202,13 @@ void main() {
         (await store.stationRecordings(local.id)).single.recordingStatus,
         RecordingStatus.pending,
       );
+      now = now.add(const Duration(seconds: 2));
+      await capture.start(local, realtime: true);
+      expect(container.read(stationLiveProvider)!.segmentNumber, 2);
+      await mic.write(service, 12);
+      await capture.finishSegment(local);
+      expect(container.read(stationLiveProvider), isNull);
+      expect(await store.countStationSegments(local.id), 2);
     },
   );
 

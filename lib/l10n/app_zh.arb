@@ -1,4 +1,10 @@
 {
+  "cockpitTranscript": "转写",
+  "cockpitSegmentNumber": "第 {number} 段",
+  "@cockpitSegmentNumber": {"placeholders": {"number": {"type": "int"}}},
+  "cockpitNextSegmentNumber": "下一段 {number}",
+  "@cockpitNextSegmentNumber": {"placeholders": {"number": {"type": "int"}}},
+  "cockpitCurrentQso": "当前 QSO",
   "cockpitTitle": "全屏通联",
   "cockpitExit": "退出全屏",
   "cockpitDay": "切换日间",
