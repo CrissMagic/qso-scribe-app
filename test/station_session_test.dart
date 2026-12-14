@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/local_backup_service.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/domain/service_contracts.dart';
 import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
 import 'package:qso_scribe_app/src/services/qso_intake_service.dart';
 import 'package:qso_scribe_app/src/services/record_audio_capture_service.dart';
@@ -22,6 +23,184 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+
+  test(
+    'live capture keeps ten transport contexts isolated through delayed finals and a 42/8 cut',
+    () async {
+      final root = await Directory.systemTemp.createTemp('station-realtime');
+      final database = AppDatabase(
+        databasePath: p.join(root.path, 'qso.sqlite'),
+      );
+      var now = DateTime.utc(2026, 12, 14, 9);
+      final origin = now;
+      DateTime clock() => now;
+      final mic = _Mic();
+      final service = RecordAudioCaptureService(
+        recorder: mic,
+        applicationDirectory: () async => root,
+        clock: clock,
+      );
+      final providers = <_LiveFixture>[];
+      final structured = <String>[];
+      final artifacts = QsoArtifactService(
+        appDirectoryProvider: () async => root,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          recordingClockProvider.overrideWithValue(clock),
+          appDatabaseProvider.overrideWithValue(database),
+          audioCaptureServiceProvider.overrideWithValue(service),
+          qsoArtifactServiceProvider.overrideWithValue(artifacts),
+          streamingSpeechResolverProvider.overrideWithValue(() async {
+            final provider = _LiveFixture();
+            providers.add(provider);
+            return provider;
+          }),
+          qsoIntakeServiceProvider.overrideWithValue(
+            QsoIntakeService(
+              createDraftFromAudio:
+                  ({required audioPath, qsoStartedAt}) async =>
+                      throw StateError('Expected retained live transcript'),
+              createDraftFromText: (raw, {dateTime, audioPath}) async {
+                structured.add(RegExp(r'K1LIVE\d+').firstMatch(raw)!.group(0)!);
+                return QsoDraft(
+                  callsign: const QsoField(value: 'K1GUESS'),
+                  dateTime: QsoField(value: dateTime),
+                  band: const QsoField(value: '20m'),
+                  frequency: const QsoField(value: '99.999'),
+                  mode: const QsoField(value: 'CW'),
+                  sentRst: const QsoField(value: '59'),
+                  receivedRst: const QsoField(value: '57'),
+                  status: LogStatus.needsReview,
+                  rawTranscript: raw,
+                );
+              },
+              loadSettings: () async => const AppSettings.defaults(),
+              artifactService: artifacts,
+            ),
+          ),
+        ],
+      );
+      addTearDown(() async {
+        for (final provider in providers) {
+          provider.finish();
+        }
+        container.dispose();
+        await service.dispose();
+        await (await database.instance).close();
+        await root.delete(recursive: true);
+      });
+
+      final stations = container.read(stationRepositoryProvider);
+      final station = await stations.start(
+        const StationParameters(frequency: '14.250', mode: 'USB'),
+        allowCloud: true,
+      );
+      final store = container.read(qsoRepositoryProvider);
+      final capture = container.read(stationCaptureProvider.notifier);
+      await capture.start(station, realtime: true);
+      for (var i = 1; i <= 10; i++) {
+        await _until(() => providers.length >= i);
+        final provider = providers[i - 1];
+        await mic.write(service, i);
+        await _until(() => provider.frames.isNotEmpty);
+        expect(provider.frames, [i]);
+        provider.sentence(i, finalText: false);
+        final live = container.read(stationLiveProvider)!;
+        expect(live.transcriptSegments.single.isFinal, isFalse);
+        expect(live.currentDraft.callsign.value, isEmpty);
+        expect(live.currentDraft.sentRst.value, isEmpty);
+        expect(live.currentDraft.receivedRst.value, isEmpty);
+        now = now.add(Duration(seconds: i == 1 ? 42 : 8));
+        if (i < 10) {
+          await capture.next(station);
+          expect(
+            container.read(stationLiveProvider)!.transcriptSegments,
+            isEmpty,
+          );
+          expect(
+            container.read(recordingSessionProvider).elapsed,
+            Duration.zero,
+          );
+        } else {
+          await capture.end(station);
+        }
+        if (i == 1) {
+          expect(
+            container.read(recordingSessionProvider).startedAt,
+            origin.add(const Duration(seconds: 42)),
+          );
+          expect((await stations.list()).single.startedAt, origin);
+        }
+        if (i == 2) {
+          expect(
+            now.difference(station.startedAt),
+            const Duration(seconds: 50),
+          );
+          final rows = await store.stationRecordings(station.id);
+          expect(rows[1].recordedAt, origin.add(const Duration(seconds: 42)));
+          expect(
+            now.difference(rows[1].recordedAt!),
+            const Duration(seconds: 8),
+          );
+          await store.saveQso(
+            rows.first.copyWith(
+              callsign: const QsoField(value: 'K1EDIT', userEdited: true),
+            ),
+          );
+        }
+      }
+      expect(mic.starts, 1);
+      expect(mic.stops, 1);
+      expect(
+        (await store.stationRecordings(station.id)).every(
+          (row) => row.recordingStatus == RecordingStatus.finishingRealtime,
+        ),
+        isTrue,
+      );
+      // Finish the newer transports first. No result can move to another row.
+      for (var i = 10; i >= 1; i--) {
+        final provider = providers[i - 1];
+        provider.sentence(i, finalText: true);
+        provider.finish();
+      }
+      await _until(() => structured.length == 10);
+      await container.read(stationQueueProvider.notifier).drain();
+      final rows = await store.stationRecordings(station.id);
+      expect(structured, List.generate(10, (i) => 'K1LIVE${i + 1}'));
+      expect(rows.first.callsign.value, 'K1EDIT');
+      expect(rows.map((row) => row.audioPath).toSet(), hasLength(10));
+      for (final (index, row) in rows.indexed) {
+        expect(
+          row.transcriptSegments.single.text,
+          contains('K1LIVE${index + 1}'),
+        );
+        expect(
+          row.transcriptSegments.single.startOffset,
+          const Duration(milliseconds: 250),
+        );
+        expect(row.frequency.value, '14.250');
+        expect((await File(row.audioPath!).readAsBytes())[44], index + 1);
+      }
+
+      final local = await stations.start(
+        const StationParameters(),
+        allowCloud: false,
+      );
+      await capture.start(local, realtime: true);
+      await mic.write(service, 11);
+      await capture.interrupt();
+      expect(providers, hasLength(10));
+      expect(
+        (await store.stationRecordings(local.id)).single.recordingInterrupted,
+        isTrue,
+      );
+      expect(
+        (await store.stationRecordings(local.id)).single.recordingStatus,
+        RecordingStatus.pending,
+      );
+    },
+  );
 
   test(
     'ten cuts preserve audio ownership, queue order, retry and edits',
@@ -298,4 +477,51 @@ class _Mic implements AudioRecorder {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _until(bool Function() condition) async {
+  for (var attempt = 0; attempt < 500 && !condition(); attempt++) {
+    await Future<void>.delayed(const Duration(milliseconds: 4));
+  }
+  expect(condition(), isTrue);
+}
+
+class _LiveFixture implements SpeechTranscriptionProvider {
+  final _events = StreamController<TranscriptSegment>.broadcast(sync: true);
+  final _finished = Completer<void>();
+  final frames = <int>[];
+
+  @override
+  Stream<TranscriptSegment> get transcriptEvents => _events.stream;
+
+  @override
+  Future<void> startSession() async {}
+
+  @override
+  Future<void> sendAudioFrame(AudioFrame frame) async =>
+      frames.add(frame.bytes.first);
+
+  @override
+  Future<void> stop() async {
+    await _finished.future;
+    await _events.close();
+  }
+
+  void finish() {
+    if (!_finished.isCompleted) _finished.complete();
+  }
+
+  void sentence(int index, {required bool finalText}) {
+    _events.add(
+      TranscriptSegment(
+        id: 'utterance',
+        speaker: TranscriptSpeaker.other,
+        text: finalText ? 'K1LIVE$index sent 59' : 'K1LI',
+        isFinal: finalText,
+        speechStartOffset: const Duration(milliseconds: 250),
+        startOffset: const Duration(milliseconds: 250),
+        endOffset: const Duration(milliseconds: 400),
+      ),
+    );
+  }
 }

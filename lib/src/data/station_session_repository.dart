@@ -5,9 +5,11 @@ import 'app_database.dart';
 import 'model_codec.dart';
 
 class StationSessionRepository {
-  StationSessionRepository(this._database);
+  StationSessionRepository(this._database, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final AppDatabase _database;
+  final DateTime Function() _clock;
 
   Future<List<StationSession>> list() async {
     final db = await _database.instance;
@@ -31,7 +33,7 @@ class StationSessionRepository {
     required bool allowCloud,
   }) async {
     final db = await _database.instance;
-    final time = DateTime.now().toUtc();
+    final time = _clock().toUtc();
     final session = StationSession(
       id: newLocalId('station'),
       startedAt: time,
@@ -61,7 +63,7 @@ class StationSessionRepository {
     final db = await _database.instance;
     await db.update(
       'station_sessions',
-      {'ended_at': DateTime.now().toUtc().toIso8601String()},
+      {'ended_at': _clock().toUtc().toIso8601String()},
       where: 'id = ? AND ended_at IS NULL',
       whereArgs: [id],
     );

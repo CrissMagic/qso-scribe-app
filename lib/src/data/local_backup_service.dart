@@ -161,7 +161,8 @@ class LocalBackupService {
       await collect(row, 'audio_path');
       if (row['audio_path'] == null) {
         row['recording_status'] = null;
-      } else if (row['recording_status'] == RecordingStatus.queued.name) {
+      } else if (row['recording_status'] == RecordingStatus.queued.name ||
+          row['recording_status'] == RecordingStatus.finishingRealtime.name) {
         row['recording_status'] = RecordingStatus.pending.name;
       }
     }
@@ -366,6 +367,7 @@ class LocalBackupService {
           (row['recording_status'] != null &&
               (qso.recordingStatus == null ||
                   qso.recordingStatus == RecordingStatus.capturing ||
+                  qso.recordingStatus == RecordingStatus.finishingRealtime ||
                   qso.recordingStatus == RecordingStatus.queued ||
                   qso.audioPath == null)) ||
           (qso.audioPath != null && !audio.containsKey(qso.audioPath))) {

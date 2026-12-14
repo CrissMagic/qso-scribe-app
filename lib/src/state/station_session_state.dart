@@ -5,12 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/station_session_repository.dart';
 import '../domain/app_models.dart';
+import '../domain/service_contracts.dart';
+import '../services/qso_processing_service.dart';
 import '../services/record_audio_capture_service.dart';
+import '../services/station_realtime_capture.dart';
 import '../services/wav_audio.dart';
 import 'app_state.dart';
 
 final stationRepositoryProvider = Provider<StationSessionRepository>(
-  (ref) => StationSessionRepository(ref.watch(appDatabaseProvider)),
+  (ref) => StationSessionRepository(
+    ref.watch(appDatabaseProvider),
+    clock: ref.watch(recordingClockProvider),
+  ),
 );
 final stationSessionsProvider = FutureProvider<List<StationSession>>(
   (ref) => ref.watch(stationRepositoryProvider).list(),
@@ -28,6 +34,17 @@ final stationProfilesProvider = FutureProvider<List<StationParameters>>(
 final stationKeepAwakeProvider = FutureProvider<bool>(
   (ref) => ref.watch(settingsRepositoryProvider).loadStationKeepAwake(),
 );
+
+final stationLiveProvider = NotifierProvider<StationLive, QsoCaptureState?>(
+  StationLive.new,
+);
+
+class StationLive extends Notifier<QsoCaptureState?> {
+  @override
+  QsoCaptureState? build() => null;
+
+  void publish(QsoCaptureState? snapshot) => state = snapshot;
+}
 
 final microphoneLevelProvider = StreamProvider.autoDispose<double>((
   ref,
@@ -90,51 +107,145 @@ final stationCaptureProvider =
 
 class StationCapture extends Notifier<StationSession?> {
   QsoDraft? _current;
+  StationRealtimeCapture? _live;
+  StreamSubscription<AudioFrame>? _frames;
+  bool _realtime = false;
+  String? _liveSessionId;
   bool _busy = false;
   bool _interrupted = false;
 
   @override
-  StationSession? build() => null;
+  StationSession? build() {
+    ref.onDispose(() {
+      unawaited(_frames?.cancel());
+      unawaited(_live?.finish());
+    });
+    return null;
+  }
 
   bool get active => state != null;
+  bool usesRealtime(String? sessionId) =>
+      sessionId != null && _liveSessionId == sessionId && _realtime;
 
-  Future<void> start(StationSession station) => _run(() async {
-    final recorder = ref.read(recordingSessionProvider.notifier);
-    final current = ref.read(recordingSessionProvider);
-    if (current.isRecording || current.isProcessing) return;
-    await ref.read(recordingRecoveryProvider.future);
-    state = station;
-    await recorder.start(
-      TranscriptionMode.afterQso,
-      journal: (path, startedAt) async {
-        _current = await _journal(station, path, startedAt);
-      },
-    );
-    if (!ref.read(recordingSessionProvider).isRecording) {
-      await _stop(interrupted: true);
-    }
-  });
+  Future<void> start(StationSession station, {bool? realtime}) => _run(
+    () async {
+      final recorder = ref.read(recordingSessionProvider.notifier);
+      final current = ref.read(recordingSessionProvider);
+      if (current.isRecording || current.isProcessing) return;
+      await ref.read(recordingRecoveryProvider.future);
+      state = station;
+      _realtime = (realtime ?? usesRealtime(station.id)) && station.allowCloud;
+      _liveSessionId = station.id;
+      if (_realtime) {
+        _frames = ref
+            .read(audioCaptureServiceProvider)
+            .frames
+            .listen((frame) => _live?.offer(frame));
+      }
+      await recorder.start(
+        _realtime ? TranscriptionMode.streaming : TranscriptionMode.afterQso,
+        journal: (path, startedAt) async {
+          _bind(await _journal(station, path, startedAt));
+        },
+      );
+      if (!ref.read(recordingSessionProvider).isRecording) {
+        await _stop(interrupted: true);
+      }
+    },
+  );
 
   Future<void> next(StationSession station) => _run(() async {
     final before = _current;
-    if (before == null) return;
+    if (before == null || before.stationSessionId != station.id) return;
+    final previousLive = _live;
     final service = ref.read(audioCaptureServiceProvider);
     if (service is! RecordAudioCaptureService) {
       throw StateError('rotation_unavailable');
     }
-    final cut = await service.rotate((path, startedAt) async {
-      _current = await _journal(station, path, startedAt);
-    });
-    state = station;
-    ref.read(recordingSessionProvider.notifier).continueAt(cut.startedAt);
-    await _seal(before, playable: cut.playable, queue: station.allowCloud);
+    late QsoDraft next;
+    final cut = await service.rotate(
+      (path, startedAt) async =>
+          next = await _journal(station, path, startedAt),
+      onBoundary: (startedAt) {
+        state = station;
+        _bind(next);
+        ref.read(recordingSessionProvider.notifier).continueAt(startedAt);
+      },
+    );
+    await _seal(
+      before,
+      playable: cut.playable,
+      queue: station.allowCloud,
+      live: previousLive,
+    );
   });
 
   Future<void> end(StationSession station) => _run(() async {
+    if (_current != null && _current!.stationSessionId != station.id) return;
     await _stop(queue: station.allowCloud);
     await ref.read(stationRepositoryProvider).end(station.id);
     ref.invalidate(stationSessionsProvider);
   });
+
+  Future<void> finishSegment(StationSession station) => _run(() async {
+    if (_current?.stationSessionId == station.id) {
+      await _stop(queue: station.allowCloud);
+    }
+  });
+
+  void _bind(QsoDraft draft) {
+    _current = draft;
+    final publisher = ref.read(stationLiveProvider.notifier);
+    if (!_realtime) {
+      publisher.publish(QsoCaptureState(currentDraft: draft));
+      return;
+    }
+    final repository = ref.read(qsoRepositoryProvider);
+    late final StationRealtimeCapture live;
+    live = StationRealtimeCapture(
+      resolve: ref.read(streamingSpeechResolverProvider),
+      onChange: () {
+        if (!ref.mounted || !identical(_live, live)) return;
+        publisher.publish(
+          QsoCaptureState(
+            currentDraft: _transcribedDraft(draft, live.stable),
+            transcriptSegments: live.visible,
+            recognitionStatus: live.status,
+          ),
+        );
+      },
+      onStable: (segments) {
+        unawaited(
+          repository
+              .checkpointStationTranscript(draft.id!, segments)
+              .catchError((Object _) {}),
+        );
+      },
+    );
+    _live = live;
+    publisher.publish(
+      QsoCaptureState(
+        currentDraft: draft,
+        recognitionStatus: LiveRecognitionStatus.connecting,
+      ),
+    );
+  }
+
+  QsoDraft _transcribedDraft(QsoDraft draft, List<TranscriptSegment> segments) {
+    if (segments.isEmpty) return draft;
+    final text = formatTranscriptSegmentsForStructuring(segments);
+    final patch = ref
+        .read(qsoStructuringServiceProvider)
+        .createDraftFromText(
+          rawText: text,
+          dateTime: draft.dateTime.value,
+          ignoredCallsigns: callsignIdentities(ref.read(callsignProvider)),
+        );
+    return mergeStructuredFields(
+      draft,
+      patch,
+    ).copyWith(rawTranscript: text, transcriptSegments: segments);
+  }
 
   Future<void> interrupt() {
     if (!active) return Future.value();
@@ -194,6 +305,7 @@ class StationCapture extends Notifier<StationSession?> {
   Future<void> _stop({bool interrupted = false, bool queue = false}) async {
     if (!active) return;
     final before = _current;
+    final live = _live;
     try {
       final recorder = ref.read(recordingSessionProvider.notifier);
       final path = ref.read(recordingSessionProvider).isRecording
@@ -207,10 +319,15 @@ class StationCapture extends Notifier<StationSession?> {
           playable: playable,
           interrupted: interrupted || path == null,
           queue: queue && path != null,
+          live: live,
         );
       }
     } finally {
       _current = null;
+      _live = null;
+      await _frames?.cancel();
+      _frames = null;
+      ref.read(stationLiveProvider.notifier).publish(null);
       state = null;
     }
   }
@@ -220,16 +337,24 @@ class StationCapture extends Notifier<StationSession?> {
     required bool playable,
     required bool queue,
     bool interrupted = false,
+    StationRealtimeCapture? live,
   }) async {
     final repository = ref.read(qsoRepositoryProvider);
+    final continuedOnline = queue && playable;
+    final closing = live?.finish();
+    final draft = live == null
+        ? before
+        : _transcribedDraft(before, live.stable);
     final saved = await repository.replaceRecording(
       before,
-      before.copyWith(
+      draft.copyWith(
         status: LogStatus.needsReview,
         clearAudioPath: !playable,
         clearRecordingStatus: !playable,
-        recordingStatus: queue
-            ? RecordingStatus.queued
+        recordingStatus: continuedOnline
+            ? (live == null
+                  ? RecordingStatus.queued
+                  : RecordingStatus.finishingRealtime)
             : RecordingStatus.pending,
         recordingInterrupted: interrupted,
       ),
@@ -244,13 +369,46 @@ class StationCapture extends Notifier<StationSession?> {
     ref.invalidate(localDataSummaryProvider);
     // Rendering the session and cutting another segment never await a model.
     unawaited(ref.read(qsoLogProvider.notifier).refresh());
-    if (queue && playable) {
-      unawaited(
-        ref
-            .read(stationQueueProvider.notifier)
-            .drain()
-            .catchError((Object _) {}),
-      );
+    if (continuedOnline) {
+      if (live == null) {
+        _drainQueue();
+      } else {
+        unawaited(
+          _settleLive(before.id!, live, closing!).catchError((Object _) {}),
+        );
+      }
     }
+  }
+
+  Future<void> _settleLive(
+    String id,
+    StationRealtimeCapture live,
+    Future<void> closing,
+  ) async {
+    await closing;
+    if (!ref.mounted) return;
+    final repository = ref.read(qsoRepositoryProvider);
+    // Completion may race a review save. Re-read once to preserve that edit.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final current = await repository.findQso(id);
+      if (!ref.mounted ||
+          current?.recordingStatus != RecordingStatus.finishingRealtime) {
+        return;
+      }
+      final result = _transcribedDraft(
+        current!,
+        live.stable,
+      ).copyWith(recordingStatus: RecordingStatus.queued);
+      if (await repository.replaceRecording(current, result)) {
+        if (ref.mounted) _drainQueue();
+        return;
+      }
+    }
+  }
+
+  void _drainQueue() {
+    unawaited(
+      ref.read(stationQueueProvider.notifier).drain().catchError((Object _) {}),
+    );
   }
 }

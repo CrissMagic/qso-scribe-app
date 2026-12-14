@@ -121,12 +121,16 @@ class QsoRepository {
     final db = await _database.instance;
     final rows = await db.query(
       'qso_logs',
-      columns: ['id'],
-      where: "station_session_id IS NOT NULL AND recording_status = 'queued'",
+      columns: ['id', 'recording_status'],
+      where:
+          "station_session_id IS NOT NULL AND recording_status IN ('queued', 'finishingRealtime')",
       orderBy: 'recorded_at, id',
       limit: 1,
     );
-    return rows.firstOrNull?['id'] as String?;
+    final first = rows.firstOrNull;
+    return first?['recording_status'] == RecordingStatus.queued.name
+        ? first!['id'] as String
+        : null;
   }
 
   Future<bool> discardStationSegment(QsoDraft draft) async {
@@ -218,9 +222,37 @@ class QsoRepository {
     final db = await _database.instance;
     final rows = await db.query(
       'qso_logs',
-      where: "recording_status = 'capturing'",
+      where: "recording_status IN ('capturing', 'finishingRealtime')",
     );
-    return rows.map(decodeQsoRow).toList();
+    final segments = await _loadTranscriptSegments(db, rows);
+    return [
+      for (final row in rows)
+        decodeQsoRow(row, transcriptSegments: segments[row['id']] ?? const []),
+    ];
+  }
+
+  Future<void> checkpointStationTranscript(
+    String id,
+    List<TranscriptSegment> segments,
+  ) async {
+    final db = await _database.instance;
+    await db.transaction((txn) async {
+      final saved = await txn.update(
+        'qso_logs',
+        {'raw_transcript': formatTranscriptSegmentsForStructuring(segments)},
+        where:
+            "id = ? AND station_session_id IS NOT NULL AND recording_status = 'capturing'",
+        whereArgs: [id],
+      );
+      if (saved == 1) {
+        await _replaceTranscriptSegments(
+          txn,
+          qsoId: id,
+          segments: segments,
+          timestamp: DateTime.now().toUtc().toIso8601String(),
+        );
+      }
+    });
   }
 
   Future<bool> discardInterrupted(QsoDraft draft) async {

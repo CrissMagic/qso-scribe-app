@@ -47,6 +47,8 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
   // 等待服务端通过 session.updated 确认客户端配置已生效。
   final _readyCompleter = Completer<void>();
   final _transcriptController = StreamController<TranscriptSegment>.broadcast();
+  final _speechStarts = <String, Duration>{};
+  final _speechEnds = <String, Duration>{};
 
   // 最近一次识别返回的语种（zh/en/yue/...），供上层参考；为 null 表示尚未识别。
   String? lastDetectedLanguage;
@@ -60,9 +62,22 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
   @override
   Future<void> startSession() async {
     try {
-      _socket = await WebSocket.connect(
+      final connecting = WebSocket.connect(
         _wsUrl,
         headers: {'Authorization': 'Bearer $_apiKey'},
+      );
+      _socket = await connecting.timeout(
+        readyTimeout,
+        onTimeout: () {
+          unawaited(
+            connecting
+                .then<void>((socket) async {
+                  await socket.close();
+                })
+                .catchError((Object _) {}),
+          );
+          throw TimeoutException('streaming_handshake_timeout', readyTimeout);
+        },
       );
       _send(_buildSessionUpdate());
       _socket!.listen(
@@ -174,11 +189,27 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
     }
     if (decoded is Map<String, Object?>) {
       final type = decoded['type']?.toString();
+      final item = decoded['item_id'];
       final lang = decoded['language']?.toString();
       if (lang != null && lang.isNotEmpty) {
         lastDetectedLanguage = lang;
       }
       switch (type) {
+        case 'input_audio_buffer.speech_started':
+          final start = decoded['audio_start_ms'];
+          if (item is String && start is int && start >= 0) {
+            _speechStarts.putIfAbsent(
+              item,
+              () => Duration(milliseconds: start),
+            );
+          }
+          return;
+        case 'input_audio_buffer.speech_stopped':
+          final end = decoded['audio_end_ms'];
+          if (item is String && end is int && end >= 0) {
+            _speechEnds[item] = Duration(milliseconds: end);
+          }
+          return;
         case 'session.created':
           return;
         case 'session.updated':
@@ -196,6 +227,8 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
           _abort(StateError('streaming_error:${_errorMessage(decoded)}'));
           return;
         case 'conversation.item.input_audio_transcription.failed':
+          _speechStarts.remove(item);
+          _speechEnds.remove(item);
           // 单句识别失败：上报错误但不终止整个会话，后续句子仍可继续。
           _transcriptController.addError(
             StateError('transcription_failed:${_errorMessage(decoded)}'),
@@ -205,7 +238,19 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
     }
     final segment = parseTranscriptionEvent(decoded);
     if (segment != null) {
-      _transcriptController.add(segment);
+      final id = segment.id;
+      final start = segment.isFinal
+          ? _speechStarts.remove(id)
+          : _speechStarts[id];
+      final end = segment.isFinal ? _speechEnds.remove(id) : _speechEnds[id];
+      final validRange = start != null && end != null && end >= start;
+      _transcriptController.add(
+        segment.copyWith(
+          speechStartOffset: start,
+          startOffset: validRange ? start : null,
+          endOffset: validRange ? end : null,
+        ),
+      );
     }
   }
 
@@ -248,18 +293,21 @@ TranscriptSegment? parseTranscriptionEvent(Object? raw) {
   if (raw is! Map<String, Object?>) {
     return null;
   }
+  final itemId = raw['item_id'];
   switch (raw['type']) {
     case 'conversation.item.input_audio_transcription.text':
       final text = raw['text']?.toString() ?? '';
       final stash = raw['stash']?.toString() ?? '';
       return TranscriptSegment(
-        speaker: TranscriptSpeaker.other,
+        id: itemId is String ? itemId : null,
+        speaker: TranscriptSpeaker.unknown,
         text: '$text$stash',
         isFinal: false,
       );
     case 'conversation.item.input_audio_transcription.completed':
       return TranscriptSegment(
-        speaker: TranscriptSpeaker.other,
+        id: itemId is String ? itemId : null,
+        speaker: TranscriptSpeaker.unknown,
         text: raw['transcript']?.toString() ?? '',
         isFinal: true,
       );

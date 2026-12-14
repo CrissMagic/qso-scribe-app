@@ -13,17 +13,20 @@ class RecordAudioCaptureService implements AudioCaptureService {
   RecordAudioCaptureService({
     AudioRecorder? recorder,
     Future<Directory> Function()? applicationDirectory,
+    DateTime Function()? clock,
     this.sampleRate = 16000,
     this.channels = 1,
   }) : _recorder = recorder ?? AudioRecorder(),
        _applicationDirectory =
-           applicationDirectory ?? getApplicationDocumentsDirectory;
+           applicationDirectory ?? getApplicationDocumentsDirectory,
+       _clock = clock ?? DateTime.now;
 
   final AudioRecorder _recorder;
   final Future<Directory> Function() _applicationDirectory;
+  final DateTime Function() _clock;
   final int sampleRate;
   final int channels;
-  final _frames = StreamController<AudioFrame>.broadcast();
+  final _frames = StreamController<AudioFrame>.broadcast(sync: true);
   final _interruptions = StreamController<void>.broadcast();
 
   StreamSubscription<Uint8List>? _subscription;
@@ -55,7 +58,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
       throw StateError('microphone_permission_denied');
     }
 
-    final time = startedAt ?? DateTime.now();
+    final time = startedAt ?? _clock();
     late final Stream<Uint8List> stream;
     try {
       final next = await _prepareAudio(
@@ -100,7 +103,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
             bytes: bytes,
             sampleRate: sampleRate,
             channels: channels,
-            timestamp: DateTime.now(),
+            timestamp: _clock(),
           ),
         );
       },
@@ -113,10 +116,11 @@ class RecordAudioCaptureService implements AudioCaptureService {
   // Keep the microphone stream running across a boundary. No callback can
   // write to the previous file after the two references have been swapped.
   Future<({DateTime startedAt, bool playable})> rotate(
-    Future<void> Function(String path, DateTime startedAt) journal,
-  ) async {
+    Future<void> Function(String path, DateTime startedAt) journal, {
+    void Function(DateTime startedAt)? onBoundary,
+  }) async {
     if (!_isRecording || _stopping) throw StateError('recording_stopped');
-    final startedAt = DateTime.now();
+    final startedAt = _clock();
     final next = await _prepareAudio(
       startedAt,
       (path) => journal(path, startedAt),
@@ -126,6 +130,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
     _audioFile = next.file;
     _audioPath = next.path;
     _sinceFlush.reset();
+    onBoundary?.call(startedAt);
     try {
       await previous.close();
       return (

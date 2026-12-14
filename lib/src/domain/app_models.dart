@@ -8,7 +8,9 @@ enum FailureHandling { alert, silent }
 
 enum LogStatus { draft, needsReview, confirmed, exported, failed }
 
-enum RecordingStatus { capturing, pending, queued, failed }
+enum RecordingStatus { capturing, pending, finishingRealtime, queued, failed }
+
+enum LiveRecognitionStatus { connecting, live, unavailable, local }
 
 enum StationProfileKind { preset, frequency, repeater }
 
@@ -255,6 +257,7 @@ class QsoDraft {
       status != LogStatus.confirmed &&
       status != LogStatus.exported &&
       recordingStatus != RecordingStatus.capturing &&
+      recordingStatus != RecordingStatus.finishingRealtime &&
       recordingStatus != RecordingStatus.queued;
 
   bool get hasOperatorEdits =>
@@ -418,6 +421,7 @@ class QsoCaptureState {
     this.transcriptSegments = const [],
     this.warningMessage,
     this.isStructuring = false,
+    this.recognitionStatus,
   });
 
   final QsoDraft currentDraft;
@@ -425,6 +429,7 @@ class QsoCaptureState {
   final String? warningMessage;
 
   final bool isStructuring;
+  final LiveRecognitionStatus? recognitionStatus;
 
   QsoCaptureState copyWith({
     QsoDraft? currentDraft,
@@ -432,6 +437,7 @@ class QsoCaptureState {
     String? warningMessage,
     bool? isStructuring,
     bool clearWarning = false,
+    LiveRecognitionStatus? recognitionStatus,
   }) {
     return QsoCaptureState(
       currentDraft: currentDraft ?? this.currentDraft,
@@ -440,6 +446,7 @@ class QsoCaptureState {
           ? null
           : warningMessage ?? this.warningMessage,
       isStructuring: isStructuring ?? this.isStructuring,
+      recognitionStatus: recognitionStatus ?? this.recognitionStatus,
     );
   }
 }
@@ -495,6 +502,7 @@ class TranscriptSegment {
     this.duration,
     this.startOffset,
     this.endOffset,
+    this.speechStartOffset,
     this.errorMessage,
   });
 
@@ -506,6 +514,7 @@ class TranscriptSegment {
   final Duration? duration;
   final Duration? startOffset;
   final Duration? endOffset;
+  final Duration? speechStartOffset;
   final String? errorMessage;
 
   bool get hasText => text.trim().isNotEmpty;
@@ -519,9 +528,11 @@ class TranscriptSegment {
     Duration? duration,
     Duration? startOffset,
     Duration? endOffset,
+    Duration? speechStartOffset,
     String? errorMessage,
     bool clearAudioPath = false,
     bool clearError = false,
+    bool clearTiming = false,
   }) {
     return TranscriptSegment(
       id: id ?? this.id,
@@ -530,8 +541,11 @@ class TranscriptSegment {
       isFinal: isFinal ?? this.isFinal,
       audioPath: clearAudioPath ? null : audioPath ?? this.audioPath,
       duration: duration ?? this.duration,
-      startOffset: startOffset ?? this.startOffset,
-      endOffset: endOffset ?? this.endOffset,
+      startOffset: clearTiming ? null : startOffset ?? this.startOffset,
+      endOffset: clearTiming ? null : endOffset ?? this.endOffset,
+      speechStartOffset: clearTiming
+          ? null
+          : speechStartOffset ?? this.speechStartOffset,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }
