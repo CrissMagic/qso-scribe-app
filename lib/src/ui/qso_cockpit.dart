@@ -200,192 +200,198 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             station: station,
             clock: ref.read(recordingClockProvider),
           );
-          return Scaffold(
-            body: SafeArea(
-              minimum: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: l10n.cockpitExit,
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.fullscreen_exit),
-                      ),
-                      Expanded(
-                        child: Text(
-                          l10n.cockpitTitle,
-                          style: Theme.of(context).textTheme.appSectionTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: day ? l10n.cockpitNight : l10n.cockpitDay,
-                        onPressed: _savingTheme || daylight.isLoading
-                            ? null
-                            : () => _setDaylight(!day),
-                        icon: Icon(
-                          day
-                              ? Icons.dark_mode_outlined
-                              : Icons.light_mode_outlined,
-                        ),
-                      ),
-                      if (active != null)
-                        TextButton.icon(
-                          onPressed: !canAct
-                              ? null
-                              : () => _run(() async {
-                                  if (!await _confirmStationEnd(context) ||
-                                      !mounted) {
-                                    return;
-                                  }
-                                  _lastStation = active;
-                                  await stationCapture!.end(active);
-                                }),
-                          icon: const Icon(Icons.stop),
-                          label: Text(l10n.stationEnd),
-                        ),
-                    ],
-                  ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, space) {
-                        if (space.maxWidth < 600) {
-                          return ListView(
-                            children: [
-                              SizedBox(height: 245, child: current),
-                              SizedBox(height: 245, child: transcript),
-                              SizedBox(height: 220, child: overview),
-                            ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(flex: 24, child: current),
-                            Expanded(flex: 48, child: transcript),
-                            Expanded(flex: 28, child: overview),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
+          return ScaffoldMessenger(
+            child: Scaffold(
+              body: SafeArea(
+                minimum: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  children: [
+                    Row(
                       children: [
-                        if (recorder.isRecording && active != null) ...[
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: canAct
-                                  ? () => _run(
-                                      () =>
-                                          stationCapture!.finishSegment(active),
-                                    )
-                                  : null,
-                              child: Text(
-                                l10n.cockpitFinishSegment,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
+                        IconButton(
+                          tooltip: l10n.cockpitExit,
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.fullscreen_exit),
+                        ),
                         Expanded(
-                          flex: 2,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(
-                                AppLayout.recordingActionHeight,
-                              ),
-                              backgroundColor:
-                                  recorder.isRecording && !widget.stationMode
-                                  ? Theme.of(context).colorScheme.error
-                                  : null,
-                              foregroundColor:
-                                  recorder.isRecording && !widget.stationMode
-                                  ? Theme.of(context).colorScheme.onError
-                                  : null,
-                            ),
+                          child: Text(
+                            l10n.cockpitTitle,
+                            style: Theme.of(context).textTheme.appSectionTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: day ? l10n.cockpitNight : l10n.cockpitDay,
+                          onPressed: _savingTheme || daylight.isLoading
+                              ? null
+                              : () => _setDaylight(!day),
+                          icon: Icon(
+                            day
+                                ? Icons.dark_mode_outlined
+                                : Icons.light_mode_outlined,
+                          ),
+                        ),
+                        if (active != null)
+                          TextButton.icon(
                             onPressed: !canAct
                                 ? null
                                 : () => _run(() async {
-                                    if (stationCapture == null) {
-                                      await (recorder.isRecording
-                                              ? widget.onStop
-                                              : widget.onStart)
-                                          ?.call();
-                                    } else if (recorder.isRecording &&
-                                        active != null) {
-                                      await stationCapture.next(active);
-                                    } else {
-                                      final target =
-                                          active ??
-                                          await ref
-                                              .read(stationRepositoryProvider)
-                                              .start(
-                                                widget.stationParameters,
-                                                allowCloud: widget.allowCloud,
-                                              );
-                                      _lastStation = target;
-                                      ref.invalidate(stationSessionsProvider);
-                                      await stationCapture.start(
-                                        target,
-                                        realtime: widget.realtime,
-                                      );
+                                    if (!await _confirmStationEnd(context) ||
+                                        !mounted) {
+                                      return;
                                     }
+                                    _lastStation = active;
+                                    await stationCapture!.end(active);
                                   }),
-                            icon: Icon(
-                              recorder.isRecording
-                                  ? widget.stationMode
-                                        ? Icons.skip_next
-                                        : Icons.stop
-                                  : Icons.mic,
-                            ),
-                            label: Text(
-                              recorder.isRecording
-                                  ? widget.stationMode
-                                        ? l10n.stationNext
-                                        : l10n.endRecording
-                                  : widget.stationMode
-                                  ? active == null
-                                        ? l10n.stationStart
-                                        : l10n.stationResume
-                                  : l10n.startRecording,
-                              textAlign: TextAlign.center,
-                            ),
+                            icon: const Icon(Icons.stop),
+                            label: Text(l10n.stationEnd),
                           ),
-                        ),
-                        if (station != null) ...[
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(
-                                  builder: (context) => Scaffold(
-                                    appBar: AppBar(
-                                      title: Text(l10n.stationReview),
-                                    ),
-                                    body: ListView(
-                                      children: [
-                                        _StationProgress(session: station),
-                                      ],
-                                    ),
-                                  ),
+                      ],
+                    ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, space) {
+                          if (space.maxWidth < 600) {
+                            return ListView(
+                              children: [
+                                SizedBox(height: 245, child: current),
+                                SizedBox(height: 245, child: transcript),
+                                SizedBox(height: 220, child: overview),
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 24, child: current),
+                              Expanded(flex: 48, child: transcript),
+                              Expanded(flex: 28, child: overview),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          if (recorder.isRecording && active != null) ...[
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: canAct
+                                    ? () => _run(
+                                        () => stationCapture!.finishSegment(
+                                          active,
+                                        ),
+                                      )
+                                    : null,
+                                child: Text(
+                                  l10n.cockpitFinishSegment,
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
-                              child: Text(
-                                l10n.stationReview,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            flex: 2,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(
+                                  AppLayout.recordingActionHeight,
+                                ),
+                                backgroundColor:
+                                    recorder.isRecording && !widget.stationMode
+                                    ? Theme.of(context).colorScheme.error
+                                    : null,
+                                foregroundColor:
+                                    recorder.isRecording && !widget.stationMode
+                                    ? Theme.of(context).colorScheme.onError
+                                    : null,
+                              ),
+                              onPressed: !canAct
+                                  ? null
+                                  : () => _run(() async {
+                                      if (stationCapture == null) {
+                                        await (recorder.isRecording
+                                                ? widget.onStop
+                                                : widget.onStart)
+                                            ?.call();
+                                      } else if (recorder.isRecording &&
+                                          active != null) {
+                                        await stationCapture.next(active);
+                                      } else {
+                                        final target =
+                                            active ??
+                                            await ref
+                                                .read(stationRepositoryProvider)
+                                                .start(
+                                                  widget.stationParameters,
+                                                  allowCloud: widget.allowCloud,
+                                                );
+                                        _lastStation = target;
+                                        ref.invalidate(stationSessionsProvider);
+                                        await stationCapture.start(
+                                          target,
+                                          realtime: widget.realtime,
+                                        );
+                                      }
+                                    }),
+                              icon: Icon(
+                                recorder.isRecording
+                                    ? widget.stationMode
+                                          ? Icons.skip_next
+                                          : Icons.stop
+                                    : Icons.mic,
+                              ),
+                              label: Text(
+                                recorder.isRecording
+                                    ? widget.stationMode
+                                          ? l10n.stationNext
+                                          : l10n.endRecording
+                                    : widget.stationMode
+                                    ? active == null
+                                          ? l10n.stationStart
+                                          : l10n.stationResume
+                                    : l10n.startRecording,
                                 textAlign: TextAlign.center,
                               ),
                             ),
                           ),
+                          if (station != null) ...[
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () =>
+                                    Navigator.of(context).push<void>(
+                                      MaterialPageRoute(
+                                        builder: (context) => Scaffold(
+                                          appBar: AppBar(
+                                            title: Text(l10n.stationReview),
+                                          ),
+                                          body: ListView(
+                                            children: [
+                                              _StationProgress(
+                                                session: station,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                child: Text(
+                                  l10n.stationReview,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );

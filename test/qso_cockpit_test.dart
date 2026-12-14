@@ -70,6 +70,22 @@ void main() {
       expect(find.textContaining('Recognizing…'), findsNothing);
       expect(find.textContaining('00:01'), findsOneWidget);
       expect(find.text('JA1ABC final report'), findsOneWidget);
+      live.history(18);
+      await tester.pumpAndSettle();
+      final transcriptScroll = find.ancestor(
+        of: find.text('Stable sentence 18'),
+        matching: find.byType(Scrollable),
+      );
+      await tester.drag(transcriptScroll, const Offset(0, 138));
+      await tester.pumpAndSettle();
+      expect(find.text('Go to latest'), findsOneWidget);
+      live.history(19);
+      await tester.pumpAndSettle();
+      expect(find.text('Go to latest'), findsOneWidget);
+      await tester.tap(find.text('Go to latest'));
+      await tester.pumpAndSettle();
+      expect(find.text('Following'), findsOneWidget);
+      expect(find.text('Stable sentence 19').hitTestable(), findsOneWidget);
       await tester.tap(find.byTooltip('Switch to daylight'));
       await tester.pumpAndSettle();
       expect(Theme.of(tester.element(title)).brightness, Brightness.light);
@@ -270,6 +286,21 @@ class _TestCapture extends QsoCaptureNotifier {
   Future<QsoCaptureState> build() async => _state(false);
 
   void finalizeSentence() => state = AsyncData(_state(true));
+
+  void history(int count) => state = AsyncData(
+    QsoCaptureState(
+      currentDraft: draft,
+      recognitionStatus: LiveRecognitionStatus.live,
+      transcriptSegments: [
+        for (var index = 1; index <= count; index++)
+          TranscriptSegment(
+            speaker: TranscriptSpeaker.other,
+            text: 'Stable sentence $index',
+            isFinal: true,
+          ),
+      ],
+    ),
+  );
 
   QsoCaptureState _state(bool stable) => QsoCaptureState(
     currentDraft: draft,

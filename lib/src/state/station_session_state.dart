@@ -388,21 +388,22 @@ class StationCapture extends Notifier<StationSession?> {
     await closing;
     if (!ref.mounted) return;
     final repository = ref.read(qsoRepositoryProvider);
-    // Completion may race a review save. Re-read once to preserve that edit.
-    for (var attempt = 0; attempt < 2; attempt++) {
-      final current = await repository.findQso(id);
-      if (!ref.mounted ||
-          current?.recordingStatus != RecordingStatus.finishingRealtime) {
-        return;
+    try {
+      // Completion may race a review save. Re-read to preserve that edit.
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final current = await repository.findQso(id);
+        if (!ref.mounted ||
+            current?.recordingStatus != RecordingStatus.finishingRealtime) {
+          return;
+        }
+        final result = _transcribedDraft(
+          current!,
+          live.stable,
+        ).copyWith(recordingStatus: RecordingStatus.queued);
+        if (await repository.replaceRecording(current, result)) return;
       }
-      final result = _transcribedDraft(
-        current!,
-        live.stable,
-      ).copyWith(recordingStatus: RecordingStatus.queued);
-      if (await repository.replaceRecording(current, result)) {
-        if (ref.mounted) _drainQueue();
-        return;
-      }
+    } finally {
+      if (ref.mounted) _drainQueue();
     }
   }
 

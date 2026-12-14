@@ -78,14 +78,18 @@ class StationRealtimeCapture {
         ? incoming.copyWith(clearTiming: true)
         : incoming;
     if (!segment.hasText) return;
+    if (segment.id != null && _stable.any((item) => item.id == segment.id)) {
+      return;
+    }
     status = LiveRecognitionStatus.live;
     if (segment.isFinal) {
-      // Some transports retry completed events. A supplied ID is authoritative.
-      if (segment.id == null || !_stable.any((item) => item.id == segment.id)) {
-        _stable.add(segment);
-        onStable(stable);
+      _stable.add(segment);
+      onStable(stable);
+      if (segment.id == null ||
+          _partial?.id == null ||
+          _partial?.id == segment.id) {
+        _partial = null;
       }
-      _partial = null;
     } else {
       _partial = segment;
     }
@@ -128,7 +132,7 @@ class StationRealtimeCapture {
     await _opening;
     await _sending;
     try {
-      await _provider?.stop();
+      await _provider?.stop().timeout(const Duration(seconds: 6));
     } catch (_) {
       _unavailable();
     } finally {

@@ -898,6 +898,11 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
           recordingStatus: RecordingStatus.capturing,
         );
         _recordingId = await ref.read(qsoRepositoryProvider).saveQso(draft);
+        _updateCapture(
+          (state) => state.copyWith(
+            currentDraft: state.currentDraft.copyWith(id: _recordingId),
+          ),
+        );
       },
     );
     if (!ref.read(recordingSessionProvider).isRecording) {
@@ -1086,7 +1091,11 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
     if (segment.isFinal) {
       _finalSegments = [..._finalSegments, _finalizeTranscriptSegment(segment)];
-      _partial = null;
+      if (segment.id == null ||
+          _partial?.id == null ||
+          _partial?.id == segment.id) {
+        _partial = null;
+      }
     } else {
       _partial = segment;
     }

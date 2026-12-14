@@ -465,6 +465,13 @@ class QsoRepository {
         return;
       }
       if (rawTranscript == null) {
+        await txn.update(
+          'qso_logs',
+          {'recording_status': RecordingStatus.pending.name},
+          where:
+              "id = ? AND recording_status IN ('finishingRealtime', 'queued')",
+          whereArgs: [id],
+        );
         await txn.delete(
           'transcript_segments',
           where: 'qso_id = ?',
@@ -496,6 +503,12 @@ class QsoRepository {
     const where = "raw_transcript IS NOT NULL AND raw_transcript != ''";
     await db.transaction((txn) async {
       await txn.delete('transcript_segments');
+      await txn.update(
+        'qso_logs',
+        {'recording_status': RecordingStatus.pending.name},
+        where:
+            "recording_status = 'finishingRealtime' OR (recording_status = 'queued' AND ($where))",
+      );
       await txn.update('qso_logs', {
         'raw_transcript': null,
         'updated_at': DateTime.now().toUtc().toIso8601String(),

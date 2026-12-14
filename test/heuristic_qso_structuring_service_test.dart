@@ -4,6 +4,21 @@ import 'package:qso_scribe_app/src/services/heuristic_qso_structuring_service.da
 void main() {
   const service = HeuristicQsoStructuringService();
 
+  test('signal reports do not become frequencies in a live draft', () {
+    const report = 'This is K1FIX. Sent RST 59, received RST 57.';
+    expect(
+      service.createDraftFromText(rawText: report).frequency.value,
+      isEmpty,
+    );
+    expect(
+      service
+          .createDraftFromText(rawText: '$report On 7.100 MHz USB.')
+          .frequency
+          .value,
+      '7.100',
+    );
+  });
+
   test('启发式提取的每个有值字段都保留来源片段', () {
     final draft = service.createDraftFromText(
       rawText: 'K1ABC on 14.250 SSB, reports 59 and 57',
