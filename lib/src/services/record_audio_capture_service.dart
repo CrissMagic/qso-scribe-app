@@ -20,20 +20,28 @@ class RecordAudioCaptureService implements AudioCaptureService {
   final int sampleRate;
   final int channels;
   final _frames = StreamController<AudioFrame>.broadcast();
+  final _interruptions = StreamController<void>.broadcast();
 
   StreamSubscription<Uint8List>? _subscription;
   RandomAccessFile? _audioFile;
   String? _audioPath;
-  int _audioByteCount = 0;
   bool _isRecording = false;
+  bool _stopping = false;
+  final _sinceFlush = Stopwatch();
 
   @override
   Stream<AudioFrame> get frames => _frames.stream;
 
   String? get currentAudioPath => _audioPath;
+  Stream<void> get interruptions => _interruptions.stream;
 
   @override
-  Future<void> start() async {
+  Future<void> start() => startCapture(DateTime.now());
+
+  Future<void> startCapture(
+    DateTime startedAt, {
+    Future<void> Function(String path)? journal,
+  }) async {
     if (_isRecording) {
       return;
     }
@@ -49,16 +57,17 @@ class RecordAudioCaptureService implements AudioCaptureService {
       await audioDir.create(recursive: true);
     }
 
-    final timestamp = DateTime.now().toUtc().microsecondsSinceEpoch;
+    final timestamp = startedAt.microsecondsSinceEpoch;
     _audioPath = p.join(audioDir.path, 'qso_$timestamp.wav');
-    _audioByteCount = 0;
-    _audioFile = await File(_audioPath!).open(mode: FileMode.write);
-    await _audioFile!.writeFrom(
-      wavHeader(dataLength: 0, sampleRate: sampleRate, channels: channels),
-    );
 
     late final Stream<Uint8List> stream;
     try {
+      await journal?.call(_audioPath!);
+      _audioFile = await File(_audioPath!).open(mode: FileMode.write);
+      await _audioFile!.writeFrom(
+        wavHeader(dataLength: 0, sampleRate: sampleRate, channels: channels),
+      );
+      await _audioFile!.flush();
       stream = await _recorder.startStream(
         RecordConfig(
           encoder: AudioEncoder.pcm16bits,
@@ -73,19 +82,39 @@ class RecordAudioCaptureService implements AudioCaptureService {
       rethrow;
     }
 
-    _subscription = stream.listen((bytes) {
-      _audioFile?.writeFromSync(bytes);
-      _audioByteCount += bytes.length;
-      _frames.add(
-        AudioFrame(
-          bytes: bytes,
-          sampleRate: sampleRate,
-          channels: channels,
-          timestamp: DateTime.now(),
-        ),
-      );
-    }, onError: _frames.addError);
     _isRecording = true;
+    _sinceFlush
+      ..reset()
+      ..start();
+    _subscription = stream.listen(
+      (bytes) {
+        if (!_isRecording) return;
+        try {
+          _audioFile!.writeFromSync(bytes);
+          if (_sinceFlush.elapsed >= const Duration(seconds: 1)) {
+            _audioFile!.flushSync();
+            _sinceFlush.reset();
+          }
+        } on FileSystemException {
+          _signalInterruption();
+          return;
+        }
+        _frames.add(
+          AudioFrame(
+            bytes: bytes,
+            sampleRate: sampleRate,
+            channels: channels,
+            timestamp: DateTime.now(),
+          ),
+        );
+      },
+      onError: (Object _) => _signalInterruption(),
+      onDone: _signalInterruption,
+    );
+  }
+
+  void _signalInterruption() {
+    if (_isRecording && !_stopping) _interruptions.add(null);
   }
 
   @override
@@ -94,31 +123,27 @@ class RecordAudioCaptureService implements AudioCaptureService {
       return _audioPath;
     }
 
-    await _recorder.stop();
-    await _subscription?.cancel();
-    _subscription = null;
-    final audioFile = _audioFile;
-    if (audioFile != null) {
-      await audioFile.setPosition(0);
-      await audioFile.writeFrom(
-        wavHeader(
-          dataLength: _audioByteCount,
-          sampleRate: sampleRate,
-          channels: channels,
-        ),
-      );
-      await audioFile.flush();
-      await audioFile.close();
+    _stopping = true;
+    try {
+      await _recorder.stop();
+    } finally {
+      _isRecording = false;
+      _stopping = false;
+      _sinceFlush.stop();
+      await _subscription?.cancel();
+      _subscription = null;
+      final audioFile = _audioFile;
+      _audioFile = null;
+      await audioFile?.close();
     }
-    _audioFile = null;
-    _isRecording = false;
-    return _audioPath;
+    return await finalizeCapturedWav(_audioPath!) ? _audioPath : null;
   }
 
   @override
   Future<void> dispose() async {
     await stop();
     await _frames.close();
+    await _interruptions.close();
     await _recorder.dispose();
   }
 }

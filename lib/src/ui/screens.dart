@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
@@ -9,19 +10,23 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../data/local_backup_service.dart';
 import '../domain/app_models.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
 import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
+import '../services/record_audio_capture_service.dart';
 import '../state/app_state.dart';
 import 'band_colors.dart';
 import 'theme.dart';
 
 part 'import_screen.dart';
+part 'local_backup_screen.dart';
 part 'model_settings_screens.dart';
 
 extension L10nX on BuildContext {
@@ -85,6 +90,17 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
             ),
             const SizedBox(height: 8),
             Text(l10n.firstRunSubtitle),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _openManualQso(context),
+              icon: const Icon(Icons.edit_note),
+              label: Text(l10n.manualQso),
+            ),
+            TextButton(
+              onPressed: () =>
+                  ref.read(setupCompletedProvider.notifier).complete(),
+              child: Text(l10n.skipSetup),
+            ),
             const SizedBox(height: 24),
             _SectionTitle(title: l10n.callsignSetup),
             Text(l10n.callsignSetupDesc),
@@ -210,7 +226,40 @@ class _MainShellState extends ConsumerState<MainShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_checkUpdateOnStartup());
+      if (mounted) unawaited(_showRecoveredRecordings());
     });
+  }
+
+  Future<void> _showRecoveredRecordings() async {
+    try {
+      final recovered = await ref.read(recordingRecoveryProvider.future);
+      if (!mounted || recovered == 0) return;
+      ref.invalidate(qsoLogProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.recordingsRecovered),
+          action: SnackBarAction(
+            label: context.l10n.logs,
+            onPressed: () {
+              if (!mounted ||
+                  _isRecordingFlowLocked(ref.read(recordingSessionProvider))) {
+                return;
+              }
+              setState(() {
+                _index = 1;
+                _openedTabs.add(1);
+              });
+            },
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.recordingStorageError)),
+        );
+      }
+    }
   }
 
   Future<void> _checkUpdateOnStartup() async {
@@ -332,6 +381,8 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   late final TabController _tabController;
   late int _activeTabIndex;
   bool _finalizing = false;
+  late final AppLifecycleListener _lifecycle;
+  StreamSubscription<void>? _interruptions;
 
   @override
   void initState() {
@@ -345,6 +396,19 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       initialIndex: initialIndex,
     );
     _tabController.addListener(_onTabChanged);
+    _lifecycle = AppLifecycleListener(onPause: _finishInterrupted);
+  }
+
+  void _finishInterrupted() {
+    if (_finalizing || !ref.read(recordingSessionProvider).isRecording) return;
+    unawaited(
+      _finalize(
+        () => ref
+            .read(qsoCaptureProvider.notifier)
+            .finishRecordedQso(interrupted: true),
+        showReview: false,
+      ),
+    );
   }
 
   void _onTabChanged() {
@@ -367,12 +431,33 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   void dispose() {
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
+    _lifecycle.dispose();
+    unawaited(_interruptions?.cancel());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
+    ref.listen(recordingSessionProvider, (previous, next) {
+      if (previous?.isRecording == next.isRecording) return;
+      unawaited(_interruptions?.cancel());
+      _interruptions = null;
+      if (!next.isRecording) return;
+      final service = ref.read(audioCaptureServiceProvider);
+      if (service is RecordAudioCaptureService) {
+        _interruptions = service.interruptions.listen(
+          (_) => _finishInterrupted(),
+        );
+        if (WidgetsBinding.instance.lifecycleState ==
+            AppLifecycleState.paused) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _finishInterrupted();
+          });
+        }
+      }
+    });
     final session = ref.watch(recordingSessionProvider);
     final capture = ref
         .watch(qsoCaptureProvider)
@@ -395,6 +480,16 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.appTitle),
+        actions: [
+          IconButton(
+            tooltip: l10n.manualQso,
+            onPressed:
+                session.isRecording || session.isProcessing || _finalizing
+                ? null
+                : () => _openManualQso(context),
+            icon: const Icon(Icons.edit_note),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           tabs: [
@@ -424,12 +519,24 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
     );
   }
 
-  Future<void> _finalize(Future<QsoDraft> Function() process) async {
+  Future<void> _finalize(
+    Future<QsoDraft?> Function() process, {
+    bool showReview = true,
+  }) async {
+    if (_finalizing) return;
     setState(() => _finalizing = true);
     widget.onLockChanged?.call(true);
     try {
       final draft = await process();
-      if (mounted) await _handleCompletedQso(context, ref, draft);
+      if (mounted && showReview && draft != null) {
+        await _handleCompletedQso(context, ref, draft);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.recordingStorageError)),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _finalizing = false);
@@ -439,7 +546,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   }
 }
 
-class _AfterQsoTab extends ConsumerWidget {
+class _AfterQsoTab extends ConsumerStatefulWidget {
   const _AfterQsoTab({
     required this.session,
     required this.capture,
@@ -449,18 +556,37 @@ class _AfterQsoTab extends ConsumerWidget {
 
   final RecordingSessionState session;
   final QsoCaptureState capture;
-  final Future<void> Function(Future<QsoDraft> Function()) onFinalize;
+  final Future<void> Function(Future<QsoDraft?> Function()) onFinalize;
   final bool finalizing;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AfterQsoTab> createState() => _AfterQsoTabState();
+}
+
+class _AfterQsoTabState extends ConsumerState<_AfterQsoTab> {
+  bool _localOnly = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final sessionQsos = ref.watch(qsoSessionProvider);
+    final session = widget.session;
+    final capture = widget.capture;
+    final finalizing = widget.finalizing;
     return Scaffold(
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           _StatusPanel(session: session, finalizing: finalizing),
+          SwitchListTile(
+            title: Text(l10n.recordLocally),
+            subtitle: Text(l10n.recordLocallyDetail),
+            contentPadding: EdgeInsets.zero,
+            value: _localOnly,
+            onChanged: session.isRecording || session.isProcessing || finalizing
+                ? null
+                : (value) => setState(() => _localOnly = value),
+          ),
           if (session.errorMessage != null) ...[
             const SizedBox(height: 8),
             _PlaceholderCard(
@@ -484,17 +610,11 @@ class _AfterQsoTab extends ConsumerWidget {
       bottomNavigationBar: _RecordControls(
         session: session,
         mode: TranscriptionMode.afterQso,
+        localOnly: _localOnly,
         finalizing: finalizing,
-        onStopped: (audioPath) => onFinalize(() {
-          return ref
-              .read(qsoCaptureProvider.notifier)
-              .finishQso(
-                audioPath: audioPath,
-                startedAt: session.startedAt,
-                mode: TranscriptionMode.afterQso,
-                failureHandling: ref.read(failureHandlingProvider),
-              );
-        }),
+        onStopped: () => widget.onFinalize(
+          ref.read(qsoCaptureProvider.notifier).finishRecordedQso,
+        ),
       ),
     );
   }
@@ -512,7 +632,7 @@ class _StreamingTab extends ConsumerWidget {
   final RecordingSessionState session;
   final List<TranscriptSegment> transcript;
   final QsoCaptureState capture;
-  final Future<void> Function(Future<QsoDraft> Function()) onFinalize;
+  final Future<void> Function(Future<QsoDraft?> Function()) onFinalize;
   final bool finalizing;
 
   @override
@@ -558,14 +678,8 @@ class _StreamingTab extends ConsumerWidget {
         session: session,
         mode: TranscriptionMode.streaming,
         finalizing: finalizing,
-        onStopped: (audioPath) => onFinalize(() {
-          return ref
-              .read(qsoCaptureProvider.notifier)
-              .stopQsoStreaming(
-                audioPath: audioPath,
-                startedAt: session.startedAt,
-              );
-        }),
+        onStopped: () =>
+            onFinalize(ref.read(qsoCaptureProvider.notifier).finishRecordedQso),
       ),
     );
   }
@@ -597,6 +711,16 @@ Future<void> _handleCompletedQso(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(summary),
+                if (draft.recordingStatus
+                    case RecordingStatus.pending || RecordingStatus.failed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppLayout.smallGap),
+                    child: Text(
+                      draft.recordingStatus == RecordingStatus.failed
+                          ? dialogContext.l10n.recordingProcessingFailed
+                          : dialogContext.l10n.recordingPending,
+                    ),
+                  ),
                 if (draft.errorMessage != null) ...[
                   const SizedBox(height: 8),
                   Text(_errorLabel(dialogContext, draft.errorMessage!)),
@@ -969,14 +1093,15 @@ class _RecordControls extends ConsumerWidget {
     required this.mode,
     required this.onStopped,
     required this.finalizing,
+    this.localOnly = false,
   });
 
   final RecordingSessionState session;
   final TranscriptionMode mode;
   final bool finalizing;
+  final bool localOnly;
 
-  /// 停止录音后的回调（参数为录音文件路径）。
-  final Future<void> Function(String? audioPath) onStopped;
+  final Future<void> Function() onStopped;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1001,16 +1126,14 @@ class _RecordControls extends ConsumerWidget {
           onPressed: session.isProcessing || finalizing
               ? null
               : () async {
-                  final recorder = ref.read(recordingSessionProvider.notifier);
                   if (stopping) {
-                    await HapticFeedback.mediumImpact();
-                    final audioPath = await recorder.stop();
-                    await onStopped(audioPath);
+                    unawaited(HapticFeedback.mediumImpact());
+                    await onStopped();
                   } else {
-                    await HapticFeedback.selectionClick();
+                    unawaited(HapticFeedback.selectionClick());
                     await ref
                         .read(qsoCaptureProvider.notifier)
-                        .startRecordingQso(mode: mode);
+                        .startRecordingQso(mode: mode, localOnly: localOnly);
                   }
                 },
           icon: Icon(stopping ? Icons.stop : Icons.mic),
@@ -2312,6 +2435,17 @@ class LocalDataManagementScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _SettingsTile(
+            icon: Icons.settings_backup_restore,
+            title: l10n.localBackup,
+            subtitle: l10n.localBackupSubtitle,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const _LocalBackupScreen(),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppLayout.groupGap),
           ...summaryState.when(
             data: (summary) => [
               _CardSection(
@@ -3194,6 +3328,27 @@ class _AboutScreenState extends ConsumerState<AboutScreen> {
   }
 }
 
+Future<void> _openManualQso(BuildContext context) async {
+  const blank = QsoField(value: '', confidence: 0.2);
+  await Navigator.of(context).push<LogStatus>(
+    MaterialPageRoute(
+      builder: (_) => QsoReviewScreen(
+        draft: QsoDraft(
+          callsign: blank,
+          dateTime: QsoField(value: DateTime.now(), reviewed: true),
+          band: blank,
+          frequency: blank,
+          mode: blank,
+          sentRst: blank,
+          receivedRst: blank,
+          status: LogStatus.needsReview,
+          manualEntry: true,
+        ),
+      ),
+    ),
+  );
+}
+
 class QsoReviewScreen extends ConsumerStatefulWidget {
   const QsoReviewScreen({
     super.key,
@@ -3295,16 +3450,19 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final current = _buildDraft();
     final busy = _saving || _retrying || _qrzUploading;
     final frequencyError = _frequencyErrorText(_frequencyController.text, l10n);
+    final callsignError = _manualCallsignError(l10n);
     final canConfirm =
         current.hasRequiredFields &&
         !current.hasUnreviewedFields &&
-        frequencyError == null;
+        frequencyError == null &&
+        callsignError == null &&
+        (!current.manualEntry || current.frequency.value.trim().isNotEmpty);
     final uploadHasEligibleStatus =
         status == LogStatus.confirmed || status == LogStatus.exported;
     final fmo = _baseDraft.isFmo;
     final bandOrFrequencyMissing =
         !fmo && _band == null && _frequencyController.text.trim().isEmpty;
-    final qrzUploadState = qsoId == null || fmo
+    final qrzUploadState = qsoId == null || fmo || !uploadHasEligibleStatus
         ? null
         : ref.watch(qrzUploadProvider(qsoId));
 
@@ -3317,6 +3475,51 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _StatusChip(status: status),
+              if (_baseDraft.recordingInterrupted)
+                Text(
+                  _audioPath == null
+                      ? l10n.interruptedNoAudio
+                      : l10n.interruptedRecording,
+                ),
+              if (_baseDraft.recordingInterrupted &&
+                  !uploadHasEligibleStatus &&
+                  qsoId != null)
+                TextButton(
+                  onPressed: busy ? null : _discardInterruptedRecording,
+                  child: Text(l10n.discardInterruptedRecording),
+                ),
+              if (_audioPath != null && !_baseDraft.isFmo)
+                TextButton.icon(
+                  onPressed: busy ? null : _toggleAudioPlayback,
+                  icon: Icon(_isAudioPlaying ? Icons.stop : Icons.play_arrow),
+                  label: Text(
+                    _isAudioPlaying ? l10n.stopAudio : l10n.playAudio,
+                  ),
+                ),
+              if (_audioPlaybackError != null) Text(_audioPlaybackError!),
+              if (_baseDraft.recordingStatus
+                  case RecordingStatus.pending || RecordingStatus.failed) ...[
+                Text(
+                  _baseDraft.recordingStatus == RecordingStatus.failed
+                      ? l10n.recordingProcessingFailed
+                      : l10n.recordingPending,
+                ),
+                if (_audioPath != null)
+                  OutlinedButton.icon(
+                    onPressed:
+                        busy ||
+                            _editedFields.isNotEmpty ||
+                            _reviewedFields.isNotEmpty
+                        ? null
+                        : _processSavedRecording,
+                    icon: const Icon(Icons.transcribe),
+                    label: Text(
+                      _retrying ? l10n.retrying : l10n.processRecording,
+                    ),
+                  ),
+                if (_editedFields.isNotEmpty || _reviewedFields.isNotEmpty)
+                  Text(l10n.saveBeforeProcessing),
+              ],
               if (widget.importJobId != null && _baseDraft.errorMessage == null)
                 Padding(
                   padding: const EdgeInsets.only(top: AppLayout.smallGap),
@@ -3325,7 +3528,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               if (!canConfirm && !uploadHasEligibleStatus)
                 Padding(
                   padding: const EdgeInsets.only(top: AppLayout.smallGap),
-                  child: Text(l10n.qsoConfirmRequirements),
+                  child: Text(
+                    _baseDraft.manualEntry
+                        ? l10n.manualRequiredFields
+                        : l10n.qsoConfirmRequirements,
+                  ),
                 ),
             ],
           ),
@@ -3401,12 +3608,12 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               icon: Icons.info_outline,
             ),
           ],
-          if (qsoId != null && !fmo) ...[
+          if (qrzUploadState != null) ...[
             const SizedBox(height: 16),
             _CardSection(
               title: l10n.logbookUploads,
               children: [
-                qrzUploadState!.when(
+                qrzUploadState.when(
                   skipLoadingOnRefresh: false,
                   data: (entry) => _LogbookUploadRow(
                     title: 'QRZ',
@@ -3428,8 +3635,6 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                         ? l10n.uploadSucceeded
                         : entry?.status == LogbookUploadStatus.stale
                         ? l10n.logbookUploadStale
-                        : !uploadHasEligibleStatus
-                        ? l10n.confirmBeforeUpload
                         : !current.hasRequiredFields
                         ? l10n.requiredFieldsMissing
                         : current.hasUnreviewedFields
@@ -3463,6 +3668,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 ),
               _ReviewField(
                 label: l10n.callsign,
+                errorText: callsignError,
                 controller: _callsignController,
                 requiredField: true,
                 needsReview: _needsStringReview(
@@ -3474,13 +3680,31 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 onReviewed: () => _markFieldReviewed(QsoFieldKey.callsign),
                 onChanged: (_) => _markFieldEdited(QsoFieldKey.callsign),
               ),
+              if (fmo)
+                ExpansionTile(
+                  key: const PageStorageKey('fmo-optional-radio-fields'),
+                  title: Text(l10n.fmoRadioFields),
+                  initiallyExpanded:
+                      _baseDraft.band.needsReview && _band != null ||
+                      _baseDraft.frequency.needsReview &&
+                          _frequencyController.text.isNotEmpty ||
+                      _baseDraft.mode.needsReview && _mode != null ||
+                      _baseDraft.sentRst.needsReview &&
+                          _sentRstController.text.isNotEmpty ||
+                      _baseDraft.receivedRst.needsReview &&
+                          _receivedRstController.text.isNotEmpty,
+                  tilePadding: EdgeInsets.zero,
+                  children: _radioFields(context, fmo, bandOrFrequencyMissing),
+                )
+              else
+                ..._radioFields(context, fmo, bandOrFrequencyMissing),
               _FieldReviewFrame(
                 needsReview: _needsDateTimeReview(
                   requiredMissing: _dateTime == null,
                 ),
                 sourceText: _baseDraft.dateTime.sourceText,
                 onReviewed: () => _markFieldReviewed(QsoFieldKey.dateTime),
-                child: GestureDetector(
+                child: InkWell(
                   onTap: () async {
                     final date = await showDatePicker(
                       context: context,
@@ -3521,24 +3745,6 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   ),
                 ),
               ),
-              if (fmo)
-                ExpansionTile(
-                  key: const PageStorageKey('fmo-optional-radio-fields'),
-                  title: Text(l10n.fmoRadioFields),
-                  initiallyExpanded:
-                      _baseDraft.band.needsReview && _band != null ||
-                      _baseDraft.frequency.needsReview &&
-                          _frequencyController.text.isNotEmpty ||
-                      _baseDraft.mode.needsReview && _mode != null ||
-                      _baseDraft.sentRst.needsReview &&
-                          _sentRstController.text.isNotEmpty ||
-                      _baseDraft.receivedRst.needsReview &&
-                          _receivedRstController.text.isNotEmpty,
-                  tilePadding: EdgeInsets.zero,
-                  children: _radioFields(context, fmo, bandOrFrequencyMissing),
-                )
-              else
-                ..._radioFields(context, fmo, bandOrFrequencyMissing),
             ],
           ),
           const SizedBox(height: 16),
@@ -3693,7 +3899,13 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(title: Text(l10n.qsoReview)),
+        appBar: AppBar(
+          title: Text(
+            _baseDraft.manualEntry && qsoId == null
+                ? l10n.manualQso
+                : l10n.qsoReview,
+          ),
+        ),
         body: Column(
           children: [
             Expanded(child: form),
@@ -3763,53 +3975,54 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     bool bandOrFrequencyMissing,
   ) {
     final l10n = context.l10n;
+    final manual = _baseDraft.manualEntry;
+    final band = _FieldReviewFrame(
+      needsReview: _needsStringReview(
+        QsoFieldKey.band,
+        _baseDraft.band,
+        requiredMissing: bandOrFrequencyMissing,
+      ),
+      sourceText: _baseDraft.band.sourceText,
+      onReviewed: () => _markFieldReviewed(QsoFieldKey.band),
+      child: _BandDropdown(
+        value: _band,
+        helperText: _bandSuggested ? l10n.suggestedBand : null,
+        onChanged: (value) => setState(() {
+          _editedFields.add(QsoFieldKey.band);
+          _band = value;
+          _bandSuggested = false;
+        }),
+      ),
+    );
+    final frequency = _FieldReviewFrame(
+      needsReview: _needsStringReview(
+        QsoFieldKey.frequency,
+        _baseDraft.frequency,
+        requiredMissing: bandOrFrequencyMissing,
+      ),
+      sourceText: _baseDraft.frequency.sourceText,
+      onReviewed: () => _markFieldReviewed(QsoFieldKey.frequency),
+      child: TextFormField(
+        controller: _frequencyController,
+        decoration: InputDecoration(
+          labelText: manual ? '${l10n.frequency} *' : l10n.frequency,
+          errorText: _frequencyError,
+          suffixText: 'MHz',
+        ),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (value) => _handleFrequencyChanged(value, l10n),
+      ),
+    );
     return [
-      Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 8),
-        child: Text(
-          fmo ? l10n.fmoOptionalFields : l10n.bandOrFrequencyRequired,
-          style: Theme.of(context).textTheme.appMetadata,
-        ),
-      ),
-      _TwoColumnFields(
-        left: _FieldReviewFrame(
-          needsReview: _needsStringReview(
-            QsoFieldKey.band,
-            _baseDraft.band,
-            requiredMissing: bandOrFrequencyMissing,
-          ),
-          sourceText: _baseDraft.band.sourceText,
-          onReviewed: () => _markFieldReviewed(QsoFieldKey.band),
-          child: _BandDropdown(
-            value: _band,
-            helperText: _bandSuggested ? l10n.suggestedBand : null,
-            onChanged: (value) => setState(() {
-              _editedFields.add(QsoFieldKey.band);
-              _band = value;
-              _bandSuggested = false;
-            }),
+      if (!manual)
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 8),
+          child: Text(
+            fmo ? l10n.fmoOptionalFields : l10n.bandOrFrequencyRequired,
+            style: Theme.of(context).textTheme.appMetadata,
           ),
         ),
-        right: _FieldReviewFrame(
-          needsReview: _needsStringReview(
-            QsoFieldKey.frequency,
-            _baseDraft.frequency,
-            requiredMissing: bandOrFrequencyMissing,
-          ),
-          sourceText: _baseDraft.frequency.sourceText,
-          onReviewed: () => _markFieldReviewed(QsoFieldKey.frequency),
-          child: TextFormField(
-            controller: _frequencyController,
-            decoration: InputDecoration(
-              labelText: l10n.frequency,
-              errorText: _frequencyError,
-              suffixText: 'MHz',
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (value) => _handleFrequencyChanged(value, l10n),
-          ),
-        ),
-      ),
+      if (manual) frequency else _TwoColumnFields(left: frequency, right: band),
       const SizedBox(height: 12),
       _FieldReviewFrame(
         needsReview: _needsStringReview(
@@ -3821,6 +4034,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         onReviewed: () => _markFieldReviewed(QsoFieldKey.mode),
         child: _ModeDropdown(
           value: _mode,
+          requiredField: manual,
           onChanged: (value) => setState(() {
             _editedFields.add(QsoFieldKey.mode);
             _mode = value;
@@ -3856,6 +4070,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           onChanged: (_) => _markFieldEdited(QsoFieldKey.receivedRst),
         ),
       ),
+      if (manual) band,
     ];
   }
 
@@ -3868,7 +4083,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     }
     final updated = _buildDraft().copyWith(status: targetStatus);
     if (targetStatus == LogStatus.confirmed &&
-        (!updated.hasRequiredFields || updated.hasUnreviewedFields)) {
+        (!updated.hasRequiredFields ||
+            updated.hasUnreviewedFields ||
+            _manualCallsignError(l10n) != null ||
+            (updated.manualEntry && updated.frequency.value.trim().isEmpty))) {
       return;
     }
     FocusScope.of(context).unfocus();
@@ -3895,6 +4113,15 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  String? _manualCallsignError(AppLocalizations l10n) {
+    final value = _callsignController.text.trim();
+    if (!_baseDraft.manualEntry || value.isEmpty) return null;
+    final format = RegExp(r'^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]+(?:/[A-Z0-9]+)*$');
+    return format.hasMatch(value.toUpperCase())
+        ? null
+        : l10n.invalidManualCallsign;
   }
 
   void _handleFrequencyChanged(String value, AppLocalizations l10n) {
@@ -3988,6 +4215,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       updatedAt: draft.updatedAt,
       fmoRelayUid: draft.fmoRelayUid,
       fmoRelayName: draft.fmoRelayName,
+      recordingStatus: _audioPath == null ? null : draft.recordingStatus,
+      recordingInterrupted: draft.recordingInterrupted,
+      manualEntry: draft.manualEntry,
     );
   }
 
@@ -4030,7 +4260,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   ) {
     if (_editedFields.contains(key)) {
       final trimmed = value.trim();
-      if (trimmed.isEmpty) {
+      if (trimmed.isEmpty && _baseDraft.recordingStatus == null) {
         return null;
       }
       return (original ?? const QsoField(value: '')).copyWith(
@@ -4065,7 +4295,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       return false;
     }
     return (field.value.trim().isNotEmpty && field.confidence < 0.75) ||
-        requiredMissing;
+        (requiredMissing && !_baseDraft.manualEntry);
   }
 
   bool _needsDateTimeReview({required bool requiredMissing}) {
@@ -4142,6 +4372,62 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _retrying = false);
+    }
+  }
+
+  Future<void> _processSavedRecording() async {
+    final l10n = context.l10n;
+    setState(() => _retrying = true);
+    try {
+      final consent = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(l10n.processRecording),
+          content: Text(l10n.processRecordingConsent),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialog).pop(true),
+              child: Text(l10n.processRecording),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || consent != true) return;
+      await _stopAudioPlayback();
+      final draft = await ref
+          .read(qsoLogProvider.notifier)
+          .processRecording(_baseDraft.id!);
+      if (!mounted || draft == null) return;
+      setState(() {
+        _baseDraft = draft;
+        _callsignController.text = draft.callsign.value;
+        _frequencyController.text = draft.frequency.value;
+        _sentRstController.text = draft.sentRst.value;
+        _receivedRstController.text = draft.receivedRst.value;
+        _nameController.text = draft.name?.value ?? '';
+        _qthController.text = draft.qth?.value ?? '';
+        _rigController.text = draft.rig?.value ?? '';
+        _antennaController.text = draft.antenna?.value ?? '';
+        _powerController.text = draft.power?.value ?? '';
+        _notesController.text = draft.notes?.value ?? '';
+        _dateTime = draft.dateTime.value;
+        _band = draft.band.value.isEmpty ? null : draft.band.value;
+        _mode = draft.mode.value.isEmpty ? null : draft.mode.value;
+        _audioPath = draft.audioPath;
+        _originalAudioDeleted = draft.originalAudioDeleted;
+        _rawTranscript = draft.rawTranscript;
+        _transcriptSegments = draft.transcriptSegments;
+        _isAudioPlaying = false;
+        _audioPlaybackError = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _saveError = l10n.recordingProcessingFailed);
+    } finally {
+      if (mounted) setState(() => _retrying = false);
     }
   }
 
@@ -4362,6 +4648,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   qsoId: widget.draft.id,
                   path: audioPath,
                   trashFiles: trashFiles,
+                  recordingStatus: _baseDraft.recordingStatus,
                 );
             if (mounted) {
               setState(() {
@@ -4377,6 +4664,30 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _discardInterruptedRecording() async {
+    final l10n = context.l10n;
+    final confirmed = await _confirmDestructiveAction(
+      context,
+      title: l10n.discardInterruptedRecording,
+      message: l10n.discardInterruptedRecordingConfirm,
+    );
+    if (!mounted || !confirmed) return;
+    setState(() => _saving = true);
+    try {
+      await _stopAudioPlayback();
+      await ref
+          .read(qsoLogProvider.notifier)
+          .discardInterruptedRecording(_baseDraft);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saveError = l10n.discardInterruptedRecordingFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _toggleAudioPlayback() async {
@@ -4974,6 +5285,16 @@ class _LogListItem extends StatelessWidget {
         excludeSemantics: true,
         child: _StatusChip(status: log.status),
       ),
+      if (log.recordingInterrupted)
+        Text(l10n.interruptedRecordingShort, style: metadata),
+      if (log.recordingStatus
+          case RecordingStatus.pending || RecordingStatus.failed)
+        Text(
+          log.recordingStatus == RecordingStatus.failed
+              ? l10n.recordingProcessingFailedShort
+              : l10n.recordingPendingShort,
+          style: metadata,
+        ),
       if (dateTime != null)
         Text(
           _formatLocalDateTime(dateTime),
@@ -6358,6 +6679,7 @@ class _ReviewField extends StatelessWidget {
     this.sourceText,
     this.onReviewed,
     this.onChanged,
+    this.errorText,
   });
 
   final String label;
@@ -6368,6 +6690,7 @@ class _ReviewField extends StatelessWidget {
   final String? sourceText;
   final VoidCallback? onReviewed;
   final ValueChanged<String>? onChanged;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -6381,6 +6704,7 @@ class _ReviewField extends StatelessWidget {
         onChanged: onChanged,
         decoration: InputDecoration(
           labelText: requiredField ? '$label *' : label,
+          errorText: errorText,
         ),
       ),
     );
@@ -6545,6 +6869,7 @@ String _captureWarningLabel(BuildContext context, String warning) {
     'streaming_not_configured' => l10n.streamingAdapterNotConfigured,
     'streaming_connection_failed' => l10n.streamingConnectionFailed,
     'no_streaming_transcript' => l10n.noStreamingTranscriptProduced,
+    'recording_local_fallback' => l10n.recordingLocalFallback,
     _ => warning,
   };
 }
@@ -6878,11 +7203,13 @@ class _ModeDropdown extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.includeAll = false,
+    this.requiredField = false,
   });
 
   final String? value;
   final ValueChanged<String?> onChanged;
   final bool includeAll;
+  final bool requiredField;
 
   static const _modes = <String>[
     'CW',
@@ -6905,7 +7232,9 @@ class _ModeDropdown extends StatelessWidget {
     final modes = _dropdownOptions(_modes, currentValue);
     return DropdownButtonFormField<String>(
       initialValue: currentValue,
-      decoration: InputDecoration(labelText: context.l10n.mode),
+      decoration: InputDecoration(
+        labelText: requiredField ? '${context.l10n.mode} *' : context.l10n.mode,
+      ),
       hint: includeAll ? Text(context.l10n.all) : null,
       isExpanded: true,
       items: [

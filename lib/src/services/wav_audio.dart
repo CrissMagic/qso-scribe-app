@@ -68,6 +68,48 @@ Future<String> playableAudioPathFor(
   return target.path;
 }
 
+/// Finalizes a recording written by this app. A killed process may leave a
+/// zero-sized data chunk or a partial PCM frame even when samples survived.
+Future<bool> finalizeCapturedWav(String path) async {
+  final file = File(path);
+  if (!await file.exists() || await file.length() < 44) return false;
+  final audio = await file.open(mode: FileMode.append);
+  try {
+    await audio.setPosition(0);
+    final header = await audio.read(44);
+    if (header.length != 44) return false;
+    final data = ByteData.sublistView(header);
+    final rate = data.getUint32(24, Endian.little);
+    final channels = data.getUint16(22, Endian.little);
+    if (rate < 8000 || rate > 192000 || channels < 1 || channels > 2) {
+      return false;
+    }
+    final template = wavHeader(
+      dataLength: 0,
+      sampleRate: rate,
+      channels: channels,
+    );
+    for (var index = 0; index < 44; index++) {
+      if ((index < 4 || (index >= 8 && index < 40)) &&
+          header[index] != template[index]) {
+        return false;
+      }
+    }
+    final length = await audio.length() - 44;
+    final aligned = length - length % (channels * 2);
+    if (aligned <= 0 || aligned > 0xFFFFFFFF - 36) return false;
+    await audio.truncate(44 + aligned);
+    await audio.setPosition(0);
+    await audio.writeFrom(
+      wavHeader(dataLength: aligned, sampleRate: rate, channels: channels),
+    );
+    await audio.flush();
+    return true;
+  } finally {
+    await audio.close();
+  }
+}
+
 Future<bool> _isFreshWavSidecar(File target, FileStat sourceStat) async {
   if (!target.existsSync()) {
     return false;

@@ -36,6 +36,7 @@ class QsoIntakeService {
     DateTime? dateTime,
     String? audioPath,
     bool originalAudioDeleted = false,
+    bool retainUntilSaved = false,
   }) async {
     QsoDraft draft;
     try {
@@ -53,7 +54,9 @@ class QsoIntakeService {
         originalAudioDeleted: originalAudioDeleted,
       );
     }
-    final retainedDraft = await applyRecognitionRetention(draft);
+    final retainedDraft = retainUntilSaved
+        ? draft
+        : await applyRecognitionRetention(draft);
     return originalAudioDeleted
         ? retainedDraft.copyWith(originalAudioDeleted: true)
         : retainedDraft;
@@ -62,6 +65,7 @@ class QsoIntakeService {
   Future<QsoDraft> reviewDraftFromAudio({
     required String audioPath,
     DateTime? startedAt,
+    bool retainUntilSaved = false,
   }) async {
     QsoDraft draft;
     try {
@@ -78,10 +82,10 @@ class QsoIntakeService {
       );
     }
     final settings = await _loadSettings();
-    return _applyRecognitionRetention(
-      _removeOwnStationFields(draft, settings),
-      settings,
-    );
+    final sanitized = _removeOwnStationFields(draft, settings);
+    return retainUntilSaved
+        ? sanitized
+        : _applyRecognitionRetention(sanitized, settings);
   }
 
   // Existing FMO logs can still be reprocessed from their saved recording.

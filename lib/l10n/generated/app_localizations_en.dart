@@ -1254,4 +1254,153 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logLoadFailed => 'Could not load QSO logs.';
+
+  @override
+  String get manualQso => 'Enter QSO manually';
+
+  @override
+  String get manualRequiredFields =>
+      'Fill the required fields to confirm, or save for later.';
+
+  @override
+  String get skipSetup => 'Skip setup';
+
+  @override
+  String get invalidManualCallsign =>
+      'Use letters and digits, with / for portable callsigns.';
+
+  @override
+  String get recordLocally => 'Record locally';
+
+  @override
+  String get recordLocallyDetail =>
+      'Save audio for review or transcription later.';
+
+  @override
+  String get recordingLocalFallback =>
+      'Real-time transcription is unavailable. Recording will stay on this device.';
+
+  @override
+  String get recordingStorageError =>
+      'Could not finish saving the recording. Reopen the app to check for recoverable audio.';
+
+  @override
+  String get interruptedRecording =>
+      'Recording was interrupted. You can play or process the audio that survived.';
+
+  @override
+  String get interruptedNoAudio =>
+      'Recording was interrupted and no playable audio was found. You can enter the contact details here.';
+
+  @override
+  String get interruptedRecordingShort => 'Interrupted recording';
+
+  @override
+  String get discardInterruptedRecording => 'Discard interrupted recording';
+
+  @override
+  String get discardInterruptedRecordingConfirm =>
+      'Delete this recording, its transcript and its unconfirmed QSO draft?';
+
+  @override
+  String get discardInterruptedRecordingFailed =>
+      'Could not discard this recording. Reopen it and try again.';
+
+  @override
+  String get recordingsRecovered =>
+      'Interrupted recordings are available in Logs for review.';
+
+  @override
+  String get recordingPending =>
+      'Recording saved locally. Review it or send it to your configured AI service for processing.';
+
+  @override
+  String get recordingPendingShort => 'Audio pending';
+
+  @override
+  String get recordingProcessingFailed =>
+      'Processing could not finish. Check your network and AI settings, then try again.';
+
+  @override
+  String get recordingProcessingFailedShort => 'Processing failed';
+
+  @override
+  String get processRecording => 'Process recording';
+
+  @override
+  String get processRecordingConsent =>
+      'The configured AI services may receive audio, transcript text, and station details. Your current audio retention setting applies.';
+
+  @override
+  String get saveBeforeProcessing =>
+      'Save your edits and reopen this log to process its recording.';
+
+  @override
+  String get localBackup => 'Local backup and restore';
+
+  @override
+  String get localBackupSubtitle =>
+      'Copy logs, transcripts, retained audio, and preferences';
+
+  @override
+  String get backupScope =>
+      'A backup includes logs and drafts, transcripts, QRZ upload status, import history, retained audio, and station and app preferences. The limit is 1 GB per file.';
+
+  @override
+  String get backupPrivacy =>
+      'The backup is unencrypted and may contain recordings and personal information. Store it somewhere private. API keys, provider connections, and model configuration are excluded.';
+
+  @override
+  String get backupPreview => 'Backup preview';
+
+  @override
+  String backupContents(int logs, int segments, int audio) {
+    return 'Logs and drafts: $logs · Transcript segments: $segments · Audio files: $audio';
+  }
+
+  @override
+  String backupDuplicates(int count) {
+    return 'Existing records are kept. $count log IDs from this backup already exist.';
+  }
+
+  @override
+  String backupMissingAudio(int count) {
+    return '$count audio references were unavailable when this backup was made.';
+  }
+
+  @override
+  String get backupRestoreSettings => 'Fill in default preferences';
+
+  @override
+  String get backupRestoreSettingsDetail =>
+      'Use backed-up preferences where this app still has default values.';
+
+  @override
+  String get backupCreate => 'Create backup';
+
+  @override
+  String get backupChoose => 'Choose backup file';
+
+  @override
+  String get backupConfirmRestore => 'Confirm restore';
+
+  @override
+  String get backupSaved => 'Backup saved.';
+
+  @override
+  String get backupWriteFailed =>
+      'Could not save the backup. Check storage space and try again.';
+
+  @override
+  String get backupInvalid =>
+      'Could not verify this backup. Choose a supported, complete backup file under 1 GB.';
+
+  @override
+  String backupRestored(int added, int skipped) {
+    return 'Restored $added logs and skipped $skipped existing logs.';
+  }
+
+  @override
+  String get backupRestoreFailed =>
+      'Restore could not finish. Your existing logs were kept.';
 }

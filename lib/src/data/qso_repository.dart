@@ -32,7 +32,9 @@ class QsoRepository {
 
   Future<List<QsoDraft>> listQsos([QsoQuery query = const QsoQuery()]) async {
     final db = await _database.instance;
-    final where = <String>[];
+    final where = <String>[
+      "(recording_status IS NULL OR recording_status != 'capturing')",
+    ];
     final args = <Object?>[];
 
     if (query.status != null) {
@@ -99,6 +101,50 @@ class QsoRepository {
 
   Future<String> saveQso(QsoDraft qso) => _saveQso(qso);
 
+  Future<List<QsoDraft>> interruptedCandidates() async {
+    final db = await _database.instance;
+    final rows = await db.query(
+      'qso_logs',
+      where: "recording_status = 'capturing'",
+    );
+    return rows.map(decodeQsoRow).toList();
+  }
+
+  Future<bool> discardInterrupted(QsoDraft draft) async {
+    final db = await _database.instance;
+    return await db.delete(
+          'qso_logs',
+          where:
+              "id = ? AND updated_at = ? AND recording_interrupted = 1 AND status IN ('draft', 'needsReview', 'failed')",
+          whereArgs: [draft.id, draft.updatedAt?.toIso8601String()],
+        ) ==
+        1;
+  }
+
+  Future<bool> replaceRecording(QsoDraft before, QsoDraft after) async {
+    final db = await _database.instance;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'qso_logs',
+        columns: ['id'],
+        where: 'id = ? AND updated_at = ? AND recording_status = ?',
+        whereArgs: [
+          before.id,
+          before.updatedAt!.toIso8601String(),
+          before.recordingStatus!.name,
+        ],
+      );
+      if (rows.isEmpty) return false;
+      await _writeQso(
+        txn,
+        after,
+        before.id!,
+        DateTime.now().toUtc().toIso8601String(),
+      );
+      return true;
+    });
+  }
+
   Future<String> saveImportedQso(QsoDraft qso, String importJobId) =>
       _saveQso(qso, importJobId: importJobId);
 
@@ -118,7 +164,14 @@ class QsoRepository {
     final now = DateTime.now().toUtc().toIso8601String();
     final id = qso.id ?? newLocalId('qso');
     await db.transaction((txn) async {
-      await _writeQso(txn, qso, id, now);
+      final confirmed =
+          qso.status == LogStatus.confirmed || qso.status == LogStatus.exported;
+      await _writeQso(
+        txn,
+        confirmed ? qso.copyWith(clearRecordingStatus: true) : qso,
+        id,
+        now,
+      );
       if (importJobId != null) {
         final attached = await txn.update(
           'import_jobs',
@@ -195,27 +248,33 @@ class QsoRepository {
     }
   }
 
-  Future<void> clearAudioPath(String id) async {
+  Future<void> clearAudioPath(String id, {String? expectedPath}) async {
     final db = await _database.instance;
     await db.update(
       'qso_logs',
       {
         'audio_path': null,
         'original_audio_deleted': encodeBool(true),
+        'recording_status': null,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       },
-      where: 'id = ?',
-      whereArgs: [id],
+      where: expectedPath == null ? 'id = ?' : 'id = ? AND audio_path = ?',
+      whereArgs: [id, ?expectedPath],
     );
   }
 
-  Future<void> setAudioPath(String id, String path) async {
+  Future<void> setAudioPath(
+    String id,
+    String path, {
+    RecordingStatus? recordingStatus,
+  }) async {
     final db = await _database.instance;
     await db.update(
       'qso_logs',
       {
         'audio_path': path,
         'original_audio_deleted': encodeBool(false),
+        if (recordingStatus != null) 'recording_status': recordingStatus.name,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       },
       where: 'id = ?',
@@ -266,6 +325,7 @@ class QsoRepository {
     await db.update('qso_logs', {
       'audio_path': null,
       'original_audio_deleted': encodeBool(true),
+      'recording_status': null,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, where: 'audio_path IS NOT NULL');
   }
@@ -409,6 +469,9 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
       'power': qso.power?.value.trim(),
       'audio_path': qso.audioPath,
       'original_audio_deleted': encodeBool(qso.originalAudioDeleted),
+      'recording_status': qso.recordingStatus?.name,
+      'recording_interrupted': encodeBool(qso.recordingInterrupted),
+      'manual_entry': encodeBool(qso.manualEntry),
       'raw_transcript': qso.rawTranscript,
       'field_metadata': jsonEncode({
         'callsign': _encodeFieldMetadata(qso.callsign),
@@ -520,6 +583,10 @@ QsoDraft decodeQsoRow(
     ),
     audioPath: row['audio_path'] as String?,
     originalAudioDeleted: decodeBool(row['original_audio_deleted']),
+    recordingStatus: RecordingStatus.values
+        .asNameMap()[row['recording_status']],
+    recordingInterrupted: decodeBool(row['recording_interrupted']),
+    manualEntry: decodeBool(row['manual_entry']),
     rawTranscript: row['raw_transcript'] as String?,
     transcriptSegments: transcriptSegments,
     updatedAt: DateTime.parse(row['updated_at'] as String).toUtc(),
@@ -627,7 +694,7 @@ QsoField<String>? _optionalQsoField(
   double? fallbackConfidence,
   bool fallbackReviewed = false,
 }) {
-  if (value == null || value.isEmpty) {
+  if (value == null || (value.isEmpty && metadata?['userEdited'] != true)) {
     return null;
   }
   return _decodeQsoField(

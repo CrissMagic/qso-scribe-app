@@ -383,6 +383,30 @@ final qsoArtifactServiceProvider = Provider<QsoArtifactService>(
   (ref) => QsoArtifactService(),
 );
 
+final recordingRecoveryProvider = FutureProvider<int>((ref) async {
+  final repository = ref.watch(qsoRepositoryProvider);
+  final candidates = await repository.interruptedCandidates();
+  for (final draft in candidates) {
+    await _recoverRecording(repository, draft);
+  }
+  return candidates.length;
+});
+
+Future<void> _recoverRecording(QsoRepository repository, QsoDraft draft) async {
+  final path = draft.audioPath;
+  final playable = path != null && await finalizeCapturedWav(path);
+  await repository.replaceRecording(
+    draft,
+    draft.copyWith(
+      status: LogStatus.needsReview,
+      recordingInterrupted: true,
+      recordingStatus: RecordingStatus.pending,
+      clearAudioPath: !playable,
+      clearRecordingStatus: !playable,
+    ),
+  );
+}
+
 final qsoIntakeServiceProvider = Provider<QsoIntakeService>((ref) {
   final processing = ref.watch(qsoProcessingServiceProvider);
   return QsoIntakeService(
@@ -561,19 +585,20 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
     );
   }
 
-  void cancelStart() {
-    state = RecordingSessionState(
-      isRecording: false,
-      elapsed: Duration.zero,
-      mode: state.mode,
-    );
-  }
-
-  Future<void> start(TranscriptionMode mode, {DateTime? startedAt}) async {
+  Future<void> start(
+    TranscriptionMode mode, {
+    DateTime? startedAt,
+    Future<void> Function(String)? journal,
+  }) async {
     prepareStart(mode);
     try {
-      await ref.read(audioCaptureServiceProvider).start();
       final actualStartedAt = startedAt ?? DateTime.now();
+      final service = ref.read(audioCaptureServiceProvider);
+      if (service is RecordAudioCaptureService) {
+        await service.startCapture(actualStartedAt, journal: journal);
+      } else {
+        await service.start();
+      }
       state = RecordingSessionState(
         isRecording: true,
         elapsed: Duration.zero,
@@ -663,6 +688,10 @@ class QsoSessionNotifier extends Notifier<List<QsoDraft>> {
     ];
   }
 
+  void remove(String id) {
+    state = state.where((qso) => qso.id != id).toList();
+  }
+
   QsoDraft? latestInheritable() {
     for (final qso in state.reversed) {
       if (qso.status == LogStatus.confirmed ||
@@ -720,10 +749,15 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   String? _partial;
   String? _streamingFailure;
   String? _realtimeStructuringFailure;
+  String? _recordingId;
+  bool _localOnly = false;
   Future<void>? _realtimeStructuringTask;
   bool _realtimeStructuringRequested = false;
 
-  Future<bool> startRecordingQso({required TranscriptionMode mode}) async {
+  Future<bool> startRecordingQso({
+    required TranscriptionMode mode,
+    bool localOnly = false,
+  }) async {
     await future;
     await _waitForRealtimeStructuring();
     final currentSession = ref.read(recordingSessionProvider);
@@ -731,23 +765,19 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       return false;
     }
     _resetCapture();
+    _recordingId = null;
+    _localOnly = localOnly;
 
     final recorder = ref.read(recordingSessionProvider.notifier);
     recorder.prepareStart(mode);
-    if (mode == TranscriptionMode.streaming) {
+    if (mode == TranscriptionMode.streaming && !localOnly) {
       final ready = await _beginStreaming();
-      if (!ready) {
-        recorder.cancelStart();
-        return false;
-      }
-      if (_streamingFailure != null) {
+      if (!ready || _streamingFailure != null) {
         await _stopStreaming();
-        recorder.cancelStart();
+        _localOnly = true;
         _updateCapture(
-          (state) =>
-              state.copyWith(warningMessage: 'streaming_connection_failed'),
+          (state) => state.copyWith(warningMessage: 'recording_local_fallback'),
         );
-        return false;
       }
     }
 
@@ -761,14 +791,93 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         ),
       ),
     );
-    await recorder.start(mode, startedAt: startedAt);
+    await recorder.start(
+      mode,
+      startedAt: startedAt,
+      journal: (path) async {
+        await ref.read(recordingRecoveryProvider.future);
+        final draft = (await future).currentDraft.copyWith(
+          audioPath: path,
+          recordingStatus: RecordingStatus.capturing,
+        );
+        _recordingId = await ref.read(qsoRepositoryProvider).saveQso(draft);
+      },
+    );
     if (!ref.read(recordingSessionProvider).isRecording) {
       if (mode == TranscriptionMode.streaming) {
         await _stopStreaming();
       }
+      if (_recordingId != null) await finishRecordedQso(interrupted: true);
       return false;
     }
     return true;
+  }
+
+  Future<QsoDraft?> finishRecordedQso({bool interrupted = false}) async {
+    final recorder = ref.read(recordingSessionProvider.notifier);
+    final session = ref.read(recordingSessionProvider);
+    final audioPath = session.isRecording
+        ? await recorder.stop()
+        : session.audioPath;
+    final id = _recordingId;
+    if (id == null) {
+      if (interrupted) return null;
+      return finishQso(
+        audioPath: audioPath,
+        startedAt: session.startedAt,
+        mode: session.mode,
+        failureHandling: ref.read(failureHandlingProvider),
+      );
+    }
+    final repository = ref.read(qsoRepositoryProvider);
+    final before = await repository.findQso(id);
+    if (before?.recordingStatus != RecordingStatus.capturing) return before;
+    final path = before!.audioPath!;
+    final playable = audioPath != null || await finalizeCapturedWav(path);
+    var draft = (await future).currentDraft.copyWith(
+      id: id,
+      status: LogStatus.needsReview,
+      audioPath: path,
+      clearAudioPath: !playable,
+      recordingStatus: RecordingStatus.pending,
+      clearRecordingStatus: !playable,
+      recordingInterrupted: interrupted || audioPath == null,
+      clearErrorMessage: true,
+    );
+    if (session.mode == TranscriptionMode.streaming && !_localOnly) {
+      final streamed = await _finishStreaming(
+        audioPath: playable ? path : null,
+        startedAt: session.startedAt,
+        retainUntilSaved: true,
+      );
+      final succeeded =
+          streamed.rawTranscript?.trim().isNotEmpty == true &&
+          streamed.errorMessage == null;
+      draft = streamed.copyWith(
+        id: id,
+        status: LogStatus.needsReview,
+        recordingStatus: RecordingStatus.pending,
+        clearRecordingStatus: succeeded || !playable,
+        recordingInterrupted: draft.recordingInterrupted,
+      );
+    } else {
+      await _stopStreaming();
+    }
+    await repository.replaceRecording(before, draft);
+    final log = ref.read(qsoLogProvider.notifier);
+    await log.refresh();
+    ref.invalidate(localDataSummaryProvider);
+    if (playable &&
+        !interrupted &&
+        audioPath != null &&
+        !_localOnly &&
+        session.mode == TranscriptionMode.afterQso) {
+      return log.processRecording(id);
+    }
+    if (draft.recordingStatus == null && draft.rawTranscript != null) {
+      await log.applySavedRecognitionRetention(id);
+    }
+    return repository.findQso(id);
   }
 
   void clearCompletedQso() => _resetCapture();
@@ -1414,6 +1523,12 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   Future<QsoDraft> stopQsoStreaming({
     required String? audioPath,
     required DateTime? startedAt,
+  }) => _finishStreaming(audioPath: audioPath, startedAt: startedAt);
+
+  Future<QsoDraft> _finishStreaming({
+    required String? audioPath,
+    required DateTime? startedAt,
+    bool retainUntilSaved = false,
   }) async {
     await future;
     await _stopStreaming();
@@ -1484,7 +1599,9 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       return draft;
     }
     final retentionApplier = _recognitionRetentionApplier;
-    draft = retentionApplier == null
+    draft = retainUntilSaved
+        ? draft
+        : retentionApplier == null
         ? await ref
               .read(qsoIntakeServiceProvider)
               .applyRecognitionRetention(draft)
@@ -1724,9 +1841,116 @@ class _CapturedSegmentAudio {
 }
 
 class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
+  final Map<String, Future<QsoDraft?>> _processing = {};
+
   @override
   Future<List<QsoDraft>> build() {
     return ref.watch(qsoRepositoryProvider).listQsos();
+  }
+
+  Future<void> discardInterruptedRecording(QsoDraft draft) async {
+    final artifacts = ref.read(qsoArtifactServiceProvider);
+    final path = draft.audioPath;
+    final trash = path == null
+        ? const <MapEntry<String, String>>[]
+        : await artifacts.trashOwnedAudioFileIfExists(path);
+    try {
+      if (!await ref.read(qsoRepositoryProvider).discardInterrupted(draft)) {
+        throw StateError('recording_changed');
+      }
+    } catch (_) {
+      await artifacts.restoreFromTrash(trash);
+      rethrow;
+    }
+    ref.read(qsoSessionProvider.notifier).remove(draft.id!);
+    for (final entry in trash) {
+      await artifacts.deleteOwnedAudioFileIfExists(entry.key);
+    }
+    await refresh();
+    ref.invalidate(localDataSummaryProvider);
+  }
+
+  Future<QsoDraft?> processRecording(String id) => _processing.putIfAbsent(
+    id,
+    () => _processRecording(id).whenComplete(() {
+      _processing.remove(id);
+    }),
+  );
+
+  Future<QsoDraft?> _processRecording(String id) async {
+    final repository = ref.read(qsoRepositoryProvider);
+    final before = await repository.findQso(id);
+    if (before == null ||
+        before.recordingStatus == null ||
+        before.recordingStatus == RecordingStatus.capturing ||
+        before.audioPath == null) {
+      return before;
+    }
+    final intake = ref.read(qsoIntakeServiceProvider);
+    QsoDraft result;
+    try {
+      final transcript = before.rawTranscript?.trim();
+      if (transcript != null && transcript.isNotEmpty) {
+        result = await intake.reviewDraftFromText(
+          buildQsoStructuringInput(
+            transcript,
+            ownCallsign: ref.read(callsignProvider),
+            ownQth: ref.read(qthProvider),
+          ),
+          dateTime: before.dateTime.value,
+          audioPath: before.audioPath,
+          retainUntilSaved: true,
+        );
+        result = result.copyWith(
+          rawTranscript: before.rawTranscript,
+          transcriptSegments: before.transcriptSegments,
+        );
+      } else {
+        result = await intake.reviewDraftFromAudio(
+          audioPath: before.audioPath!,
+          startedAt: before.dateTime.value,
+          retainUntilSaved: true,
+        );
+      }
+    } catch (_) {
+      result = before.copyWith(errorMessage: 'recording_processing_failed');
+    }
+    final succeeded =
+        result.errorMessage == null &&
+        result.rawTranscript?.trim().isNotEmpty == true;
+    final merged = _mergeStructuredFields(before, result).copyWith(
+      status: LogStatus.needsReview,
+      rawTranscript: result.rawTranscript,
+      transcriptSegments: result.transcriptSegments,
+      recordingStatus: RecordingStatus.failed,
+      clearRecordingStatus: succeeded,
+    );
+    if (await repository.replaceRecording(before, merged) && succeeded) {
+      await applySavedRecognitionRetention(id);
+    }
+    await refresh();
+    ref.invalidate(localDataSummaryProvider);
+    return repository.findQso(id);
+  }
+
+  Future<void> applySavedRecognitionRetention(String id) async {
+    final repository = ref.read(qsoRepositoryProvider);
+    final draft = await repository.findQso(id);
+    if (draft == null ||
+        draft.audioPath == null ||
+        draft.recordingStatus != null) {
+      return;
+    }
+    try {
+      final retained = await ref
+          .read(qsoIntakeServiceProvider)
+          .applyRecognitionRetention(draft);
+      if (retained.audioPath == null) {
+        await repository.clearAudioPath(id, expectedPath: draft.audioPath);
+      }
+    } catch (_) {
+      // The transcript and recording are already committed and remain reviewable.
+    }
   }
 
   Future<void> refresh([QsoQuery query = const QsoQuery()]) async {
@@ -1808,10 +2032,13 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     required String? qsoId,
     required String path,
     required List<MapEntry<String, String>> trashFiles,
+    RecordingStatus? recordingStatus,
   }) async {
     await ref.read(qsoArtifactServiceProvider).restoreFromTrash(trashFiles);
     if (qsoId != null) {
-      await ref.read(qsoRepositoryProvider).setAudioPath(qsoId, path);
+      await ref
+          .read(qsoRepositoryProvider)
+          .setAudioPath(qsoId, path, recordingStatus: recordingStatus);
       await refresh();
     }
     ref.invalidate(localDataSummaryProvider);

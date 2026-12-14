@@ -15,6 +15,15 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private data class BackupTransfer(
+        val file: File,
+        val exporting: Boolean,
+        val limit: Long,
+        val result: MethodChannel.Result,
+    )
+
+    private val backupRequest = 2042
+    private var backupTransfer: BackupTransfer? = null
     private var player: MediaPlayer? = null
     private var pendingPlayResult: MethodChannel.Result? = null
     private val playbackHandler = Handler(Looper.getMainLooper())
@@ -47,6 +56,38 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/local_backup")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "save", "open" -> {
+                        val path = call.argument<String>("path")
+                        val limit = call.argument<Number>("limit")?.toLong()
+                        val file = path?.let { File(it).canonicalFile }
+                        if (file == null || limit == null || limit <= 0 ||
+                            !file.path.startsWith(cacheDir.canonicalPath + File.separator) ||
+                            backupTransfer != null
+                        ) {
+                            result.error("backup_request", null, null)
+                            return@setMethodCallHandler
+                        }
+                        val exporting = call.method == "save"
+                        val intent = Intent(if (exporting) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                            type = if (exporting) "application/octet-stream" else "*/*"
+                            if (exporting) putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+                        }
+                        backupTransfer = BackupTransfer(file, exporting, limit, result)
+                        try {
+                            startActivityForResult(intent, backupRequest)
+                        } catch (_: ActivityNotFoundException) {
+                            backupTransfer = null
+                            result.error("backup_picker", null, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "qso_scribe/app_update",
@@ -56,6 +97,49 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != backupRequest) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val transfer = backupTransfer ?: return
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            backupTransfer = null
+            transfer.result.success(false)
+            return
+        }
+        Thread {
+            val completed = try {
+                val input = if (transfer.exporting) transfer.file.inputStream() else
+                    requireNotNull(contentResolver.openInputStream(uri))
+                input.use { source ->
+                    val output = if (transfer.exporting) requireNotNull(contentResolver.openOutputStream(uri, "w")) else
+                        transfer.file.outputStream()
+                    output.use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            check(total <= transfer.limit)
+                            destination.write(buffer, 0, count)
+                        }
+                    }
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+            runOnUiThread {
+                backupTransfer = null
+                if (completed) transfer.result.success(true)
+                else transfer.result.error("backup_transfer", null, null)
+            }
+        }.start()
     }
 
     override fun onDestroy() {

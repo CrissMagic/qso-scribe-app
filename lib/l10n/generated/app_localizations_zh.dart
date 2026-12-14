@@ -1196,4 +1196,135 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get logLoadFailed => '无法加载 QSO 日志。';
+
+  @override
+  String get manualQso => '手工录入 QSO';
+
+  @override
+  String get manualRequiredFields => '填写必填字段后可确认，也可先保存为待确认。';
+
+  @override
+  String get skipSetup => '跳过设置';
+
+  @override
+  String get invalidManualCallsign => '请输入字母和数字，便携呼号可用 /。';
+
+  @override
+  String get recordLocally => '仅本地录音';
+
+  @override
+  String get recordLocallyDetail => '保存音频，稍后复核或手动转写。';
+
+  @override
+  String get recordingLocalFallback => '实时转写暂不可用。本次录音将保留在此设备上。';
+
+  @override
+  String get recordingStorageError => '无法完成录音保存。请重新打开应用，查看是否有可恢复的音频。';
+
+  @override
+  String get interruptedRecording => '录音曾中断。可以播放或处理已找回的音频。';
+
+  @override
+  String get interruptedNoAudio => '录音曾中断，未找到可播放的音频。可以在此手工补全通联信息。';
+
+  @override
+  String get interruptedRecordingShort => '录音曾中断';
+
+  @override
+  String get discardInterruptedRecording => '丢弃中断的录音';
+
+  @override
+  String get discardInterruptedRecordingConfirm => '删除本次录音、转写及未确认的 QSO 草稿吗？';
+
+  @override
+  String get discardInterruptedRecordingFailed => '无法丢弃该录音。请重新打开记录后重试。';
+
+  @override
+  String get recordingsRecovered => '已在日志中找到中断的录音记录，可打开复核。';
+
+  @override
+  String get recordingPending => '录音已保存在本机。可以手工复核，也可以交给所配置的 AI 服务处理。';
+
+  @override
+  String get recordingPendingShort => '音频待处理';
+
+  @override
+  String get recordingProcessingFailed => '处理未完成。请检查网络和 AI 设置，再试一次。';
+
+  @override
+  String get recordingProcessingFailedShort => '处理失败';
+
+  @override
+  String get processRecording => '处理录音';
+
+  @override
+  String get processRecordingConsent =>
+      '所配置的 AI 服务可能收到音频、转写文本和电台资料。处理遵循当前的录音保留设置。';
+
+  @override
+  String get saveBeforeProcessing => '保存修改并重新打开此日志后，即可处理录音。';
+
+  @override
+  String get localBackup => '本地备份与恢复';
+
+  @override
+  String get localBackupSubtitle => '备份日志、转写、保留的音频与偏好';
+
+  @override
+  String get backupScope =>
+      '备份包含日志与草稿、转写、QRZ 上传状态、导入历史、保留的音频，以及电台和应用偏好。单个备份上限为 1 GB。';
+
+  @override
+  String get backupPrivacy =>
+      '备份未加密，可能包含录音与个人资料，请存放在私密位置。备份不包含 API 密钥、供应商连接和模型配置。';
+
+  @override
+  String get backupPreview => '备份预览';
+
+  @override
+  String backupContents(int logs, int segments, int audio) {
+    return '日志与草稿 $logs 条 · 转写片段 $segments 段 · 音频 $audio 个';
+  }
+
+  @override
+  String backupDuplicates(int count) {
+    return '已有记录将保留。此备份中有 $count 个日志 ID 已存在。';
+  }
+
+  @override
+  String backupMissingAudio(int count) {
+    return '制作备份时有 $count 处音频引用无法读取。';
+  }
+
+  @override
+  String get backupRestoreSettings => '补全默认偏好';
+
+  @override
+  String get backupRestoreSettingsDetail => '当前仍为默认值的偏好可从备份补全。';
+
+  @override
+  String get backupCreate => '创建备份';
+
+  @override
+  String get backupChoose => '选择备份文件';
+
+  @override
+  String get backupConfirmRestore => '确认恢复';
+
+  @override
+  String get backupSaved => '备份已保存。';
+
+  @override
+  String get backupWriteFailed => '无法保存备份。请检查存储空间后重试。';
+
+  @override
+  String get backupInvalid => '无法验证备份。请选择受支持、完整且小于 1 GB 的备份文件。';
+
+  @override
+  String backupRestored(int added, int skipped) {
+    return '已恢复 $added 条日志，跳过 $skipped 条已有日志。';
+  }
+
+  @override
+  String get backupRestoreFailed => '恢复未完成。已有日志已保留。';
 }
