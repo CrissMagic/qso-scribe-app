@@ -401,7 +401,9 @@ class _StationProgress extends ConsumerWidget {
                           RecordingStatus.finishingRealtime =>
                             l10n.stationProcessing,
                           RecordingStatus.failed =>
-                            l10n.recordingProcessingFailed,
+                            draft.errorMessage?.startsWith('local_asr_') == true
+                                ? _errorLabel(context, draft.errorMessage!)
+                                : l10n.recordingProcessingFailed,
                           RecordingStatus.pending => l10n.stationLocal,
                           _ => _statusLabel(context, draft.status),
                         },

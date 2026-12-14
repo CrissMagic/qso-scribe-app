@@ -62,7 +62,7 @@ void main() {
     mode: const QsoField(value: ''),
     sentRst: const QsoField(value: ''),
     receivedRst: const QsoField(value: ''),
-    status: LogStatus.needsReview,
+    status: path == 'second.wav' ? LogStatus.failed : LogStatus.needsReview,
     audioPath: path,
     recordingStatus: state,
   );
@@ -129,6 +129,7 @@ void main() {
       ]);
       final saved = (await retry)!;
       expect(saved.recordingStatus, isNull);
+      expect(saved.status, LogStatus.needsReview);
       expect(saved.errorMessage, isNull);
       expect(saved.locallyTranscribed, isTrue);
       expect(saved.audioPath, 'second.wav');

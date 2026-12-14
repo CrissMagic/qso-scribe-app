@@ -825,6 +825,8 @@ Future<void> _handleCompletedQso(
 ) async {
   var saving = false;
   String? saveError;
+  final local =
+      ref.read(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
   final reviewNow = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -851,6 +853,8 @@ Future<void> _handleCompletedQso(
                     child: Text(
                       draft.recordingStatus == RecordingStatus.failed
                           ? dialogContext.l10n.recordingProcessingFailed
+                          : local
+                          ? dialogContext.l10n.localAsrPending
                           : dialogContext.l10n.recordingPending,
                     ),
                   ),
@@ -3756,7 +3760,12 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               if (pending)
                 Text(
                   _baseDraft.recordingStatus == RecordingStatus.failed
-                      ? l10n.recordingProcessingFailed
+                      ? local
+                            ? _errorLabel(
+                                context,
+                                _baseDraft.errorMessage ?? 'local_asr_failed',
+                              )
+                            : l10n.recordingProcessingFailed
                       : local
                       ? l10n.localAsrPending
                       : l10n.recordingPending,
@@ -3855,7 +3864,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
             ),
           ],
           if (status != LogStatus.failed &&
-              _baseDraft.errorMessage != null) ...[
+              _baseDraft.errorMessage != null &&
+              !(local &&
+                  _baseDraft.recordingStatus == RecordingStatus.failed)) ...[
             const SizedBox(height: 12),
             _PlaceholderCard(
               title: l10n.needsReview,

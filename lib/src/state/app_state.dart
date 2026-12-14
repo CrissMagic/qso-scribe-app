@@ -2016,6 +2016,8 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
       transcriptSegments: result.transcriptSegments,
       recordingStatus: RecordingStatus.failed,
       clearRecordingStatus: succeeded,
+      errorMessage: result.errorMessage,
+      clearErrorMessage: succeeded,
     );
     if (await repository.replaceRecording(before, merged) && succeeded) {
       await applySavedRecognitionRetention(id);
@@ -2045,6 +2047,9 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
                 .join('\n');
       if (text.trim().isEmpty) throw PlatformException(code: 'local_asr_empty');
       result = before.copyWith(
+        status: before.status == LogStatus.failed
+            ? LogStatus.needsReview
+            : before.status,
         rawTranscript: text,
         locallyTranscribed: existing.isEmpty || before.locallyTranscribed,
         transcriptSegments: segments,
