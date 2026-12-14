@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,7 @@ part 'import_screen.dart';
 part 'local_backup_screen.dart';
 part 'model_settings_screens.dart';
 part 'station_session_screen.dart';
+part 'qso_cockpit.dart';
 
 extension L10nX on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -398,6 +400,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   late final TabController _tabController;
   late int _activeTabIndex;
   bool _finalizing = false;
+  bool _localOnly = false;
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<void>? _interruptions;
 
@@ -537,6 +540,32 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
         title: Text(l10n.appTitle),
         actions: [
           IconButton(
+            tooltip: l10n.cockpitTitle,
+            onPressed: () => _openCockpit(
+              context,
+              QsoCockpit(
+                mode: _activeTabIndex == 0
+                    ? TranscriptionMode.afterQso
+                    : TranscriptionMode.streaming,
+                localOnly: _activeTabIndex == 0 && _localOnly,
+                onStart: () async {
+                  await ref
+                      .read(qsoCaptureProvider.notifier)
+                      .startRecordingQso(
+                        mode: _activeTabIndex == 0
+                            ? TranscriptionMode.afterQso
+                            : TranscriptionMode.streaming,
+                        localOnly: _activeTabIndex == 0 && _localOnly,
+                      );
+                },
+                onStop: () => _finalize(
+                  ref.read(qsoCaptureProvider.notifier).finishRecordedQso,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.fullscreen),
+          ),
+          IconButton(
             tooltip: l10n.stationMode,
             onPressed:
                 session.isRecording || session.isProcessing || _finalizing
@@ -573,6 +602,8 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
             capture: capture,
             onFinalize: _finalize,
             finalizing: _finalizing,
+            localOnly: _localOnly,
+            onLocalOnly: (value) => setState(() => _localOnly = value),
           ),
           _StreamingTab(
             session: session,
@@ -613,33 +644,27 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   }
 }
 
-class _AfterQsoTab extends ConsumerStatefulWidget {
+class _AfterQsoTab extends ConsumerWidget {
   const _AfterQsoTab({
     required this.session,
     required this.capture,
     required this.onFinalize,
     required this.finalizing,
+    required this.localOnly,
+    required this.onLocalOnly,
   });
 
   final RecordingSessionState session;
   final QsoCaptureState capture;
   final Future<void> Function(Future<QsoDraft?> Function()) onFinalize;
   final bool finalizing;
+  final bool localOnly;
+  final ValueChanged<bool> onLocalOnly;
 
   @override
-  ConsumerState<_AfterQsoTab> createState() => _AfterQsoTabState();
-}
-
-class _AfterQsoTabState extends ConsumerState<_AfterQsoTab> {
-  bool _localOnly = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final sessionQsos = ref.watch(qsoSessionProvider);
-    final session = widget.session;
-    final capture = widget.capture;
-    final finalizing = widget.finalizing;
     return Scaffold(
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -650,10 +675,10 @@ class _AfterQsoTabState extends ConsumerState<_AfterQsoTab> {
             title: Text(l10n.recordLocally),
             subtitle: Text(l10n.recordLocallyDetail),
             contentPadding: EdgeInsets.zero,
-            value: _localOnly,
+            value: localOnly,
             onChanged: session.isRecording || session.isProcessing || finalizing
                 ? null
-                : (value) => setState(() => _localOnly = value),
+                : onLocalOnly,
           ),
           if (session.errorMessage != null) ...[
             const SizedBox(height: 8),
@@ -678,11 +703,10 @@ class _AfterQsoTabState extends ConsumerState<_AfterQsoTab> {
       bottomNavigationBar: _RecordControls(
         session: session,
         mode: TranscriptionMode.afterQso,
-        localOnly: _localOnly,
+        localOnly: localOnly,
         finalizing: finalizing,
-        onStopped: () => widget.onFinalize(
-          ref.read(qsoCaptureProvider.notifier).finishRecordedQso,
-        ),
+        onStopped: () =>
+            onFinalize(ref.read(qsoCaptureProvider.notifier).finishRecordedQso),
       ),
     );
   }

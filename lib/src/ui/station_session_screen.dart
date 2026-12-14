@@ -53,6 +53,7 @@ class _StationSessionBody extends ConsumerStatefulWidget {
 class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
   StationParameters _parameters = const StationParameters();
   bool _cloud = false;
+  bool? _realtime;
   bool _busy = false;
 
   Future<void> _run(Future<void> Function() operation) async {
@@ -94,6 +95,21 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   )
                 else if (!sessions.hasValue)
                   const LinearProgressIndicator(),
+                OutlinedButton.icon(
+                  onPressed: disabled || !sessions.hasValue
+                      ? null
+                      : () => _openCockpit(
+                          context,
+                          QsoCockpit(
+                            stationMode: true,
+                            stationParameters: parameters,
+                            allowCloud: active?.allowCloud ?? _cloud,
+                            realtime: _realtime,
+                          ),
+                        ),
+                  icon: const Icon(Icons.fullscreen),
+                  label: Text(l10n.cockpitTitle),
+                ),
                 _StatusPanel(session: recorder, finalizing: false),
                 if (recording) ...[
                   const SizedBox(height: AppLayout.groupGap),
@@ -156,6 +172,16 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                       label: Text(l10n.stationEnd),
                     ),
                 ],
+                if (!recording && (active?.allowCloud ?? _cloud))
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.cockpitStationLive),
+                    subtitle: Text(l10n.cockpitStationLiveDetail),
+                    value: _realtime ?? capture.usesRealtime(active?.id),
+                    onChanged: disabled
+                        ? null
+                        : (value) => setState(() => _realtime = value),
+                  ),
                 if (!recording) ...[
                   for (final previous
                       in sessions.value ?? const <StationSession>[])
@@ -208,7 +234,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                                     .read(stationRepositoryProvider)
                                     .start(parameters, allowCloud: _cloud);
                             ref.invalidate(stationSessionsProvider);
-                            await capture.start(target);
+                            await capture.start(target, realtime: _realtime);
                           }
                         }),
                   icon: Icon(recording ? Icons.skip_next : Icons.mic),
@@ -229,6 +255,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
   }
 
   Future<void> _end(StationSession station) => _run(() async {
+    if (!await _confirmStationEnd(context) || !mounted) return;
     await ref.read(stationCaptureProvider.notifier).end(station);
     if (!mounted) return;
     setState(() => _parameters = station.parameters);
@@ -362,6 +389,8 @@ class _StationProgress extends ConsumerWidget {
                       else
                         switch (draft.recordingStatus) {
                           RecordingStatus.queued => l10n.stationQueued,
+                          RecordingStatus.finishingRealtime =>
+                            l10n.stationProcessing,
                           RecordingStatus.failed =>
                             l10n.recordingProcessingFailed,
                           RecordingStatus.pending => l10n.stationLocal,
@@ -372,7 +401,9 @@ class _StationProgress extends ConsumerWidget {
                   onTap:
                       recording ||
                           draft.id == processing ||
-                          draft.recordingStatus == RecordingStatus.queued
+                          draft.recordingStatus == RecordingStatus.queued ||
+                          draft.recordingStatus ==
+                              RecordingStatus.finishingRealtime
                       ? null
                       : () async {
                           final current = await ref
@@ -389,6 +420,8 @@ class _StationProgress extends ConsumerWidget {
                       !recording &&
                           draft.id != processing &&
                           draft.recordingStatus != RecordingStatus.queued &&
+                          draft.recordingStatus !=
+                              RecordingStatus.finishingRealtime &&
                           ![
                             LogStatus.confirmed,
                             LogStatus.exported,

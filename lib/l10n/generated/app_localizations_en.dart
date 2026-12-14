@@ -9,6 +9,84 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get cockpitTitle => 'Full-screen QSO';
+
+  @override
+  String get cockpitExit => 'Exit full screen';
+
+  @override
+  String get cockpitDay => 'Switch to daylight';
+
+  @override
+  String get cockpitNight => 'Switch to night';
+
+  @override
+  String get cockpitSession => 'Station overview';
+
+  @override
+  String get cockpitRecent => 'Recent contacts';
+
+  @override
+  String get cockpitFinishSegment => 'Finish segment';
+
+  @override
+  String get cockpitEndQuestion => 'End this station session?';
+
+  @override
+  String get cockpitEndDetail =>
+      'This stops the current recording and closes this session. Saved contacts remain available.';
+
+  @override
+  String get cockpitFollow => 'Following';
+
+  @override
+  String get cockpitLatest => 'Go to latest';
+
+  @override
+  String get cockpitPartial => 'Recognizing…';
+
+  @override
+  String get cockpitStable => 'Recognized';
+
+  @override
+  String get cockpitConnecting => 'Connecting for live transcription…';
+
+  @override
+  String get cockpitUnavailable =>
+      'Live transcription is unavailable. Check the model and network.';
+
+  @override
+  String get cockpitStationLive => 'Transcribe during this session';
+
+  @override
+  String get cockpitStationLiveDetail =>
+      'Send audio to the configured real-time model while recording. This may use data and incur charges.';
+
+  @override
+  String get cockpitListening => 'Listening for speech…';
+
+  @override
+  String get cockpitNoInput => 'No microphone data yet';
+
+  @override
+  String get cockpitUnknownSpeaker => 'Unidentified speaker';
+
+  @override
+  String get cockpitSelf => 'My station';
+
+  @override
+  String get cockpitOther => 'Other station';
+
+  @override
+  String get cockpitArchive => 'Segment transcript';
+
+  @override
+  String get cockpitSessionTime => 'Session time';
+
+  @override
+  String get cockpitTime => 'Segment time';
+
+  @override
   String get stationPracticeConfirm => 'Confirm example';
 
   @override

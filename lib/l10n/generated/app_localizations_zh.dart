@@ -9,6 +9,81 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get cockpitTitle => '全屏通联';
+
+  @override
+  String get cockpitExit => '退出全屏';
+
+  @override
+  String get cockpitDay => '切换日间';
+
+  @override
+  String get cockpitNight => '切换夜间';
+
+  @override
+  String get cockpitSession => '整场概况';
+
+  @override
+  String get cockpitRecent => '最近记录';
+
+  @override
+  String get cockpitFinishSegment => '结束本段';
+
+  @override
+  String get cockpitEndQuestion => '结束本场？';
+
+  @override
+  String get cockpitEndDetail => '当前录音将停止，本场将结束。已保存的通联仍可复核。';
+
+  @override
+  String get cockpitFollow => '跟随中';
+
+  @override
+  String get cockpitLatest => '回到最新';
+
+  @override
+  String get cockpitPartial => '正在识别…';
+
+  @override
+  String get cockpitStable => '已识别';
+
+  @override
+  String get cockpitConnecting => '正在连接实时转写…';
+
+  @override
+  String get cockpitUnavailable => '实时转写不可用，请检查模型和网络。';
+
+  @override
+  String get cockpitStationLive => '本场使用实时转写';
+
+  @override
+  String get cockpitStationLiveDetail => '录音时向已配置的实时模型发送音频，可能消耗流量并产生费用。';
+
+  @override
+  String get cockpitListening => '正在等待语音…';
+
+  @override
+  String get cockpitNoInput => '暂未收到麦克风数据';
+
+  @override
+  String get cockpitUnknownSpeaker => '说话方未确认';
+
+  @override
+  String get cockpitSelf => '我方';
+
+  @override
+  String get cockpitOther => '对方';
+
+  @override
+  String get cockpitArchive => '分段转写';
+
+  @override
+  String get cockpitSessionTime => '整场用时';
+
+  @override
+  String get cockpitTime => '本段计时';
+
+  @override
   String get stationPracticeConfirm => '确认示例';
 
   @override

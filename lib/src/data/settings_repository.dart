@@ -114,6 +114,12 @@ class SettingsRepository {
   Future<void> saveStationKeepAwake(bool enabled) =>
       _saveSetting('stationKeepAwake', enabled.toString());
 
+  Future<bool> loadCockpitDaylight() async =>
+      (await _loadSettingsMap())['cockpitDaylight'] == 'true';
+
+  Future<void> saveCockpitDaylight(bool enabled) =>
+      _saveSetting('cockpitDaylight', enabled.toString());
+
   Future<Map<String, String>> _loadSettingsMap() async {
     final db = await _database.instance;
     final rows = await db.query('app_settings');

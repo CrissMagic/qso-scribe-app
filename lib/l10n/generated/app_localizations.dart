@@ -98,6 +98,156 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @cockpitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-screen QSO'**
+  String get cockpitTitle;
+
+  /// No description provided for @cockpitExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit full screen'**
+  String get cockpitExit;
+
+  /// No description provided for @cockpitDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to daylight'**
+  String get cockpitDay;
+
+  /// No description provided for @cockpitNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to night'**
+  String get cockpitNight;
+
+  /// No description provided for @cockpitSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Station overview'**
+  String get cockpitSession;
+
+  /// No description provided for @cockpitRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent contacts'**
+  String get cockpitRecent;
+
+  /// No description provided for @cockpitFinishSegment.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish segment'**
+  String get cockpitFinishSegment;
+
+  /// No description provided for @cockpitEndQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'End this station session?'**
+  String get cockpitEndQuestion;
+
+  /// No description provided for @cockpitEndDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops the current recording and closes this session. Saved contacts remain available.'**
+  String get cockpitEndDetail;
+
+  /// No description provided for @cockpitFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Following'**
+  String get cockpitFollow;
+
+  /// No description provided for @cockpitLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to latest'**
+  String get cockpitLatest;
+
+  /// No description provided for @cockpitPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizing…'**
+  String get cockpitPartial;
+
+  /// No description provided for @cockpitStable.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognized'**
+  String get cockpitStable;
+
+  /// No description provided for @cockpitConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting for live transcription…'**
+  String get cockpitConnecting;
+
+  /// No description provided for @cockpitUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Live transcription is unavailable. Check the model and network.'**
+  String get cockpitUnavailable;
+
+  /// No description provided for @cockpitStationLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe during this session'**
+  String get cockpitStationLive;
+
+  /// No description provided for @cockpitStationLiveDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Send audio to the configured real-time model while recording. This may use data and incur charges.'**
+  String get cockpitStationLiveDetail;
+
+  /// No description provided for @cockpitListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening for speech…'**
+  String get cockpitListening;
+
+  /// No description provided for @cockpitNoInput.
+  ///
+  /// In en, this message translates to:
+  /// **'No microphone data yet'**
+  String get cockpitNoInput;
+
+  /// No description provided for @cockpitUnknownSpeaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Unidentified speaker'**
+  String get cockpitUnknownSpeaker;
+
+  /// No description provided for @cockpitSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'My station'**
+  String get cockpitSelf;
+
+  /// No description provided for @cockpitOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station'**
+  String get cockpitOther;
+
+  /// No description provided for @cockpitArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Segment transcript'**
+  String get cockpitArchive;
+
+  /// No description provided for @cockpitSessionTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Session time'**
+  String get cockpitSessionTime;
+
+  /// No description provided for @cockpitTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Segment time'**
+  String get cockpitTime;
+
   /// No description provided for @stationPracticeConfirm.
   ///
   /// In en, this message translates to:
