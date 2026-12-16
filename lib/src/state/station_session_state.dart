@@ -75,7 +75,20 @@ class StationQueue extends Notifier<String?> {
   bool _requested = false;
 
   @override
-  String? build() => null;
+  String? build() {
+    ref.listen(cloudNetworkStatusProvider, (_, next) {
+      if (next.hasValue) unawaited(drain().catchError((Object _) {}));
+    });
+    ref.listen(cloudBackfillPolicyProvider, (_, next) {
+      if (next.hasValue) unawaited(drain().catchError((Object _) {}));
+    });
+    ref.listen(transcriptionModeProvider, (_, next) {
+      if (next != TranscriptionMode.localAfterQso) {
+        unawaited(drain().catchError((Object _) {}));
+      }
+    });
+    return null;
+  }
 
   Future<void> drain() {
     _requested = true;
@@ -83,23 +96,28 @@ class StationQueue extends Notifier<String?> {
   }
 
   Future<void> _drain() async {
+    await ref.read(recordingRecoveryProvider.future);
     final repository = ref.read(qsoRepositoryProvider);
     final log = ref.read(qsoLogProvider.notifier);
     try {
-      while (true) {
+      while (ref.mounted) {
         _requested = false;
         final id = await repository.firstQueuedStationRecording();
+        if (!ref.mounted) return;
         if (id == null) {
           if (_requested) continue;
           return;
         }
         state = id;
-        final processed = await log.processRecording(id);
-        // A concurrent operation changed the row. Avoid spinning on it.
-        if (processed?.recordingStatus == RecordingStatus.queued) return;
+        final processed = await log.processRecording(id, automatic: true);
+        // Wait for a new policy or connectivity event after a deferred request.
+        if (processed?.recordingStatus == RecordingStatus.queued &&
+            !_requested) {
+          return;
+        }
       }
     } finally {
-      state = null;
+      if (ref.mounted) state = null;
     }
   }
 }

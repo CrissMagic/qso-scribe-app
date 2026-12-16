@@ -68,6 +68,43 @@ Future<String> playableAudioPathFor(
   return target.path;
 }
 
+/// Reads the canonical PCM WAV used by local captures and PCM sidecars.
+/// Other encodings remain unmeasured instead of guessing from file size.
+Future<int?> measuredWavDurationMs(String path) async {
+  if (p.extension(path).toLowerCase() != '.wav') return null;
+  try {
+    final file = await File(path).open();
+    try {
+      final header = await file.read(44);
+      if (header.length != 44) return null;
+      final data = ByteData.sublistView(header);
+      final bytes = data.getUint32(40, Endian.little);
+      final rate = data.getUint32(24, Endian.little);
+      final channels = data.getUint16(22, Endian.little);
+      if (rate == 0 ||
+          channels == 0 ||
+          bytes == 0 ||
+          bytes % (channels * 2) != 0 ||
+          await file.length() != bytes + 44) {
+        return null;
+      }
+      final expected = wavHeader(
+        dataLength: bytes,
+        sampleRate: rate,
+        channels: channels,
+      );
+      for (var i = 0; i < header.length; i++) {
+        if (header[i] != expected[i]) return null;
+      }
+      return (bytes * 1000 / (rate * channels * 2)).ceil();
+    } finally {
+      await file.close();
+    }
+  } on FileSystemException {
+    return null;
+  }
+}
+
 /// Finalizes a recording written by this app. A killed process may leave a
 /// zero-sized data chunk or a partial PCM frame even when samples survived.
 Future<bool> finalizeCapturedWav(String path) async {

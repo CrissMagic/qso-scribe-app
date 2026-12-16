@@ -10,6 +10,7 @@ import 'package:qso_scribe_app/src/data/export_service.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/data/station_session_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/services/cloud_network.dart';
 import 'package:qso_scribe_app/src/services/local_speech_service.dart';
 import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
 import 'package:qso_scribe_app/src/services/qso_intake_service.dart';
@@ -336,6 +337,7 @@ void main() {
       ProviderContainer makeContainer() => ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
+          cloudNetworkProvider.overrideWithValue(const _ReachableNetwork()),
           qsoIntakeServiceProvider.overrideWithValue(
             QsoIntakeService(
               createDraftFromAudio: transcribe,
@@ -407,4 +409,11 @@ void main() {
       expect((await repository.findQso(id))!.callsign.value, 'K1EDIT');
     },
   );
+}
+
+class _ReachableNetwork extends CloudNetwork {
+  const _ReachableNetwork();
+
+  @override
+  Future<CloudNetworkStatus> current() async => CloudNetworkStatus.wifi;
 }

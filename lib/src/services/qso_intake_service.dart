@@ -1,4 +1,5 @@
 import '../domain/app_models.dart';
+import 'cloud_meter.dart';
 import 'qso_artifact_service.dart';
 import 'qso_processing_service.dart';
 
@@ -45,6 +46,8 @@ class QsoIntakeService {
         dateTime: dateTime,
         audioPath: audioPath,
       );
+    } on CloudProcessingDeferred {
+      rethrow;
     } catch (error) {
       draft = manualReviewDraft(
         audioPath: audioPath,

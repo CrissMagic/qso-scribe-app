@@ -1085,10 +1085,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transcriptionModelStreaming => '实时转写模型';
 
   @override
-  String get tokenUsage => 'Token 消耗';
+  String get tokenUsage => '云端用量';
 
   @override
-  String get tokenUsageDesc => '查看 AI 请求消耗记录';
+  String get tokenUsageDesc => '查看供应商用量、预算提醒和录音补处理';
 
   @override
   String get totalTokens => '总消耗';
@@ -1109,7 +1109,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noTokenRecords => '暂无消耗记录';
 
   @override
-  String get clearRecordsConfirm => '确认清除所有 Token 消耗记录？';
+  String get clearRecordsConfirm => '清空本机云端用量记录？预算进度将从后续记录重新累计。';
 
   @override
   String get taskTranscription => '录后转写';
@@ -1578,6 +1578,159 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupRestoreFailed => '恢复未完成。已有日志已保留。';
+
+  @override
+  String get usageEstimateNotice => '预估按公开标准价计算。折扣、免费额度、税费及应用外用量以供应商账单为准。';
+
+  @override
+  String get usageMonth => '本月';
+
+  @override
+  String get usageLastMonth => '上月';
+
+  @override
+  String get usageAllTime => '全部时间';
+
+  @override
+  String get usagePeriod => '统计周期（本地时间）';
+
+  @override
+  String get usageValueUnknown => '未知';
+
+  @override
+  String get usageNoData => '此周期没有云端调用记录。';
+
+  @override
+  String get usageCalls => '已记录调用';
+
+  @override
+  String get usageCallSummary => '每次 HTTP 请求尝试或实时连接计一次。历史记录只包含成功返回的调用。';
+
+  @override
+  String get usageDuration => '音频处理时长';
+
+  @override
+  String usagePartialDuration(String duration, String count) {
+    return '已计 $duration，另有 $count 次时长未知';
+  }
+
+  @override
+  String usageSeconds(String seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get usageEstimate => '预估费用';
+
+  @override
+  String usagePartialCost(String count) {
+    return '$count 次费用未知';
+  }
+
+  @override
+  String get usageAfterRecording => '录后转写';
+
+  @override
+  String get usageRealtime => '实时转写';
+
+  @override
+  String get usageBackfill => '录音补处理';
+
+  @override
+  String get usageStructure => 'QSO 结构化';
+
+  @override
+  String get usageAudioImport => '音频导入';
+
+  @override
+  String get usageConnectionCheck => '供应商连接测试';
+
+  @override
+  String get usageLegacy => '历史调用';
+
+  @override
+  String usageUnconfirmed(String count) {
+    return '$count 次失败或结果未确认';
+  }
+
+  @override
+  String usageRateMinute(String price) {
+    return '$price／音频分钟 · OpenAI 标准 API';
+  }
+
+  @override
+  String usageRateSecond(String price) {
+    return '$price／音频秒 · 阿里云百炼北京地域';
+  }
+
+  @override
+  String usageRateTokens(String input, String output) {
+    return '每百万文本 Token 输入 $input、输出 $output · OpenAI 标准 API 未缓存价';
+  }
+
+  @override
+  String get usageRateUnknown => '此模型或接入端点的计价依据未知。';
+
+  @override
+  String get usageRateSource => '查看官方计价';
+
+  @override
+  String get usageBudget => '每月预算提醒';
+
+  @override
+  String get usageBudgetEdit => '设置预算';
+
+  @override
+  String get usageBudgetHint => '可按币种设置限额，留空停用该币种提醒。本地日历月内，已知费用达到限额时，每种币只提醒一次。';
+
+  @override
+  String usageBudgetProgress(String spent, String limit) {
+    return '已估 $spent ／ 预算 $limit';
+  }
+
+  @override
+  String usageBudgetReached(String currencies) {
+    return '已知云端费用达到 $currencies 月预算。';
+  }
+
+  @override
+  String get usageBudgetInvalid => '输入大于零的金额，或留空。';
+
+  @override
+  String get usageBudgetNone => '尚未设置月预算。';
+
+  @override
+  String get usageWifiOnly => '仅在 Wi-Fi 下补处理';
+
+  @override
+  String get usageWifiDesc => '应用打开时，已授权的架台队列将在 Wi-Fi 可用后继续。手动补处理需在网络可用时重试。';
+
+  @override
+  String get usagePause => '暂停云端补处理';
+
+  @override
+  String get usagePauseDesc => '队列和原始音频保留在本机。恢复后继续已授权的补处理。';
+
+  @override
+  String get usageDeferred => '录音已保留。请检查网络和云端补处理设置后重试。';
+
+  @override
+  String get usageReadFailed => '无法读取云端用量，请重新打开此页。';
+
+  @override
+  String get usageSaveFailed => '设置保存失败，请重试。';
+
+  @override
+  String get usageNetworkWifi => '当前网络为 Wi-Fi';
+
+  @override
+  String get usageNetworkOther => '当前网络为有线、移动网络或 VPN';
+
+  @override
+  String get usageNetworkOffline => '当前网络已断开';
+
+  @override
+  String get usageNetworkUnknown => '当前网络状态未确认';
 
   @override
   String get localAsrTab => '本地录后';

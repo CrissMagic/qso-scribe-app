@@ -398,6 +398,7 @@ class _StationProgress extends ConsumerWidget {
                       else
                         switch (draft.recordingStatus) {
                           RecordingStatus.queued => l10n.stationQueued,
+                          RecordingStatus.processingCloud => l10n.processing,
                           RecordingStatus.finishingRealtime =>
                             l10n.stationProcessing,
                           RecordingStatus.failed =>
@@ -413,6 +414,8 @@ class _StationProgress extends ConsumerWidget {
                       recording ||
                           draft.id == processing ||
                           draft.recordingStatus == RecordingStatus.queued ||
+                          draft.recordingStatus ==
+                              RecordingStatus.processingCloud ||
                           draft.recordingStatus ==
                               RecordingStatus.finishingRealtime
                       ? null
@@ -431,6 +434,8 @@ class _StationProgress extends ConsumerWidget {
                       !recording &&
                           draft.id != processing &&
                           draft.recordingStatus != RecordingStatus.queued &&
+                          draft.recordingStatus !=
+                              RecordingStatus.processingCloud &&
                           draft.recordingStatus !=
                               RecordingStatus.finishingRealtime &&
                           ![

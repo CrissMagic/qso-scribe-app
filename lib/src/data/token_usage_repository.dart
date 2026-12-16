@@ -18,11 +18,16 @@ class TokenUsageRepository {
     required String model,
     required String taskType,
     required TokenUsage? usage,
+    String? id,
+    DateTime? createdAt,
+    int? audioMs,
+    CloudUsageOutcome? outcome,
+    String? priceScope,
   }) async {
     final db = await _database.instance;
-    final now = DateTime.now().toUtc().toIso8601String();
+    final now = (createdAt ?? DateTime.now()).toUtc().toIso8601String();
     await db.insert('token_usage', {
-      'id': newLocalId('tu'),
+      'id': id ?? newLocalId('tu'),
       'created_at': now,
       'provider': provider,
       'model': model,
@@ -30,7 +35,31 @@ class TokenUsageRepository {
       'prompt_tokens': usage?.promptTokens,
       'completion_tokens': usage?.completionTokens,
       'total_tokens': usage?.totalTokens,
+      'audio_ms': audioMs,
+      'outcome': outcome?.name,
+      'price_scope': priceScope,
     });
+  }
+
+  Future<void> completeRecord(
+    String id, {
+    required CloudUsageOutcome outcome,
+    required TokenUsage? usage,
+    required int? audioMs,
+  }) async {
+    final db = await _database.instance;
+    await db.update(
+      'token_usage',
+      {
+        'outcome': outcome.name,
+        'audio_ms': audioMs,
+        'prompt_tokens': usage?.promptTokens,
+        'completion_tokens': usage?.completionTokens,
+        'total_tokens': usage?.totalTokens,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> clearAll() async {
@@ -48,6 +77,11 @@ class TokenUsageRepository {
       promptTokens: row['prompt_tokens'] as int?,
       completionTokens: row['completion_tokens'] as int?,
       totalTokens: row['total_tokens'] as int?,
+      audioMs: row['audio_ms'] as int?,
+      outcome: CloudUsageOutcome.values
+          .where((value) => value.name == row['outcome'])
+          .firstOrNull,
+      priceScope: row['price_scope'] as String?,
     );
   }
 }

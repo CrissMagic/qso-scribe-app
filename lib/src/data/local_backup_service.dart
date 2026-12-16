@@ -162,6 +162,7 @@ class LocalBackupService {
       if (row['audio_path'] == null) {
         row['recording_status'] = null;
       } else if (row['recording_status'] == RecordingStatus.queued.name ||
+          row['recording_status'] == RecordingStatus.processingCloud.name ||
           row['recording_status'] == RecordingStatus.finishingRealtime.name) {
         row['recording_status'] = RecordingStatus.pending.name;
       }
@@ -369,6 +370,7 @@ class LocalBackupService {
                   qso.recordingStatus == RecordingStatus.capturing ||
                   qso.recordingStatus == RecordingStatus.finishingRealtime ||
                   qso.recordingStatus == RecordingStatus.queued ||
+                  qso.recordingStatus == RecordingStatus.processingCloud ||
                   qso.audioPath == null)) ||
           (qso.audioPath != null && !audio.containsKey(qso.audioPath))) {
         throw const FormatException('backup_qso');

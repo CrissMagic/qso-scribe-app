@@ -9,6 +9,7 @@ import '../data/token_usage_repository.dart';
 import '../domain/app_models.dart';
 import '../domain/provider_catalog.dart';
 import 'ai_provider_clients.dart';
+import 'cloud_meter.dart';
 import 'heuristic_qso_structuring_service.dart';
 
 String normalizeCallsign(String value) =>
@@ -174,22 +175,25 @@ class QsoProcessingService {
     required TokenUsageRepository tokenUsageRepository,
     required Future<AppSettings> Function() loadSettings,
     http.Client? httpClient,
+    CloudMeter? meter,
   }) : _providerRepository = providerRepository,
        _modelAssignmentRepository = modelAssignmentRepository,
        _modelRepository = modelRepository,
        _heuristicStructuringService = heuristicStructuringService,
-       _tokenUsageRepository = tokenUsageRepository,
        _loadSettings = loadSettings,
        _httpClient = httpClient ?? http.Client() {
-    _asrClient = ProviderAsrClient(_httpClient);
-    _structuringClient = ProviderStructuringClient(_httpClient);
+    final usageMeter = meter ?? CloudMeter(tokenUsageRepository);
+    _asrClient = ProviderAsrClient(_httpClient, meter: usageMeter);
+    _structuringClient = ProviderStructuringClient(
+      _httpClient,
+      meter: usageMeter,
+    );
   }
 
   final ProviderRepository _providerRepository;
   final ModelAssignmentRepository _modelAssignmentRepository;
   final ModelRepository _modelRepository;
   final HeuristicQsoStructuringService _heuristicStructuringService;
-  final TokenUsageRepository _tokenUsageRepository;
   final Future<AppSettings> Function() _loadSettings;
   final http.Client _httpClient;
   late final ProviderAsrClient _asrClient;
@@ -227,6 +231,7 @@ class QsoProcessingService {
       audioPath,
       contextualHotWords: callsignIdentities(settings.callsign),
     );
+    await RecordingCloudContext.current?.saveTranscript(transcript);
     try {
       var draft = await createDraftFromText(
         buildQsoStructuringInput(
@@ -257,6 +262,8 @@ class QsoProcessingService {
         draft = draft.copyWith(clearQth: true);
       }
       return draft;
+    } on CloudProcessingDeferred {
+      rethrow;
     } catch (error) {
       throw QsoStructuringException(
         message: error.toString(),
@@ -293,12 +300,6 @@ class QsoProcessingService {
       modelName: model.name,
       systemPrompt: _structuringSystemPrompt,
       userText: rawText,
-    );
-    await _recordUsage(
-      provider: descriptor.provider.name,
-      model: model.name,
-      taskType: 'structuring',
-      usage: result.usage,
     );
     final structured = jsonDecode(result.content) as Map<String, Object?>;
     return const QsoStructuredDraftParser().parse(
@@ -343,30 +344,7 @@ class QsoProcessingService {
       audioPath: audioPath,
       contextualHotWords: contextualHotWords,
     );
-    await _recordUsage(
-      provider: descriptor.provider.name,
-      model: model.name,
-      taskType: 'transcription',
-      usage: result.usage,
-    );
     return result.text;
-  }
-
-  Future<void> _recordUsage({
-    required String provider,
-    required String model,
-    required String taskType,
-    required TokenUsage? usage,
-  }) async {
-    // Token 消耗记录是辅助功能，DB 写入失败不得中断已成功的转写/结构化主流程。
-    try {
-      await _tokenUsageRepository.insertRecord(
-        provider: provider,
-        model: model,
-        taskType: taskType,
-        usage: usage,
-      );
-    } catch (_) {}
   }
 
   Future<ModelAssignment?> _assignment(ModelAssignmentTask task) async {

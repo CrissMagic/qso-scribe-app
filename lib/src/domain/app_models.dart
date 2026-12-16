@@ -8,7 +8,14 @@ enum FailureHandling { alert, silent }
 
 enum LogStatus { draft, needsReview, confirmed, exported, failed }
 
-enum RecordingStatus { capturing, pending, finishingRealtime, queued, failed }
+enum RecordingStatus {
+  capturing,
+  pending,
+  finishingRealtime,
+  queued,
+  processingCloud,
+  failed,
+}
 
 enum LiveRecognitionStatus { connecting, live, unavailable, local }
 
@@ -260,7 +267,8 @@ class QsoDraft {
       status != LogStatus.exported &&
       recordingStatus != RecordingStatus.capturing &&
       recordingStatus != RecordingStatus.finishingRealtime &&
-      recordingStatus != RecordingStatus.queued;
+      recordingStatus != RecordingStatus.queued &&
+      recordingStatus != RecordingStatus.processingCloud;
 
   bool get hasOperatorEdits =>
       dateTime.userEdited ||
@@ -682,7 +690,18 @@ class TokenUsage {
   final int? totalTokens;
 }
 
-/// 持久化的 token 消耗记录。
+enum CloudUsageKind {
+  afterRecording,
+  realtime,
+  backfill,
+  structuring,
+  audioImport,
+  connectionCheck,
+}
+
+enum CloudUsageOutcome { submitted, completed, failed }
+
+/// One persisted cloud request or real-time connection attempt.
 class TokenUsageRecord {
   const TokenUsageRecord({
     required this.id,
@@ -693,6 +712,9 @@ class TokenUsageRecord {
     this.promptTokens,
     this.completionTokens,
     this.totalTokens,
+    this.audioMs,
+    this.outcome,
+    this.priceScope,
   });
 
   final String id;
@@ -703,6 +725,9 @@ class TokenUsageRecord {
   final int? promptTokens;
   final int? completionTokens;
   final int? totalTokens;
+  final int? audioMs;
+  final CloudUsageOutcome? outcome;
+  final String? priceScope;
 }
 
 class ModelAssignment {

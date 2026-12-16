@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../domain/app_models.dart';
 import '../domain/provider_catalog.dart';
+import 'cloud_meter.dart';
 import 'wav_audio.dart';
 
 // 固定供应商的 HTTP 调用策略层。
@@ -104,11 +105,58 @@ String? _chatContent(String body) {
   }
 }
 
+Future<http.Response> _sendUsageRequest({
+  required http.Client client,
+  required http.BaseRequest request,
+  required CloudMeter? meter,
+  required ProviderDescriptor descriptor,
+  required String baseUrl,
+  required String model,
+  required CloudUsageKind kind,
+  int? audioMs,
+  Duration timeout = const Duration(minutes: 2),
+}) async {
+  request.followRedirects = false;
+  final policy = RecordingCloudContext.current;
+  if (policy != null) await policy.beforeRequest();
+  final official = descriptor.defaultBaseUrl;
+  final resolvedBase = baseUrl.endsWith('/')
+      ? baseUrl.substring(0, baseUrl.length - 1)
+      : baseUrl;
+  final attempt = meter?.start(
+    provider: descriptor.provider.name,
+    model: model,
+    kind: kind,
+    priceScope: official == resolvedBase ? 'official' : null,
+    audioMs: audioMs,
+  );
+  http.Response? response;
+  try {
+    response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(timeout);
+    return response;
+  } finally {
+    final status = response?.statusCode;
+    if (attempt != null) {
+      await attempt.finish(
+        outcome: status != null && status >= 200 && status < 300
+            ? CloudUsageOutcome.completed
+            : CloudUsageOutcome.failed,
+        usage: response == null ? null : _parseUsage(response.body),
+        audioMs: audioMs,
+      );
+    }
+  }
+}
+
 /// 语音识别客户端。按供应商 ASR 形态分发。
 class ProviderAsrClient {
-  ProviderAsrClient(this._httpClient);
+  ProviderAsrClient(this._httpClient, {CloudMeter? meter}) : _meter = meter;
 
   final http.Client _httpClient;
+  final CloudMeter? _meter;
 
   Future<({String text, TokenUsage? usage})> transcribe({
     required ProviderDescriptor descriptor,
@@ -186,8 +234,12 @@ class ProviderAsrClient {
       request.fields['hot_words'] = hotWords;
     }
     request.headers.addAll(_authHeaders(descriptor.authStyle, apiKey));
-    final response = await http.Response.fromStream(
-      await _httpClient.send(request).timeout(const Duration(minutes: 2)),
+    final response = await _sendAudio(
+      request,
+      descriptor,
+      baseUrl,
+      modelName,
+      uploadPath,
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('transcription_request_failed:${response.statusCode}');
@@ -233,16 +285,20 @@ class ProviderAsrClient {
     if (languageOption != null) {
       body['asr_options'] = {'language': languageOption};
     }
-    final response = await _httpClient
-        .post(
-          Uri.parse(_joinPath(baseUrl, 'chat/completions')),
-          headers: {
+    final request =
+        http.Request('POST', Uri.parse(_joinPath(baseUrl, 'chat/completions')))
+          ..headers.addAll({
             'Content-Type': 'application/json',
             ..._authHeaders(descriptor.authStyle, apiKey),
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(minutes: 2));
+          })
+          ..body = jsonEncode(body);
+    final response = await _sendAudio(
+      request,
+      descriptor,
+      baseUrl,
+      modelName,
+      uploadPath,
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('transcription_request_failed:${response.statusCode}');
     }
@@ -252,13 +308,37 @@ class ProviderAsrClient {
     }
     return (text: content, usage: _parseUsage(response.body));
   }
+
+  Future<http.Response> _sendAudio(
+    http.BaseRequest request,
+    ProviderDescriptor descriptor,
+    String baseUrl,
+    String modelName,
+    String uploadPath,
+  ) async {
+    final duration = _meter == null
+        ? null
+        : await measuredWavDurationMs(uploadPath);
+    return _sendUsageRequest(
+      client: _httpClient,
+      request: request,
+      meter: _meter,
+      descriptor: descriptor,
+      baseUrl: baseUrl,
+      model: modelName,
+      kind: RecordingCloudContext.current?.kind ?? CloudUsageKind.audioImport,
+      audioMs: duration,
+    );
+  }
 }
 
 /// 结构化客户端。所有供应商统一走 chat/completions，仅鉴权头不同。
 class ProviderStructuringClient {
-  ProviderStructuringClient(this._httpClient);
+  ProviderStructuringClient(this._httpClient, {CloudMeter? meter})
+    : _meter = meter;
 
   final http.Client _httpClient;
+  final CloudMeter? _meter;
 
   /// 调用结构化模型，返回 content 与 usage。
   Future<({String content, TokenUsage? usage})> structure({
@@ -269,23 +349,29 @@ class ProviderStructuringClient {
     required String systemPrompt,
     required String userText,
   }) async {
-    final response = await _httpClient
-        .post(
-          Uri.parse(_joinPath(baseUrl, 'chat/completions')),
-          headers: {
+    final request =
+        http.Request('POST', Uri.parse(_joinPath(baseUrl, 'chat/completions')))
+          ..headers.addAll({
             'Content-Type': 'application/json',
             ..._authHeaders(descriptor.authStyle, apiKey),
-          },
-          body: jsonEncode({
+          })
+          ..body = jsonEncode({
             'model': modelName,
             'response_format': {'type': 'json_object'},
             'messages': [
               {'role': 'system', 'content': systemPrompt},
               {'role': 'user', 'content': userText},
             ],
-          }),
-        )
-        .timeout(const Duration(minutes: 2));
+          });
+    final response = await _sendUsageRequest(
+      client: _httpClient,
+      request: request,
+      meter: _meter,
+      descriptor: descriptor,
+      baseUrl: baseUrl,
+      model: modelName,
+      kind: CloudUsageKind.structuring,
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('structuring_request_failed:${response.statusCode}');
     }
@@ -317,10 +403,16 @@ class ProviderStructuringClient {
               {'role': 'user', 'content': 'ping'},
             ],
           });
-    final response = await _httpClient
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 15));
+    final response = await _sendUsageRequest(
+      client: _httpClient,
+      request: request,
+      meter: _meter,
+      descriptor: descriptor,
+      baseUrl: baseUrl,
+      model: modelName,
+      kind: CloudUsageKind.connectionCheck,
+      timeout: const Duration(seconds: 15),
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError('connection_test_failed:${response.statusCode}');
     }

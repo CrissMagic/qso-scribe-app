@@ -42,9 +42,19 @@ class MainActivity : FlutterActivity() {
         val navigationBarVisible: Boolean,
     )
     private var cockpitDisplay: CockpitDisplay? = null
+    private var cloudNetwork: CloudNetwork? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        localSpeech?.close()
+        localSpeech = null
+        cloudNetwork?.dispose()
+        cloudNetwork = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        cloudNetwork = CloudNetwork(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         localSpeech = LocalSpeech(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/display")
             .setMethodCallHandler { call, result ->
@@ -201,7 +211,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        localSpeech?.close()
         stopAudio()
         super.onDestroy()
     }
