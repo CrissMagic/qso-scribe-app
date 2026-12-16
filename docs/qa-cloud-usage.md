@@ -48,6 +48,6 @@ python tool/verify_usage_controls.py --serial emulator-5562 --apk build/app/outp
 - 处理后及重启后共保留两条原日志。授权日志仍为 `qso-allowed`，本地日志 `qso-local` 仍待处理。实际补处理记录为 1 次、1 秒，端点费用未知。两份 WAV 前后 SHA-256 一致，分别为 `e9cb13e48621929dace9db11cf1a02c750e846bf739c70d5ab0b74925eaf3ec0` 和 `c609857a643af2f0b7e2e5f48c82535025de760fff03ae023fc29ac6f55259cc`。[供应商用量和计价](screenshots/cloud-usage/03-provider-estimates.png)。
 - 在 390 dp 下检查中文亮色 1.0 倍和暗色 1.3 倍字号，开关、预算状态与周期控件可读。TalkBack 与物理设备上的切网表现留待设备回归。[大字号暗色](screenshots/cloud-usage/04-large-dark.png)。
 
-## 与离线转写 PR 的整合
+## 端侧转写联合验收
 
-本分支基于 `1a26e3724ec7fbf6d04f9cb2217cabadc7db1a67`。对 [PR #20](https://github.com/CrissMagic/qso-scribe-app/pull/20) 的 `f911a6d` 运行 `git merge-tree`，确认 `app_state.dart`、`screens.dart`、`MainActivity.kt`、两份 ARB、生成的本地化文件和 `offline_recordings_test.dart` 有冲突。整合时需保留本地模型分支及本地补处理入口，将云端请求校验和计量留在云端路径。架台本地转写保持独立于云端队列。整合需保留 `processingCloud` 的重启恢复和两套原生通道，并从两份 ARB 重新生成本地化文件。整合后重跑本报告的回归命令和 #20 的未授权离线验证。
+主线已接入 #20 的端侧转写。合并时保留独立的本地识别路径、两套 Android 原生通道和原有队列恢复。见[联合验收](qa-asr-usage-integration.md)。

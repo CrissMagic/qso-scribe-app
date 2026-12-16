@@ -95,6 +95,12 @@ class Emulator:
         prefix = "NetworkAgentInfo{network{" + network[1] + "}"
         return next((line for line in output.splitlines() if prefix in line), "")
 
+    def enable_wifi(self):
+        self.shell("svc", "wifi", "enable")
+        wait_for(lambda: "Wifi is enabled" in self.shell("cmd", "wifi", "status"),
+                 "Wi-Fi radio did not start")
+        self.shell("cmd", "wifi", "connect-network", "AndroidWifi", "open")
+
 
 def wav_fixture(sample):
     data = io.BytesIO()
@@ -279,7 +285,7 @@ def main():
             assert not requests, requests
             emulator.tap_label("暂停云端补处理")
             emulator.shell("svc", "data", "disable")
-            emulator.shell("svc", "wifi", "enable")
+            emulator.enable_wifi()
             def wifi_ready():
                 network = emulator.default_network()
                 return "Transports: WIFI" in network and "&VALIDATED" in network
@@ -292,7 +298,7 @@ def main():
             wait_for(lambda: emulator.default_network() == "", "Emulator is still connected")
             emulator.tap_label("暂停云端补处理")
             assert not requests, requests
-            emulator.shell("svc", "wifi", "enable")
+            emulator.enable_wifi()
             wait_for(wifi_ready, "Emulator did not restore validated Wi-Fi", timeout=35)
             wait_for(lambda: len(requests) == 1, "Authorized Wi-Fi queue did not send")
             time.sleep(2)
