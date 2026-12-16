@@ -82,6 +82,11 @@ class StationQueue extends Notifier<String?> {
     ref.listen(cloudBackfillPolicyProvider, (_, next) {
       if (next.hasValue) unawaited(drain().catchError((Object _) {}));
     });
+    ref.listen(transcriptionModeProvider, (_, next) {
+      if (next != TranscriptionMode.localAfterQso) {
+        unawaited(drain().catchError((Object _) {}));
+      }
+    });
     return null;
   }
 
@@ -126,6 +131,7 @@ class StationCapture extends Notifier<StationSession?> {
   StationRealtimeCapture? _live;
   StreamSubscription<AudioFrame>? _frames;
   bool _realtime = false;
+  bool _localAsr = false;
   String? _liveSessionId;
   bool _busy = false;
   bool _interrupted = false;
@@ -143,35 +149,44 @@ class StationCapture extends Notifier<StationSession?> {
   bool usesRealtime(String? sessionId) =>
       sessionId != null && _liveSessionId == sessionId && _realtime;
 
-  Future<void> start(StationSession station, {bool? realtime}) => _run(
-    () async {
-      final recorder = ref.read(recordingSessionProvider.notifier);
-      final current = ref.read(recordingSessionProvider);
-      if (current.isRecording || current.isProcessing) return;
-      await ref.read(recordingRecoveryProvider.future);
-      final count = await ref
-          .read(qsoRepositoryProvider)
-          .countStationSegments(station.id);
-      state = station;
-      _realtime = (realtime ?? usesRealtime(station.id)) && station.allowCloud;
-      _liveSessionId = station.id;
-      if (_realtime) {
-        _frames = ref
-            .read(audioCaptureServiceProvider)
-            .frames
-            .listen((frame) => _live?.offer(frame));
-      }
-      await recorder.start(
-        _realtime ? TranscriptionMode.streaming : TranscriptionMode.afterQso,
-        journal: (path, startedAt) async {
-          _bind(await _journal(station, path, startedAt), count + 1);
-        },
-      );
-      if (!ref.read(recordingSessionProvider).isRecording) {
-        await _stop(interrupted: true);
-      }
-    },
-  );
+  Future<void> start(StationSession station, {bool? realtime}) =>
+      _run(() async {
+        final recorder = ref.read(recordingSessionProvider.notifier);
+        final current = ref.read(recordingSessionProvider);
+        if (current.isRecording || current.isProcessing) return;
+        await ref.read(recordingRecoveryProvider.future);
+        final count = await ref
+            .read(qsoRepositoryProvider)
+            .countStationSegments(station.id);
+        _localAsr =
+            (await ref.read(appSettingsProvider.future)).transcriptionMode ==
+            TranscriptionMode.localAfterQso;
+        state = station;
+        _realtime =
+            (realtime ?? usesRealtime(station.id)) &&
+            station.allowCloud &&
+            !_localAsr;
+        _liveSessionId = station.id;
+        if (_realtime) {
+          _frames = ref
+              .read(audioCaptureServiceProvider)
+              .frames
+              .listen((frame) => _live?.offer(frame));
+        }
+        await recorder.start(
+          _realtime
+              ? TranscriptionMode.streaming
+              : _localAsr
+              ? TranscriptionMode.localAfterQso
+              : TranscriptionMode.afterQso,
+          journal: (path, startedAt) async {
+            _bind(await _journal(station, path, startedAt), count + 1);
+          },
+        );
+        if (!ref.read(recordingSessionProvider).isRecording) {
+          await _stop(interrupted: true);
+        }
+      });
 
   Future<void> next(StationSession station) => _run(() async {
     final before = _current;
@@ -362,7 +377,7 @@ class StationCapture extends Notifier<StationSession?> {
     StationRealtimeCapture? live,
   }) async {
     final repository = ref.read(qsoRepositoryProvider);
-    final continuedOnline = queue && playable;
+    final continuedOnline = queue && playable && !_localAsr;
     final closing = live?.finish();
     final draft = live == null
         ? before

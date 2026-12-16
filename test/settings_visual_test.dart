@@ -5,11 +5,65 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/services/local_speech_service.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets('端侧模型安装前后均可查看来源，重新下载与导入有间距', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final speech = _LocalModelTestService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [localSpeechServiceProvider.overrideWithValue(speech)],
+        child: const _LocalizedTestApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('端侧转写'));
+    await tester.pumpAndSettle();
+
+    final sources = find.text('来源与许可');
+    final download = find.widgetWithText(FilledButton, '下载模型');
+    final import = find.widgetWithText(OutlinedButton, '导入模型文件');
+    expect(find.text('ggml-tiny-q5_1.bin'), findsOneWidget);
+    expect(
+      tester.getTopLeft(import).dy - tester.getBottomLeft(download).dy,
+      greaterThanOrEqualTo(AppLayout.smallGap),
+    );
+    await tester.tap(sources);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('OpenAI Whisper tiny'), findsOneWidget);
+    expect(find.textContaining('whisper.cpp v1.9.6'), findsOneWidget);
+    expect(find.textContaining('导入模型文件」选择它'), findsOneWidget);
+    expect(find.text('模型来源文件'), findsOneWidget);
+    expect(find.text('模型 MIT 许可'), findsOneWidget);
+    expect(find.text('引擎源码与 MIT 许可'), findsOneWidget);
+
+    await tester.tap(sources);
+    await tester.pumpAndSettle();
+    await tester.tap(download);
+    await tester.pumpAndSettle();
+    final downloadAgain = find.widgetWithText(OutlinedButton, '重新下载模型');
+    expect(speech.actions, ['download']);
+    expect(download, findsNothing);
+    expect(find.widgetWithText(FilledButton, '校验模型'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(downloadAgain).onPressed, isNotNull);
+    expect(
+      tester.getTopLeft(import).dy - tester.getBottomLeft(downloadAgain).dy,
+      greaterThanOrEqualTo(AppLayout.smallGap),
+    );
+    await tester.tap(sources);
+    await tester.pumpAndSettle();
+    expect(find.text('模型 MIT 许可'), findsOneWidget);
+  });
+
   testWidgets('设置总览进入 AI 模型页并保留模型能力标签', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -249,6 +303,26 @@ void main() {
 
     expect(find.text('作者呼号 · BH8HGF'), findsOneWidget);
   });
+}
+
+class _LocalModelTestService extends LocalSpeechService {
+  final actions = <String>[];
+
+  @override
+  bool get isAndroid => true;
+
+  @override
+  Future<bool> manageModel(String action) async {
+    actions.add(action);
+    return true;
+  }
+
+  @override
+  Future<Map<String, Object?>> modelStatus() async => {
+    'supported': true,
+    'installed': actions.isNotEmpty,
+    'bytes': actions.isNotEmpty ? 32152673 : 0,
+  };
 }
 
 class _LocalizedTestApp extends StatelessWidget {

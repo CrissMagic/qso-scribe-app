@@ -188,6 +188,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
       (false, _, _, _) => recorderStatus,
       (_, LiveRecognitionStatus.local, _, _) ||
       (_, _, true, _) => l10n.stationLocal,
+      (_, _, _, TranscriptionMode.localAfterQso) => l10n.localAsrTab,
       (_, _, _, TranscriptionMode.afterQso) => l10n.taskTranscription,
       (_, LiveRecognitionStatus.live, _, _) => l10n.cockpitListening,
       (_, LiveRecognitionStatus.unavailable, _, _) => l10n.cockpitUnavailable,

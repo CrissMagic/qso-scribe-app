@@ -1,19 +1,37 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/export_service.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
+import 'package:qso_scribe_app/src/data/station_session_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/services/cloud_network.dart';
+import 'package:qso_scribe_app/src/services/local_speech_service.dart';
 import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
 import 'package:qso_scribe_app/src/services/qso_intake_service.dart';
 import 'package:qso_scribe_app/src/services/wav_audio.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _LocalSpeech extends LocalSpeechService {
+  final paths = <String>[];
+  final started = Completer<void>();
+  Completer<List<TranscriptSegment>>? response;
+
+  @override
+  Future<List<TranscriptSegment>> transcribe(String path) async {
+    paths.add(path);
+    if (!started.isCompleted) started.complete();
+    final current = response;
+    if (current == null) throw PlatformException(code: 'local_asr_missing');
+    return current.future;
+  }
+}
 
 void main() {
   late Directory directory;
@@ -45,9 +63,139 @@ void main() {
     mode: const QsoField(value: ''),
     sentRst: const QsoField(value: ''),
     receivedRst: const QsoField(value: ''),
-    status: LogStatus.needsReview,
+    status: path == 'second.wav' ? LogStatus.failed : LogStatus.needsReview,
     audioPath: path,
     recordingStatus: state,
+  );
+
+  test(
+    'local model failure and retry preserve the station segment and revisions',
+    () async {
+      final station = await StationSessionRepository(
+        database,
+      ).start(const StationParameters(), allowCloud: true);
+      Future<String> saveSegment(String path, DateTime time) =>
+          repository.saveQso(
+            QsoDraft(
+              callsign: const QsoField(value: 'N0FIX', userEdited: true),
+              dateTime: QsoField(value: time, reviewed: true),
+              band: const QsoField(value: ''),
+              frequency: const QsoField(value: ''),
+              mode: const QsoField(value: ''),
+              sentRst: const QsoField(value: ''),
+              receivedRst: const QsoField(value: '58', userEdited: true),
+              status: LogStatus.needsReview,
+              stationSessionId: station.id,
+              recordedAt: time,
+              recordingStatus: RecordingStatus.pending,
+              audioPath: path,
+            ),
+          );
+
+      final first = await saveSegment('first.wav', started);
+      final time = started.add(const Duration(minutes: 2));
+      final second = await saveSegment('second.wav', time);
+      final local = _LocalSpeech();
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          localSpeechServiceProvider.overrideWithValue(local),
+          qsoIntakeServiceProvider.overrideWith(
+            (_) => throw StateError('Cloud accessed'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(appSettingsProvider.notifier)
+          .setTranscriptionMode(TranscriptionMode.localAfterQso);
+      final log = container.read(qsoLogProvider.notifier);
+      await container.read(qsoLogProvider.future);
+      final failed = (await log.processRecording(second))!;
+      expect(failed.recordingStatus, RecordingStatus.failed);
+      expect(failed.errorMessage, 'local_asr_missing');
+      expect(failed.audioPath, 'second.wav');
+
+      local.response = Completer<List<TranscriptSegment>>();
+      final retry = log.processRecording(second);
+      expect(identical(retry, log.processRecording(second)), isTrue);
+      local.response!.complete([
+        const TranscriptSegment(
+          speaker: TranscriptSpeaker.unknown,
+          isFinal: true,
+          text: 'Worked N0OLD, sent 59, received 57.',
+          startOffset: Duration(seconds: 1),
+          endOffset: Duration(seconds: 4),
+        ),
+      ]);
+      final saved = (await retry)!;
+      expect(saved.recordingStatus, isNull);
+      expect(saved.status, LogStatus.needsReview);
+      expect(saved.errorMessage, isNull);
+      expect(saved.locallyTranscribed, isTrue);
+      expect(saved.audioPath, 'second.wav');
+      expect(saved.stationSessionId, station.id);
+      expect(saved.dateTime.value!.toUtc(), time);
+      expect(saved.recordedAt!.toUtc(), time);
+      expect(saved.callsign.value, 'N0FIX');
+      expect(saved.receivedRst.value, '58');
+      expect(saved.rawTranscript, contains('N0OLD'));
+      expect(
+        saved.transcriptSegments.single.startOffset,
+        const Duration(seconds: 1),
+      );
+      expect(saved.transcriptSegments.single.audioPath, 'second.wav');
+      expect((await repository.findQso(first))!.rawTranscript, isNull);
+      expect(await repository.stationRecordings(station.id), hasLength(2));
+      expect(await log.processRecording(second), isNotNull);
+      expect(local.paths, ['second.wav', 'second.wav']);
+      await expectLater(repository.saveQso(failed), throwsStateError);
+    },
+  );
+
+  test(
+    'local recognition cannot replace a newer single recording edit',
+    () async {
+      final id = await repository.saveQso(
+        recording('single.wav', RecordingStatus.pending),
+      );
+      final local = _LocalSpeech()
+        ..response = Completer<List<TranscriptSegment>>();
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          localSpeechServiceProvider.overrideWithValue(local),
+          qsoIntakeServiceProvider.overrideWith(
+            (_) => throw StateError('Cloud accessed'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(qsoLogProvider.future);
+      final result = container
+          .read(qsoLogProvider.notifier)
+          .processRecording(id, local: true);
+      final conflict = expectLater(result, throwsStateError);
+      await local.started.future;
+      final old = (await repository.findQso(id))!;
+      await repository.saveQso(
+        old.copyWith(
+          receivedRst: const QsoField(value: '57', userEdited: true),
+        ),
+      );
+      local.response!.complete([
+        const TranscriptSegment(
+          speaker: TranscriptSpeaker.unknown,
+          isFinal: true,
+          text: 'Received fifty-nine.',
+        ),
+      ]);
+      await conflict;
+      final edited = (await repository.findQso(id))!;
+      expect(edited.receivedRst.value, '57');
+      expect(edited.rawTranscript, isNull);
+      expect(edited.recordingStatus, RecordingStatus.pending);
+    },
   );
 
   test(

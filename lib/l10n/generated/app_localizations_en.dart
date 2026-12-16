@@ -1180,7 +1180,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskStreaming => 'Real-time';
 
   @override
-  String get usageUnknown => 'Unknown';
+  String get usageUnknown => '—';
 
   @override
   String get failedReason => 'Failure reason';
@@ -1692,6 +1692,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usagePeriod => 'Usage period (local time)';
 
   @override
+  String get usageValueUnknown => 'Unknown';
+
+  @override
   String get usageNoData => 'No cloud calls in this period.';
 
   @override
@@ -1833,4 +1836,145 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get usageNetworkUnknown => 'Current connection: unverified';
+
+  @override
+  String get localAsrTab => 'Local after';
+
+  @override
+  String get localAsrTitle => 'On-device transcription';
+
+  @override
+  String get localAsrEnable => 'Use on-device transcription';
+
+  @override
+  String get localAsrSettingsHelp =>
+      'Transcribe saved recordings in Chinese and English on this device, without an API key. Audio and transcript stay on the device.';
+
+  @override
+  String get localAsrRecordHelp =>
+      'Open a saved recording and choose Transcribe on device. This mode works after recording.';
+
+  @override
+  String localAsrRequirements(String bytes) {
+    return 'Multilingual ? $bytes bytes (30.7 MiB) ? 64-bit Android (arm64 or x86-64). 2 GB RAM or more recommended.';
+  }
+
+  @override
+  String localAsrInstalled(String bytes) {
+    return 'Installed ? $bytes bytes';
+  }
+
+  @override
+  String get localAsrNotInstalled => 'Model not installed';
+
+  @override
+  String localAsrProgress(String received, String total) {
+    return '$received / $total bytes';
+  }
+
+  @override
+  String get localAsrProcess => 'Transcribe on device';
+
+  @override
+  String get localAsrPending =>
+      'Recording saved. Use the on-device model or edit the log manually.';
+
+  @override
+  String get localAsrDownload => 'Download model';
+
+  @override
+  String get localAsrDownloadAgain => 'Download model again';
+
+  @override
+  String get localAsrSources => 'Sources and licenses';
+
+  @override
+  String get localAsrModelAttribution =>
+      'Model weights · OpenAI Whisper tiny, converted to Q5_1 by the whisper.cpp project and hosted on Hugging Face. MIT license.';
+
+  @override
+  String get localAsrEngineAttribution =>
+      'On-device engine · whisper.cpp v1.9.6 by the ggml authors. MIT license. Redistribution requires keeping the corresponding copyright and license notices.';
+
+  @override
+  String localAsrManualImport(String fileName) {
+    return 'To install manually, save $fileName from the model source to your device, then select it with Import model file. The app verifies the file before installing it.';
+  }
+
+  @override
+  String get localAsrModelSource => 'Model source file';
+
+  @override
+  String get localAsrModelLicense => 'Model MIT license';
+
+  @override
+  String get localAsrEngineLicense => 'Engine source and MIT license';
+
+  @override
+  String get localAsrLinkFailed =>
+      'Could not open the link. The source and license summary is available here.';
+
+  @override
+  String get localAsrImport => 'Import model file';
+
+  @override
+  String get localAsrVerify => 'Verify model';
+
+  @override
+  String get localAsrDelete => 'Delete model';
+
+  @override
+  String get localAsrInstallSuccess => 'Model verified and installed.';
+
+  @override
+  String get localAsrVerifySuccess => 'Model integrity verified.';
+
+  @override
+  String get localAsrDeleteSuccess => 'Model deleted.';
+
+  @override
+  String get localAsrUnsupported =>
+      'On-device transcription requires 64-bit Android.';
+
+  @override
+  String get localAsrMissing =>
+      'Install the model in Settings ? On-device transcription, then retry.';
+
+  @override
+  String get localAsrCorrupt =>
+      'Model size or checksum is incorrect. Download or import the supported file again.';
+
+  @override
+  String get localAsrBusy =>
+      'The model is in use. Try again when the current operation finishes.';
+
+  @override
+  String get localAsrSpace => 'Free up storage for the model, then retry.';
+
+  @override
+  String get localAsrDownloadFailed =>
+      'Model download failed. Check the connection or import the model file.';
+
+  @override
+  String get localAsrStorage =>
+      'Could not open or save the model file. Check storage and try again.';
+
+  @override
+  String get localAsrCancelled => 'Model transfer cancelled.';
+
+  @override
+  String get localAsrAudio =>
+      'On-device transcription requires a 16 kHz mono PCM WAV recording.';
+
+  @override
+  String get localAsrTooLong =>
+      'This recording exceeds the two-hour on-device processing limit.';
+
+  @override
+  String get localAsrEmpty =>
+      'No speech was recognized. Play the recording or edit the log manually.';
+
+  @override
+  String get localAsrFailed =>
+      'On-device transcription failed. The saved recording is available for retry.';
 }

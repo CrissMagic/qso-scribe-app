@@ -77,6 +77,8 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     final recorder = ref.watch(recordingSessionProvider);
     final current = ref.watch(stationCaptureProvider);
     final recording = recorder.isRecording && current != null;
+    final localAsr =
+        ref.watch(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
     final disabled = _busy || recorder.isProcessing;
     final parameters = active?.parameters ?? _parameters;
     final l10n = context.l10n;
@@ -103,8 +105,9 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                           QsoCockpit(
                             stationMode: true,
                             stationParameters: parameters,
-                            allowCloud: active?.allowCloud ?? _cloud,
-                            realtime: _realtime,
+                            allowCloud:
+                                !localAsr && (active?.allowCloud ?? _cloud),
+                            realtime: localAsr ? false : _realtime,
                           ),
                         ),
                   icon: const Icon(Icons.fullscreen),
@@ -150,7 +153,8 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                     ),
                   ],
                 ),
-                if (active == null)
+                if (localAsr) Text(l10n.localAsrRecordHelp),
+                if (active == null && !localAsr)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.stationCloud),
@@ -160,9 +164,11 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                         ? null
                         : (value) => setState(() => _cloud = value),
                   )
-                else ...[
+                else if (active != null) ...[
                   Text(
-                    active.allowCloud ? l10n.stationCloud : l10n.stationLocal,
+                    !localAsr && active.allowCloud
+                        ? l10n.stationCloud
+                        : l10n.stationLocal,
                   ),
                   _StationProgress(session: active),
                   if (!recording)
@@ -172,7 +178,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                       label: Text(l10n.stationEnd),
                     ),
                 ],
-                if (!recording && (active?.allowCloud ?? _cloud))
+                if (!localAsr && !recording && (active?.allowCloud ?? _cloud))
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.cockpitStationLive),
@@ -232,7 +238,10 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                                 active ??
                                 await ref
                                     .read(stationRepositoryProvider)
-                                    .start(parameters, allowCloud: _cloud);
+                                    .start(
+                                      parameters,
+                                      allowCloud: !localAsr && _cloud,
+                                    );
                             ref.invalidate(stationSessionsProvider);
                             await capture.start(target, realtime: _realtime);
                           }
@@ -393,7 +402,9 @@ class _StationProgress extends ConsumerWidget {
                           RecordingStatus.finishingRealtime =>
                             l10n.stationProcessing,
                           RecordingStatus.failed =>
-                            l10n.recordingProcessingFailed,
+                            draft.errorMessage?.startsWith('local_asr_') == true
+                                ? _errorLabel(context, draft.errorMessage!)
+                                : l10n.recordingProcessingFailed,
                           RecordingStatus.pending => l10n.stationLocal,
                           _ => _statusLabel(context, draft.status),
                         },

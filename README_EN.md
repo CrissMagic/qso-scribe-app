@@ -16,6 +16,7 @@ Author callsign: **BH8HGF**
 
 - Start and end each QSO manually.
 - Choose real-time or post-QSO transcription.
+- The development build supports on-device transcription of saved recordings in Chinese and English with an optional model. [Model requirements and validation](./docs/qa-offline-asr.md)
 - Separate local and remote speech with callsign bubbles.
 - Extract callsign, time, band, frequency, mode, and RST.
 - Flag low-confidence fields and retain source excerpts.

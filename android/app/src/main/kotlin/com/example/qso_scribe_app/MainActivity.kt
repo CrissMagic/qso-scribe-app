@@ -21,6 +21,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var localSpeech: LocalSpeech? = null
     private data class BackupTransfer(
         val file: File,
         val exporting: Boolean,
@@ -44,6 +45,8 @@ class MainActivity : FlutterActivity() {
     private var cloudNetwork: CloudNetwork? = null
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        localSpeech?.close()
+        localSpeech = null
         cloudNetwork?.dispose()
         cloudNetwork = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -52,6 +55,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         cloudNetwork = CloudNetwork(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        localSpeech = LocalSpeech(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/display")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -163,6 +167,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (localSpeech?.onActivityResult(requestCode, resultCode, data?.data) == true) return
         if (requestCode != backupRequest) {
             super.onActivityResult(requestCode, resultCode, data)
             return

@@ -14,6 +14,7 @@ import 'package:qso_scribe_app/src/domain/cloud_usage.dart';
 import 'package:qso_scribe_app/src/domain/service_contracts.dart';
 import 'package:qso_scribe_app/src/services/cloud_meter.dart';
 import 'package:qso_scribe_app/src/services/cloud_network.dart';
+import 'package:qso_scribe_app/src/services/local_speech_service.dart';
 import 'package:qso_scribe_app/src/services/qso_processing_service.dart';
 import 'package:qso_scribe_app/src/services/qwen_realtime_speech_provider.dart';
 import 'package:qso_scribe_app/src/services/wav_audio.dart';
@@ -269,6 +270,65 @@ void main() {
     },
   );
 
+  test(
+    'local mode leaves the cloud queue intact and can interrupt it between stages',
+    () async {
+      final network = _Network(CloudNetworkStatus.wifi);
+      final fixture = await _Fixture.create(network);
+      addTearDown(network.close);
+      addTearDown(fixture.dispose);
+      await fixture.configureAsr(structuring: true);
+      final local = await fixture.queue(queued: false);
+      final cloud = await fixture.queue();
+      Future<void> select(TranscriptionMode mode) => fixture.app
+          .read(appSettingsProvider.notifier)
+          .setTranscriptionMode(mode);
+      await select(TranscriptionMode.localAfterQso);
+      await fixture.drain();
+      expect(await fixture.record(cloud.id), RecordingStatus.queued);
+
+      final localResult = await fixture.app
+          .read(qsoLogProvider.notifier)
+          .processRecording(local.id, local: true);
+      expect(localResult?.locallyTranscribed, isTrue);
+      expect(localResult?.id, local.id);
+      expect(fixture.localSpeech.paths, [local.file.path]);
+      expect(fixture.requests, isEmpty);
+      expect(await fixture.usage(), isEmpty);
+
+      fixture.onRequest = (request) async {
+        if (request.url.path.endsWith('/transcriptions')) {
+          await select(TranscriptionMode.localAfterQso);
+        }
+      };
+      await select(TranscriptionMode.afterQso);
+      await fixture.drain();
+      expect(fixture.requests, ['/v1/audio/transcriptions']);
+      expect(await fixture.record(cloud.id), RecordingStatus.queued);
+      expect((await fixture.usage()).single.taskType, 'backfill');
+      await fixture.restart();
+      await fixture.drain();
+      expect(fixture.requests, hasLength(1));
+
+      await select(TranscriptionMode.afterQso);
+      await fixture.drain();
+      expect(fixture.requests, [
+        '/v1/audio/transcriptions',
+        '/v1/chat/completions',
+      ]);
+      expect(
+        (await fixture.usage()).map((r) => r.taskType),
+        unorderedEquals(['backfill', 'structuring']),
+      );
+      final rows = await fixture.app.read(qsoRepositoryProvider).listQsos();
+      expect(rows.map((r) => r.id), unorderedEquals([local.id, cloud.id]));
+      expect(rows.map((r) => r.stationSessionId).toSet(), hasLength(1));
+      expect((await fixture.record(cloud.id)), isNull);
+      expect(await local.file.readAsBytes(), local.bytes);
+      expect(await cloud.file.readAsBytes(), cloud.bytes);
+    },
+  );
+
   test('duplicate real-time finish events update one socket attempt', () async {
     final fixture = await _Fixture.create(const CloudNetwork());
     addTearDown(fixture.dispose);
@@ -351,6 +411,7 @@ class _Fixture {
   late AppDatabase db;
   late ProviderContainer app;
   final requests = <String>[];
+  final localSpeech = _FixtureSpeech();
   DateTime now = DateTime(2026, 12, 1);
   bool failAsr = false;
   Future<void> Function(http.Request)? onRequest;
@@ -368,6 +429,7 @@ class _Fixture {
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         cloudNetworkProvider.overrideWithValue(network),
+        localSpeechServiceProvider.overrideWithValue(localSpeech),
         recordingClockProvider.overrideWithValue(() => now),
         qsoProcessingServiceProvider.overrideWith(
           (ref) => QsoProcessingService(
@@ -453,7 +515,9 @@ class _Fixture {
     }
   }
 
-  Future<({String id, File file, List<int> bytes})> queue() async {
+  Future<({String id, File file, List<int> bytes})> queue({
+    bool queued = true,
+  }) async {
     final stations = app.read(stationRepositoryProvider);
     final active = (await stations.list())
         .where((session) => session.endedAt == null)
@@ -486,11 +550,13 @@ class _Fixture {
         recordingStatus: RecordingStatus.pending,
       ),
     );
-    final before = (await repository.findQso(id))!;
-    await repository.replaceRecording(
-      before,
-      before.copyWith(recordingStatus: RecordingStatus.queued),
-    );
+    if (queued) {
+      final before = (await repository.findQso(id))!;
+      await repository.replaceRecording(
+        before,
+        before.copyWith(recordingStatus: RecordingStatus.queued),
+      );
+    }
     return (id: id, file: file, bytes: bytes);
   }
 
@@ -512,5 +578,21 @@ class _Fixture {
     app.dispose();
     await (await db.instance).close();
     await root.delete(recursive: true);
+  }
+}
+
+class _FixtureSpeech extends LocalSpeechService {
+  final paths = <String>[];
+
+  @override
+  Future<List<TranscriptSegment>> transcribe(String path) async {
+    paths.add(path);
+    return const [
+      TranscriptSegment(
+        speaker: TranscriptSpeaker.unknown,
+        text: 'Local fixture',
+        isFinal: true,
+      ),
+    ];
   }
 }

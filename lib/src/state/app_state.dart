@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/app_database.dart';
@@ -24,6 +25,7 @@ import '../services/cloud_meter.dart';
 import '../services/cloud_network.dart';
 import '../services/heuristic_qso_structuring_service.dart';
 import '../services/local_audio_playback_service.dart';
+import '../services/local_speech_service.dart';
 import '../services/qso_artifact_service.dart';
 import '../services/qso_intake_service.dart';
 import '../services/qso_processing_service.dart';
@@ -34,6 +36,10 @@ import '../services/release_info_service.dart';
 import '../services/wav_audio.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
+
+final localSpeechServiceProvider = Provider<LocalSpeechService>(
+  (ref) => const LocalSpeechService(),
+);
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SettingsRepository(ref.watch(appDatabaseProvider)),
@@ -903,8 +909,8 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
     _resetCapture();
     _recordingId = null;
-    _localOnly = localOnly;
-    if (localOnly) {
+    _localOnly = localOnly || mode == TranscriptionMode.localAfterQso;
+    if (_localOnly) {
       _updateCapture(
         (state) =>
             state.copyWith(recognitionStatus: LiveRecognitionStatus.local),
@@ -913,7 +919,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
 
     final recorder = ref.read(recordingSessionProvider.notifier);
     recorder.prepareStart(mode);
-    if (mode == TranscriptionMode.streaming && !localOnly) {
+    if (mode == TranscriptionMode.streaming && !_localOnly) {
       final ready = await _beginStreaming();
       if (!ready || _streamingFailure != null) {
         await _stopStreaming();
@@ -1744,6 +1750,16 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       return draft;
     }
 
+    if (mode == TranscriptionMode.localAfterQso) {
+      final draft = current.currentDraft.copyWith(
+        audioPath: audioPath,
+        status: LogStatus.needsReview,
+        recordingStatus: RecordingStatus.pending,
+      );
+      state = AsyncData(current.copyWith(currentDraft: draft));
+      return draft;
+    }
+
     if (mode == TranscriptionMode.afterQso) {
       try {
         final factory = _afterQsoDraftFactory;
@@ -1982,6 +1998,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
 
   Future<QsoDraft?> processRecording(
     String id, {
+    bool local = false,
     bool afterRecording = false,
     bool automatic = false,
   }) => _processing.putIfAbsent(
@@ -1989,6 +2006,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     () =>
         _processRecording(
           id,
+          local: local,
           afterRecording: afterRecording,
           automatic: automatic,
         ).whenComplete(() {
@@ -1998,6 +2016,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
 
   Future<QsoDraft?> _processRecording(
     String id, {
+    required bool local,
     required bool afterRecording,
     required bool automatic,
   }) async {
@@ -2005,7 +2024,6 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     final repository = ref.read(qsoRepositoryProvider);
     final original = await repository.findQso(id);
     if (original == null ||
-        original.recordingStatus == null ||
         original.recordingStatus == RecordingStatus.capturing ||
         original.recordingStatus == RecordingStatus.finishingRealtime ||
         original.recordingStatus == RecordingStatus.processingCloud ||
@@ -2013,10 +2031,30 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
         (automatic && original.recordingStatus != RecordingStatus.queued)) {
       return original;
     }
+    final appSettings = await ref.read(appSettingsProvider.future);
+    final localMode =
+        appSettings.transcriptionMode == TranscriptionMode.localAfterQso;
+    // Wait to resume the existing cloud queue until the operator leaves local mode.
+    if (automatic && localMode) return original;
+    if (local || localMode) {
+      if (original.recordingStatus == null &&
+          (!local || original.rawTranscript?.trim().isNotEmpty == true)) {
+        return original;
+      }
+      await _transcribeLocally(repository, original);
+      await refresh();
+      ref.invalidate(localDataSummaryProvider);
+      return repository.findQso(id);
+    }
+    if (original.recordingStatus == null) return original;
     final settings = ref.read(settingsRepositoryProvider);
     final network = ref.read(cloudNetworkProvider);
 
     Future<void> checkBackfill() async {
+      if ((await ref.read(appSettingsProvider.future)).transcriptionMode ==
+          TranscriptionMode.localAfterQso) {
+        throw const CloudProcessingDeferred();
+      }
       if (afterRecording) return;
       if (automatic &&
           !await repository.canAutoProcessStationRecording(
@@ -2026,7 +2064,9 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
       }
       final current = await network.current();
       final policy = await settings.loadCloudBackfillPolicy();
-      if (policy.paused ||
+      if (ref.read(transcriptionModeProvider) ==
+              TranscriptionMode.localAfterQso ||
+          policy.paused ||
           current == CloudNetworkStatus.offline ||
           current == CloudNetworkStatus.unknown ||
           (policy.wifiOnly && current != CloudNetworkStatus.wifi)) {
@@ -2136,6 +2176,8 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
       transcriptSegments: result.transcriptSegments,
       recordingStatus: RecordingStatus.failed,
       clearRecordingStatus: succeeded,
+      errorMessage: result.errorMessage,
+      clearErrorMessage: succeeded,
     );
     if (await repository.replaceRecording(before, merged) && succeeded) {
       await applySavedRecognitionRetention(id);
@@ -2145,12 +2187,63 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     return repository.findQso(id);
   }
 
+  Future<void> _transcribeLocally(
+    QsoRepository repository,
+    QsoDraft before,
+  ) async {
+    QsoDraft result;
+    try {
+      final existing = before.rawTranscript?.trim() ?? '';
+      final segments = existing.isNotEmpty
+          ? before.transcriptSegments
+          : await ref
+                .read(localSpeechServiceProvider)
+                .transcribe(before.audioPath!);
+      final text = existing.isNotEmpty
+          ? before.rawTranscript!
+          : segments
+                .where((segment) => segment.hasText)
+                .map((s) => s.text)
+                .join('\n');
+      if (text.trim().isEmpty) throw PlatformException(code: 'local_asr_empty');
+      result = before.copyWith(
+        status: before.status == LogStatus.failed
+            ? LogStatus.needsReview
+            : before.status,
+        rawTranscript: text,
+        locallyTranscribed: existing.isEmpty || before.locallyTranscribed,
+        transcriptSegments: segments,
+        clearRecordingStatus: true,
+        clearErrorMessage: true,
+      );
+    } on PlatformException catch (error) {
+      result = before.copyWith(
+        recordingStatus: RecordingStatus.failed,
+        clearRecordingStatus: before.recordingStatus == null,
+        errorMessage: error.code.startsWith('local_asr_')
+            ? error.code
+            : 'local_asr_failed',
+      );
+    } catch (_) {
+      result = before.copyWith(
+        recordingStatus: RecordingStatus.failed,
+        clearRecordingStatus: before.recordingStatus == null,
+        errorMessage: 'local_asr_failed',
+      );
+    }
+    // A save, deletion, or segment correction may have won during inference.
+    if (!await repository.replaceRecording(before, result)) {
+      throw StateError('recording_changed');
+    }
+  }
+
   Future<void> applySavedRecognitionRetention(String id) async {
     final repository = ref.read(qsoRepositoryProvider);
     final draft = await repository.findQso(id);
     if (draft == null ||
         draft.audioPath == null ||
-        draft.recordingStatus != null) {
+        draft.recordingStatus != null ||
+        draft.locallyTranscribed) {
       return;
     }
     try {

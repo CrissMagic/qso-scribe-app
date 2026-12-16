@@ -109,7 +109,7 @@ class _TokenUsageScreenState extends ConsumerState<TokenUsageScreen> {
                     Text(
                       ref.watch(cloudBudgetsProvider).hasError
                           ? strings.usageReadFailed
-                          : strings.usageUnknown,
+                          : strings.usageValueUnknown,
                     )
                   else if (budgets.isEmpty)
                     Text(strings.usageBudgetNone)
@@ -119,7 +119,7 @@ class _TokenUsageScreenState extends ConsumerState<TokenUsageScreen> {
                         strings.usageBudgetProgress(switch (estimates?[entry
                             .key]) {
                           final double estimate => _money(entry.key, estimate),
-                          null => strings.usageUnknown,
+                          null => strings.usageValueUnknown,
                         }, _money(entry.key, entry.value)),
                       ),
                       if (budgetReached(entry.value, estimates?[entry.key]))
@@ -375,12 +375,12 @@ class _UsageSummary extends StatelessWidget {
         )
         .length;
     final duration = totals.audioMs == null
-        ? strings.usageUnknown
+        ? strings.usageValueUnknown
         : strings.usageSeconds(
             NumberFormat('0.###').format(totals.audioMs! / 1000),
           );
     final estimate = totals.estimates.isEmpty
-        ? strings.usageUnknown
+        ? strings.usageValueUnknown
         : totals.estimates.entries
               .map((item) => _money(item.key, item.value))
               .join(' · ');
