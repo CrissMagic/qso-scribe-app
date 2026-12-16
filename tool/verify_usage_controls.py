@@ -215,6 +215,13 @@ def verify_on_device(emulator, model, files, requests):
     emulator.tap_label("设置")
     emulator.tap_label("端侧转写", scroll=True)
     emulator.tap_label("使用端侧转写")
+
+    def cloud_mode_saved():
+        with sqlite3.connect(":memory:") as db:
+            db.deserialize(emulator.read_file(DATABASE))
+            return db.execute("SELECT value FROM app_settings WHERE key='transcriptionMode'").fetchone() == ("afterQso",)
+
+    wait_for(cloud_mode_saved, "Cloud mode was not persisted before restart")
     emulator.stop()
     return {
         "local_log": completed[1][0],
@@ -300,7 +307,8 @@ def main():
             assert not requests, requests
             emulator.enable_wifi()
             wait_for(wifi_ready, "Emulator did not restore validated Wi-Fi", timeout=35)
-            wait_for(lambda: len(requests) == 1, "Authorized Wi-Fi queue did not send")
+            wait_for(lambda: requests, "Authorized Wi-Fi queue did not send")
+            assert requests == ["/v1/audio/transcriptions"], requests
             time.sleep(2)
             emulator.shell("input", "swipe", "380", "1460", "380", "540", "500")
             emulator.tap_label("OpenAI", scroll=True)
