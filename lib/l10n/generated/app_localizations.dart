@@ -3167,6 +3167,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore could not finish. Your existing logs were kept.'**
   String get backupRestoreFailed;
+
+  /// No description provided for @localAsrTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Local after'**
+  String get localAsrTab;
+
+  /// No description provided for @localAsrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription'**
+  String get localAsrTitle;
+
+  /// No description provided for @localAsrEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Use on-device transcription'**
+  String get localAsrEnable;
+
+  /// No description provided for @localAsrSettingsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe saved recordings in Chinese and English on this device, without an API key. Audio and transcript stay on the device.'**
+  String get localAsrSettingsHelp;
+
+  /// No description provided for @localAsrRecordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a saved recording and choose Transcribe on device. This mode works after recording.'**
+  String get localAsrRecordHelp;
+
+  /// No description provided for @localAsrRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Multilingual ? {bytes} bytes (30.7 MiB) ? 64-bit Android (arm64 or x86-64). 2 GB RAM or more recommended.'**
+  String localAsrRequirements(String bytes);
+
+  /// No description provided for @localAsrInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed ? {bytes} bytes'**
+  String localAsrInstalled(String bytes);
+
+  /// No description provided for @localAsrNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Model not installed'**
+  String get localAsrNotInstalled;
+
+  /// No description provided for @localAsrProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{received} / {total} bytes'**
+  String localAsrProgress(String received, String total);
+
+  /// No description provided for @localAsrProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe on device'**
+  String get localAsrProcess;
+
+  /// No description provided for @localAsrPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording saved. Use the on-device model or edit the log manually.'**
+  String get localAsrPending;
+
+  /// No description provided for @localAsrDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download model'**
+  String get localAsrDownload;
+
+  /// No description provided for @localAsrDownloadAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Download model again'**
+  String get localAsrDownloadAgain;
+
+  /// No description provided for @localAsrSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources and licenses'**
+  String get localAsrSources;
+
+  /// No description provided for @localAsrModelAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Model weights · OpenAI Whisper tiny, converted to Q5_1 by the whisper.cpp project and hosted on Hugging Face. MIT license.'**
+  String get localAsrModelAttribution;
+
+  /// No description provided for @localAsrEngineAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device engine · whisper.cpp v1.9.6 by the ggml authors. MIT license. Redistribution requires keeping the corresponding copyright and license notices.'**
+  String get localAsrEngineAttribution;
+
+  /// No description provided for @localAsrManualImport.
+  ///
+  /// In en, this message translates to:
+  /// **'To install manually, save {fileName} from the model source to your device, then select it with Import model file. The app verifies the file before installing it.'**
+  String localAsrManualImport(String fileName);
+
+  /// No description provided for @localAsrModelSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Model source file'**
+  String get localAsrModelSource;
+
+  /// No description provided for @localAsrModelLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Model MIT license'**
+  String get localAsrModelLicense;
+
+  /// No description provided for @localAsrEngineLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine source and MIT license'**
+  String get localAsrEngineLicense;
+
+  /// No description provided for @localAsrLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link. The source and license summary is available here.'**
+  String get localAsrLinkFailed;
+
+  /// No description provided for @localAsrImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import model file'**
+  String get localAsrImport;
+
+  /// No description provided for @localAsrVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify model'**
+  String get localAsrVerify;
+
+  /// No description provided for @localAsrDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete model'**
+  String get localAsrDelete;
+
+  /// No description provided for @localAsrInstallSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Model verified and installed.'**
+  String get localAsrInstallSuccess;
+
+  /// No description provided for @localAsrVerifySuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Model integrity verified.'**
+  String get localAsrVerifySuccess;
+
+  /// No description provided for @localAsrDeleteSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Model deleted.'**
+  String get localAsrDeleteSuccess;
+
+  /// No description provided for @localAsrUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription requires 64-bit Android.'**
+  String get localAsrUnsupported;
+
+  /// No description provided for @localAsrMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the model in Settings ? On-device transcription, then retry.'**
+  String get localAsrMissing;
+
+  /// No description provided for @localAsrCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'Model size or checksum is incorrect. Download or import the supported file again.'**
+  String get localAsrCorrupt;
+
+  /// No description provided for @localAsrBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The model is in use. Try again when the current operation finishes.'**
+  String get localAsrBusy;
+
+  /// No description provided for @localAsrSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up storage for the model, then retry.'**
+  String get localAsrSpace;
+
+  /// No description provided for @localAsrDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model download failed. Check the connection or import the model file.'**
+  String get localAsrDownloadFailed;
+
+  /// No description provided for @localAsrStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open or save the model file. Check storage and try again.'**
+  String get localAsrStorage;
+
+  /// No description provided for @localAsrCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Model transfer cancelled.'**
+  String get localAsrCancelled;
+
+  /// No description provided for @localAsrAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription requires a 16 kHz mono PCM WAV recording.'**
+  String get localAsrAudio;
+
+  /// No description provided for @localAsrTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This recording exceeds the two-hour on-device processing limit.'**
+  String get localAsrTooLong;
+
+  /// No description provided for @localAsrEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was recognized. Play the recording or edit the log manually.'**
+  String get localAsrEmpty;
+
+  /// No description provided for @localAsrFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription failed. The saved recording is available for retry.'**
+  String get localAsrFailed;
 }
 
 class _AppLocalizationsDelegate

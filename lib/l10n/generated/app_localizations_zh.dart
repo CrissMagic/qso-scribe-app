@@ -1578,4 +1578,131 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupRestoreFailed => '恢复未完成。已有日志已保留。';
+
+  @override
+  String get localAsrTab => '本地录后';
+
+  @override
+  String get localAsrTitle => '端侧转写';
+
+  @override
+  String get localAsrEnable => '使用端侧转写';
+
+  @override
+  String get localAsrSettingsHelp => '在本机转写已保存的中英文录音，无需云端密钥。录音和转写文本留在本机。';
+
+  @override
+  String get localAsrRecordHelp => '录音结束后打开已保存的条目，选择「在本机转写」。';
+
+  @override
+  String localAsrRequirements(String bytes) {
+    return '多语言 · $bytes 字节（30.7 MiB）· 64 位 Android（arm64 或 x86-64）。建议内存至少 2 GB。';
+  }
+
+  @override
+  String localAsrInstalled(String bytes) {
+    return '已安装 · $bytes 字节';
+  }
+
+  @override
+  String get localAsrNotInstalled => '尚未安装模型';
+
+  @override
+  String localAsrProgress(String received, String total) {
+    return '已传输 $received / $total 字节';
+  }
+
+  @override
+  String get localAsrProcess => '在本机转写';
+
+  @override
+  String get localAsrPending => '录音已保存。可以使用端侧模型转写，也可以手动编辑日志。';
+
+  @override
+  String get localAsrDownload => '下载模型';
+
+  @override
+  String get localAsrDownloadAgain => '重新下载模型';
+
+  @override
+  String get localAsrSources => '来源与许可';
+
+  @override
+  String get localAsrModelAttribution =>
+      '模型权重 · OpenAI Whisper tiny，由 whisper.cpp 项目转换为 Q5_1，托管于 Hugging Face。采用 MIT 许可。';
+
+  @override
+  String get localAsrEngineAttribution =>
+      '端侧引擎 · ggml 作者维护的 whisper.cpp v1.9.6，采用 MIT 许可。再分发时需保留对应的版权和许可声明。';
+
+  @override
+  String localAsrManualImport(String fileName) {
+    return '手动安装时，从模型来源页面将 $fileName 保存到设备，再用「导入模型文件」选择它。应用会先校验文件再安装。';
+  }
+
+  @override
+  String get localAsrModelSource => '模型来源文件';
+
+  @override
+  String get localAsrModelLicense => '模型 MIT 许可';
+
+  @override
+  String get localAsrEngineLicense => '引擎源码与 MIT 许可';
+
+  @override
+  String get localAsrLinkFailed => '无法打开链接。仍可在本页查看来源和许可说明。';
+
+  @override
+  String get localAsrImport => '导入模型文件';
+
+  @override
+  String get localAsrVerify => '校验模型';
+
+  @override
+  String get localAsrDelete => '删除模型';
+
+  @override
+  String get localAsrInstallSuccess => '模型校验通过，已安装。';
+
+  @override
+  String get localAsrVerifySuccess => '模型完整性校验通过。';
+
+  @override
+  String get localAsrDeleteSuccess => '模型已删除。';
+
+  @override
+  String get localAsrUnsupported => '端侧转写需要 64 位 Android。';
+
+  @override
+  String get localAsrMissing => '请在「设置 → 端侧转写」安装模型，再重试。';
+
+  @override
+  String get localAsrCorrupt => '模型大小或校验值不符，请重新下载或导入支持的文件。';
+
+  @override
+  String get localAsrBusy => '模型正在使用，请在当前操作结束后重试。';
+
+  @override
+  String get localAsrSpace => '设备空间不足，请清理存储空间后重试。';
+
+  @override
+  String get localAsrDownloadFailed => '模型下载失败。请检查网络或导入模型文件。';
+
+  @override
+  String get localAsrStorage => '无法打开或保存模型文件。请检查存储后重试。';
+
+  @override
+  String get localAsrCancelled => '已取消模型传输。';
+
+  @override
+  String get localAsrAudio => '端侧转写需要 16 kHz 单声道 PCM WAV 录音。';
+
+  @override
+  String get localAsrTooLong => '这段录音超过端侧处理的两小时上限。';
+
+  @override
+  String get localAsrEmpty => '未识别到语音。可以播放录音检查，或手动编辑日志。';
+
+  @override
+  String get localAsrFailed => '端侧转写失败。录音已保留，可以重试。';
 }
