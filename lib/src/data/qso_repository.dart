@@ -6,6 +6,7 @@ import '../domain/app_models.dart';
 import '../services/qso_segment_review.dart';
 import '../services/wav_audio.dart';
 import 'adif_codec.dart';
+import 'adif_import.dart';
 import 'app_database.dart';
 import 'model_codec.dart';
 
@@ -102,6 +103,98 @@ class QsoRepository {
   }
 
   Future<String> saveQso(QsoDraft qso) => _saveQso(qso);
+
+  Future<AdifImportPreview> previewAdif(List<AdifRecord> records) async {
+    return _previewAdif(await _database.instance, records);
+  }
+
+  Future<int> importAdif(
+    AdifImportPreview preview,
+    Set<int> rowsToImport,
+  ) async {
+    final db = await _database.instance;
+    return db.transaction((txn) async {
+      final fresh = await _previewAdif(txn, [
+        for (final row in preview.rows) row.record,
+      ]);
+      final selected = <QsoDraft>[];
+      for (var i = 0; i < preview.rows.length; i++) {
+        final row = preview.rows[i];
+        if (!rowsToImport.contains(row.record.number)) continue;
+        if (!row.canImport) throw ArgumentError.value(row.record.number);
+        final current = fresh.rows[i];
+        if (!current.canImport ||
+            _databaseMatchVersions(row) != _databaseMatchVersions(current)) {
+          throw AdifPreviewChanged(fresh);
+        }
+        selected.add(current.record.qso!);
+      }
+      if (selected.length != rowsToImport.length) {
+        throw ArgumentError.value(rowsToImport);
+      }
+      final now = DateTime.now().toUtc().toIso8601String();
+      final batchId = newLocalId('qso');
+      final batch = txn.batch();
+      for (final (index, qso) in selected.indexed) {
+        batch.insert(
+          'qso_logs',
+          _encodeQso(qso, id: '$batchId-$index', timestamp: now),
+        );
+      }
+      await batch.commit(noResult: true);
+      return selected.length;
+    });
+  }
+
+  String _databaseMatchVersions(AdifImportRow row) => jsonEncode([
+    for (final match in row.matches)
+      if (match.fileRow == null)
+        [match.qso.id, match.qso.updatedAt?.toIso8601String(), match.identical],
+  ]);
+
+  Future<AdifImportPreview> _previewAdif(
+    DatabaseExecutor db,
+    List<AdifRecord> records,
+  ) async {
+    final valid = records.where((record) => record.qso != null);
+    if (valid.isEmpty) return compareAdifRecords(records, const []);
+    final rows = await db.query(
+      'qso_logs',
+      where:
+          "qso_datetime IS NOT NULL AND fmo_relay_uid IS NULL AND "
+          "(recording_status IS NULL OR recording_status != 'capturing')",
+      orderBy: 'id',
+    );
+    // An edited import can still match the source fingerprint on a later import.
+    final calls = valid.map((record) => record.callsign).toSet();
+    return compareAdifRecords(records, [
+      for (final row in rows)
+        if (calls.contains((row['callsign'] as String).trim().toUpperCase()) ||
+            (row['field_metadata'] as String?)?.contains('"adifDetails"') ==
+                true)
+          decodeQsoRow(row),
+    ]);
+  }
+
+  Future<List<QsoDraft>> callsignHistory(
+    String callsign, {
+    String? excludeId,
+  }) async {
+    if (callsign.trim().isEmpty) return const [];
+    final db = await _database.instance;
+    final rows = await db.query(
+      'qso_logs',
+      where: [
+        'UPPER(TRIM(callsign)) = ?',
+        if (excludeId != null) 'id != ?',
+        "status IN ('confirmed', 'exported')",
+        'qso_datetime IS NOT NULL',
+      ].join(' AND '),
+      whereArgs: [callsign.trim().toUpperCase(), ?excludeId],
+      orderBy: 'qso_datetime DESC, id',
+    );
+    return rows.map(decodeQsoRow).toList();
+  }
 
   Future<List<QsoDraft>> recordingParts(QsoDraft draft) async {
     final db = await _database.instance;
@@ -773,6 +866,13 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         if (qso.rig != null) 'rig': _encodeFieldMetadata(qso.rig!),
         if (qso.antenna != null) 'antenna': _encodeFieldMetadata(qso.antenna!),
         if (qso.power != null) 'power': _encodeFieldMetadata(qso.power!),
+        if (qso.adifDetails case final details?)
+          'adifDetails': {
+            'sourceFingerprint': details.sourceFingerprint,
+            'minutePrecision': details.minutePrecision,
+            if (details.submode != null) 'submode': details.submode,
+            if (details.contactRig != null) 'contactRig': details.contactRig,
+          },
         if (qso.locallyTranscribed) 'locallyTranscribed': true,
         if (qso.recordingRange case final range?)
           'recordingRange': [range.startMs, range.endMs, range.durationMs],
@@ -791,6 +891,7 @@ QsoDraft decodeQsoRow(
 }) {
   final status = decodeLogStatus(row['status'] as String?);
   final metadata = _decodeFieldMetadata(row['field_metadata'] as String?);
+  final adifDetails = _metadataFor(metadata, 'adifDetails');
   final legacyReviewed =
       metadata == null &&
       (status == LogStatus.confirmed || status == LogStatus.exported);
@@ -887,6 +988,14 @@ QsoDraft decodeQsoRow(
     errorMessage: metadata?['localTranscriptionError'] as String?,
     transcriptSegments: transcriptSegments,
     updatedAt: DateTime.parse(row['updated_at'] as String).toUtc(),
+    adifDetails: adifDetails == null
+        ? null
+        : AdifDetails(
+            sourceFingerprint: adifDetails['sourceFingerprint'] as String,
+            minutePrecision: adifDetails['minutePrecision'] == true,
+            submode: adifDetails['submode'] as String?,
+            contactRig: adifDetails['contactRig'] as String?,
+          ),
   );
 }
 

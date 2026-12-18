@@ -4,20 +4,21 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show mapEquals, setEquals;
+import 'package:flutter/foundation.dart' show compute, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../data/adif_codec.dart';
+import '../data/adif_import.dart';
 import '../data/local_backup_service.dart';
 import '../domain/app_models.dart';
 import '../domain/cloud_usage.dart';
@@ -40,6 +41,8 @@ import 'band_colors.dart';
 import 'theme.dart';
 
 part 'import_screen.dart';
+part 'adif_import_screen.dart';
+part 'callsign_history_screen.dart';
 part 'cloud_usage_screen.dart';
 part 'local_backup_screen.dart';
 part 'local_speech_settings_screen.dart';
@@ -3831,6 +3834,28 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 onReviewed: () => _markFieldReviewed(QsoFieldKey.callsign),
                 onChanged: (_) => _markFieldEdited(QsoFieldKey.callsign),
               ),
+              ValueListenableBuilder(
+                valueListenable: _callsignController,
+                builder: (context, value, _) {
+                  final call = value.text.trim().toUpperCase();
+                  if (call.isEmpty) return const SizedBox.shrink();
+                  return Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => _CallsignHistoryScreen(
+                            callsign: call,
+                            excludeId: _baseDraft.id,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.history),
+                      label: Text(l10n.callsignHistory),
+                    ),
+                  );
+                },
+              ),
               if (fmo)
                 ExpansionTile(
                   key: const PageStorageKey('fmo-optional-radio-fields'),
@@ -4362,14 +4387,19 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       return null;
     }
     final parsed = double.tryParse(trimmed);
-    if (parsed == null || !parsed.isFinite || parsed < 0.1 || parsed > 30000) {
-      return l10n.invalidFrequency;
+    final imported = _baseDraft.adifDetails != null;
+    if (parsed == null ||
+        !parsed.isFinite ||
+        parsed <= 0 ||
+        (!imported && (parsed < 0.1 || parsed > 30000))) {
+      return imported ? l10n.adifInvalidFrequency : l10n.invalidFrequency;
     }
     return null;
   }
 
   QsoDraft _buildDraft() {
     final draft = _baseDraft;
+    final adif = draft.adifDetails;
     return QsoDraft(
       id: draft.id,
       callsign: _buildTextField(
@@ -4433,6 +4463,16 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       stationSessionId: draft.stationSessionId,
       stationLocation: draft.stationLocation,
       recordedAt: draft.recordedAt,
+      adifDetails: adif == null
+          ? null
+          : AdifDetails(
+              sourceFingerprint: adif.sourceFingerprint,
+              minutePrecision:
+                  adif.minutePrecision ||
+                  _editedFields.contains(QsoFieldKey.dateTime),
+              submode: _mode == draft.mode.value ? adif.submode : null,
+              contactRig: adif.contactRig,
+            ),
       recordingRange: draft.recordingRange,
     );
   }

@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qso_scribe_app/src/data/adif_codec.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/local_backup_service.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
@@ -14,10 +16,7 @@ void main() {
   const own = 'K9ZZZ';
   final turns = [
     _turn('通联 Bravo Victor 两 Alfa Bravo Charlie，给你五勾', 200),
-    _turn(
-      '我是 BV2ABC，你的 RST 是 five by seven，QTH 在台北，my rig is IC-7300',
-      1300,
-    ),
+    _turn('我是 BV2ABC，你的 RST 是 five by seven，QTH 在台北，my rig is IC-7300', 1300),
     _turn('第三台 W1XYZ，我在纽约', 2400),
     _turn('QSL，73', 3500),
     _turn('Next station W1XYZ, I sent five six', 4600),
@@ -172,6 +171,169 @@ void main() {
     expect(edited.callsign.value, 'BV2ABC');
     expect(await file.readAsBytes(), bytes);
   });
+
+  test(
+    'ADIF and shared recording ranges survive migration and backup',
+    () async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      final root = await Directory.systemTemp.createTemp(
+        'qso-history-segments-',
+      );
+      addTearDown(() => root.delete(recursive: true));
+      final audio = await Directory('${root.path}/audio').create();
+      final file = File('${audio.path}/original.wav');
+      final bytes = [
+        ...wavHeader(dataLength: 240000, sampleRate: 16000, channels: 1),
+        ...List.filled(240000, 0),
+      ];
+      await file.writeAsBytes(bytes);
+      final path = '${root.path}/qso.db';
+      final legacy = AppDatabase(databasePath: path);
+      final legacyDb = await legacy.instance;
+      final id = await QsoRepository(legacy).saveQso(_draft(file.path, turns));
+      final legacyRow = (await legacyDb.query('qso_logs')).single;
+      for (final column in ['audio_ms', 'outcome', 'price_scope']) {
+        await legacyDb.execute('ALTER TABLE token_usage DROP COLUMN $column');
+      }
+      await legacyDb.setVersion(14);
+      await legacyDb.close();
+
+      final db = AppDatabase(databasePath: path);
+      final opened = await db.instance;
+      addTearDown(opened.close);
+      expect(await opened.getVersion(), AppDatabase.databaseVersion);
+      expect((await opened.query('qso_logs')).single, legacyRow);
+      final repo = QsoRepository(db);
+      const adif =
+          '<CALL:6>BV2ABC<QSO_DATE:8>20261217<TIME_ON:4>2305'
+          '<BAND:3>20m<FREQ:6>14.250<MODE:3>SSB<SUBMODE:3>USB'
+          '<RST_SENT:2>59<RST_RCVD:2>57<COMMENT:4>旧台备注<RIG:6>OLD-RX<EOR>';
+      final records = decodeAdif(utf8.encode('$adif\n$adif'));
+      final preview = await repo.previewAdif(records);
+      expect(preview.rows.map((row) => row.canImport), [true, false]);
+      expect(await repo.importAdif(preview, {1}), 1);
+      final historical = (await repo.callsignHistory('BV2ABC')).single;
+
+      final original = (await repo.findQso(id))!;
+      await repo.applyRecordingCuts(
+        RecordingSegmentReview([original], 7500, own),
+        {4},
+      );
+      final parts = await repo.recordingParts(original);
+      expect(parts.map((part) => part.audioPath).toSet(), {file.path});
+      expect(parts.last.recordingRange?.startMs, 4600);
+      final history = await repo.callsignHistory(
+        parts.first.callsign.value,
+        excludeId: id,
+      );
+      expect(history.single.id, historical.id);
+      expect(history.single.notes?.value, '旧台备注');
+      expect((await repo.findQso(id))!.notes, isNull);
+      expect(
+        (await repo.previewAdif(records)).rows.every((row) => !row.canImport),
+        isTrue,
+      );
+
+      final beforeFailure = await opened.query('qso_logs', orderBy: 'id');
+      final attempted = decodeAdif(
+        utf8.encode(
+          [
+            adif.replaceFirst('BV2ABC', 'N0PASS'),
+            adif.replaceFirst('BV2ABC', 'N0FAIL'),
+          ].join('\n'),
+        ),
+      );
+      final attemptedPreview = await repo.previewAdif(attempted);
+      await opened.execute('''
+      CREATE TRIGGER reject_adif BEFORE INSERT ON qso_logs
+      WHEN NEW.callsign = 'N0FAIL'
+      BEGIN SELECT RAISE(ABORT, 'synthetic import failure'); END
+    ''');
+      await expectLater(
+        repo.importAdif(attemptedPreview, {1, 2}),
+        throwsA(isA<DatabaseException>()),
+      );
+      expect(await opened.query('qso_logs', orderBy: 'id'), beforeFailure);
+      expect(await file.readAsBytes(), bytes);
+
+      final archive = File('${root.path}/combined.qsobak');
+      await LocalBackupService(db, () async => root).write(archive);
+      final restoredDb = AppDatabase(databasePath: '${root.path}/restored.db');
+      addTearDown((await restoredDb.instance).close);
+      final restore = LocalBackupService(restoredDb, () async => root);
+      final backup = await restore.inspect(archive);
+      expect(backup.logs, 3);
+      expect(backup.audioFiles, 1);
+      expect((await restore.restore(backup, restoreSettings: false)).added, 3);
+      final restored = QsoRepository(restoredDb);
+      final restoredHistory = (await restored.callsignHistory('BV2ABC')).single;
+      expect(
+        restoredHistory.adifDetails?.sourceFingerprint,
+        historical.adifDetails?.sourceFingerprint,
+      );
+      expect(restoredHistory.adifDetails?.minutePrecision, isTrue);
+      expect(restoredHistory.adifDetails?.contactRig, 'OLD-RX');
+      expect(
+        (await restored.previewAdif(
+          records,
+        )).rows.every((row) => !row.canImport),
+        isTrue,
+      );
+
+      final left = (await restored.findQso(id))!;
+      final restoredParts = await restored.recordingParts(left);
+      expect(restoredParts.map((part) => part.audioPath).toSet(), {
+        left.audioPath,
+      });
+      expect(
+        restoredParts.map((part) => part.recordingRange),
+        parts.map((part) => part.recordingRange),
+      );
+      expect(await File(left.audioPath!).readAsBytes(), bytes);
+      final merge = RecordingSegmentReview(restoredParts, 7500, own);
+      await restored.saveQso(
+        left.copyWith(
+          callsign: left.callsign.copyWith(reviewed: true),
+          band: const QsoField(value: '20m', reviewed: true),
+          mode: const QsoField(value: 'USB', reviewed: true),
+          sentRst: left.sentRst.copyWith(reviewed: true),
+          receivedRst: left.receivedRst.copyWith(reviewed: true),
+          qth: left.qth?.copyWith(reviewed: true),
+          rig: left.rig?.copyWith(reviewed: true),
+          status: LogStatus.confirmed,
+        ),
+      );
+      await expectLater(
+        restored.applyRecordingCuts(merge, {}),
+        throwsStateError,
+      );
+      final confirmed = (await restored.findQso(id))!;
+      final protected = RecordingSegmentReview(
+        await restored.recordingParts(confirmed),
+        7500,
+        own,
+      );
+      expect(protected.hasProtectedFields, isTrue);
+      expect(protected.cuts, isEmpty);
+      expect(confirmed.recordingRange, left.recordingRange);
+      expect(confirmed.callsign.reviewed, isTrue);
+      expect(
+        (await restored.callsignHistory('BV2ABC', excludeId: id)).single.id,
+        historical.id,
+      );
+
+      await repo.applyRecordingCuts(
+        RecordingSegmentReview(parts, 7500, own),
+        {},
+      );
+      expect((await repo.findQso(id))!.rawTranscript, original.rawTranscript);
+      expect((await repo.findQso(id))!.recordingRange, isNull);
+      expect(await repo.listQsos(), hasLength(2));
+      expect((await repo.callsignHistory('BV2ABC')).single.id, historical.id);
+      expect(await file.readAsBytes(), bytes);
+    },
+  );
 }
 
 TranscriptSegment _turn(String text, int ms) => TranscriptSegment(

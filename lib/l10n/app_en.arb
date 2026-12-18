@@ -86,6 +86,125 @@
   "@@locale": "en",
   "appTitle": "QSO Scribe",
   "appTitleZh": "Tonglian Notes",
+  "adifImport": "Import ADIF logs",
+  "adifImportDesc": "Preview an ADI file and add contacts locally.",
+  "adifPreview": "Preview ADIF import",
+  "adifPreviewDesc": "Uncheck rows to skip them. Open a possible duplicate to compare contacts and choose whether to keep both.",
+  "adifNewCount": "New ({count})",
+  "adifDuplicateCount": "Possible duplicates ({count})",
+  "adifInvalidCount": "Invalid ({count})",
+  "adifRow": "Row {number} · {callsign}",
+  "adifConfirm": "Import {count}",
+  "adifImported": "{count, plural, =1{Imported 1 contact into the local log.} other{Imported {count} contacts into the local log.}}",
+  "adifKeepSeparate": "Import as a separate contact",
+  "adifExactMatch": "An identical contact already exists in the log or file. This row will be skipped.",
+  "adifPossibleMatch": "The callsign, time and radio fields overlap. This row is skipped unless selected.",
+  "adifIncoming": "From this file",
+  "adifExisting": "Existing local contact",
+  "adifReady": "No matching contact found.",
+  "adifNeedsReview": "Missing sent or received RST. This contact will need review.",
+  "adifPreviewChanged": "The local log changed. Review this updated preview before importing.",
+  "adifSaveFailed": "Import failed. No contacts from this attempt were saved. Try again.",
+  "adifNoRecords": "No contacts found. Choose an ADI file (.adi or .adif).",
+  "adifInvalidEncoding": "The file is unreadable as UTF-8. Export an ADI file using UTF-8 and try again.",
+  "adifReadFailed": "Couldn't preview the ADIF file. Check the file and try again.",
+  "adifMalformedField": "A field tag or length is invalid.",
+  "adifRepeatedField": "A field appears more than once.",
+  "adifMissingEndOfRecord": "The record is missing its <EOR> end tag.",
+  "adifInvalidCallsign": "CALL is missing or invalid.",
+  "adifInvalidDate": "QSO_DATE must be a valid UTC date in YYYYMMDD format.",
+  "adifInvalidTime": "TIME_ON must be a valid UTC time in HHMM or HHMMSS format.",
+  "adifInvalidBand": "BAND has an invalid format.",
+  "adifInvalidFrequency": "FREQ must be a positive number in MHz.",
+  "adifBandFrequencyMismatch": "BAND and FREQ indicate different bands.",
+  "adifMissingBandOrFrequency": "BAND and FREQ are both missing.",
+  "adifInvalidMode": "MODE is missing or MODE/SUBMODE is invalid.",
+  "adifMinutePrecision": "{time} (minute precision)",
+  "adifDetail": "{label}: {value}",
+  "adifMyRig": "My rig",
+  "adifContactRig": "Other station's rig",
+  "callsignHistory": "Local callsign history",
+  "callsignHistoryDesc": "History comes from confirmed contacts on this device. The current contact stays in the review form.",
+  "callsignHistoryLast": "Last contact: {time}",
+  "callsignHistoryBands": "Past bands: {bands}",
+  "callsignHistoryEmpty": "No past confirmed contacts for this callsign.",
+  "callsignHistoryFailed": "Couldn't load local callsign history.",
+  "@adifNewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@adifDuplicateCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@adifInvalidCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@adifRow": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "callsign": {
+        "type": "String"
+      }
+    }
+  },
+  "@adifConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@adifImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@adifMinutePrecision": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@adifDetail": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@callsignHistoryLast": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@callsignHistoryBands": {
+    "placeholders": {
+      "bands": {
+        "type": "String"
+      }
+    }
+  },
   "firstRunTitle": "Initial Setup",
   "firstRunSubtitle": "Configure essential operating choices before logging.",
   "language": "Language",

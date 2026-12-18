@@ -30,6 +30,13 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             _ActionCard(
+              icon: Icons.inventory_2_outlined,
+              title: l10n.adifImport,
+              subtitle: l10n.adifImportDesc,
+              onTap: _busy ? null : _openAdif,
+            ),
+            const SizedBox(height: 12),
+            _ActionCard(
               icon: Icons.audio_file,
               title: l10n.importAudio,
               subtitle: l10n.importAudioDesc,
@@ -82,6 +89,52 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openAdif() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _preparing = true;
+    });
+    try {
+      // Android document providers do not consistently register ADI MIME types.
+      final result = await FilePicker.platform.pickFiles();
+      final file = result?.files.single;
+      final path = file?.path;
+      if (!mounted || path == null) return;
+      final bytes = await File(path).readAsBytes();
+      final records = await compute(decodeAdif, bytes);
+      if (!mounted) return;
+      if (records.isEmpty) {
+        _showImportResult(context.l10n.adifNoRecords);
+        return;
+      }
+      final preview = await ref
+          .read(qsoRepositoryProvider)
+          .previewAdif(records);
+      if (!mounted) return;
+      final saved = await Navigator.of(context).push<int>(
+        MaterialPageRoute(
+          builder: (_) =>
+              _AdifImportScreen(filename: file!.name, preview: preview),
+        ),
+      );
+      if (mounted && saved != null) {
+        _showImportResult(context.l10n.adifImported(saved));
+      }
+    } on FormatException {
+      if (mounted) _showImportResult(context.l10n.adifInvalidEncoding);
+    } catch (_) {
+      if (mounted) _showImportResult(context.l10n.adifReadFailed);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _preparing = false;
+        });
+      }
+    }
   }
 
   Future<ImportDraft?> _pickAudio() async {

@@ -194,6 +194,20 @@ class QsoField<T> {
   }
 }
 
+class AdifDetails {
+  const AdifDetails({
+    required this.sourceFingerprint,
+    this.minutePrecision = false,
+    this.submode,
+    this.contactRig,
+  });
+
+  final String sourceFingerprint;
+  final bool minutePrecision;
+  final String? submode;
+  final String? contactRig;
+}
+
 typedef RecordingRange = ({int startMs, int endMs, int durationMs});
 
 class QsoDraft {
@@ -228,6 +242,7 @@ class QsoDraft {
     this.stationSessionId,
     this.stationLocation,
     this.recordedAt,
+    this.adifDetails,
     this.recordingRange,
   });
 
@@ -260,6 +275,7 @@ class QsoDraft {
   final String? stationSessionId;
   final String? stationLocation;
   final DateTime? recordedAt;
+  final AdifDetails? adifDetails;
 
   /// A window into a shared original recording, in original audio coordinates.
   final RecordingRange? recordingRange;
@@ -371,6 +387,7 @@ class QsoDraft {
     bool clearRig = false,
     bool clearAntenna = false,
     bool clearPower = false,
+    AdifDetails? adifDetails,
     DateTime? recordedAt,
     RecordingRange? recordingRange,
     bool clearRecordingRange = false,
@@ -426,6 +443,7 @@ class QsoDraft {
       manualEntry: manualEntry,
       stationSessionId: stationSessionId,
       stationLocation: stationLocation,
+      adifDetails: adifDetails ?? this.adifDetails,
       recordedAt: recordedAt ?? this.recordedAt,
       recordingRange: clearRecordingRange
           ? null
