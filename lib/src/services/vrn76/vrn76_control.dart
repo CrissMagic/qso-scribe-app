@@ -160,7 +160,7 @@ class Vrn76Control {
           ? _parseStatus(rawStatus.skip(1).toList())
           : null;
       if (_route(_status) != _route(parsed)) tuning = null;
-      _status = parsed;
+      _setStatus(parsed);
       _signalAt = _clock();
       changed();
     }
@@ -211,17 +211,21 @@ class Vrn76Control {
         status.rx && !status.tx && (!dual || receivingSide != null)
         ? reported
         : null;
+    final specialMode = reported != null && reported >= 254 && !dual;
     final resolved = <int, Vrn76Channel?>{};
-    for (final id in {selectedId, receivingId}.whereType<int>()) {
+    final channelIds = {if (specialMode) reported else selectedId, receivingId};
+    for (final id in channelIds.whereType<int>()) {
       if (_closed || revision != _routeRevision) return;
       resolved[id] = await _readChannel(id, reported == id);
     }
     if (_closed || revision != _routeRevision) return;
     final vfo = _vfoHz;
-    final vfoChannel = vfo == null ? null : Vrn76Channel(vfo, null, null);
+    final vfoChannel = vfo == null
+        ? (specialMode ? resolved[reported] : null)
+        : Vrn76Channel(vfo, null, null);
     tuning = (
-      selected: vfoChannel ?? resolved[selectedId],
-      receiving: vfoChannel != null && dual
+      selected: vfoChannel ?? (specialMode ? null : resolved[selectedId]),
+      receiving: !status.rx || status.tx || (vfoChannel != null && dual)
           ? null
           : vfoChannel ?? resolved[receivingId],
       selectedSide: side,
@@ -376,7 +380,7 @@ class Vrn76Control {
         final status = _parseStatus(body.skip(1).toList());
         if (status == null) return;
         final routeChanged = _route(_status) != _route(status);
-        _status = status;
+        _setStatus(status);
         _statusRevision++;
         _signalAt = _clock();
         if (routeChanged) {
@@ -403,6 +407,16 @@ class Vrn76Control {
     tuning = null;
     changed();
     unawaited(refresh());
+  }
+
+  void _setStatus(_Status? status) {
+    final channel = status?.channel;
+    if (channel != null &&
+        channel != _status?.channel &&
+        channel < (_channelCount ?? 0)) {
+      _vfoHz = null;
+    }
+    _status = status;
   }
 
   Object? _route(_Status? status) => status == null

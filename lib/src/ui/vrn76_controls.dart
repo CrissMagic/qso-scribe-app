@@ -387,6 +387,13 @@ class _Vrn76Readings extends ConsumerWidget {
         selected != null &&
         (receiving.frequencyHz != selected.frequencyHz ||
             receiving.number != selected.number);
+    String channelNumber(Vrn76Channel channel) =>
+        channel.number?.toString() ?? l10n.vrn76Vfo;
+    final names = [
+      ?primary?.name,
+      if (alternate && selected.name != null)
+        '${l10n.vrn76Selected} ${selected.name}',
+    ];
     final battery = status.battery;
     final values = <String, String?>{
       'frequency': primary == null
@@ -394,8 +401,8 @@ class _Vrn76Readings extends ConsumerWidget {
           : '${primary.mhz} MHz${alternate ? '\n${l10n.vrn76Selected} ${selected.mhz} MHz' : ''}',
       'number': primary == null
           ? null
-          : primary.number?.toString() ?? l10n.vrn76Vfo,
-      'name': primary?.name,
+          : '${channelNumber(primary)}${alternate ? ' · ${l10n.vrn76Selected} ${channelNumber(selected)}' : ''}',
+      'name': names.isEmpty ? null : names.join(' · '),
       'side': tuning == null
           ? null
           : [

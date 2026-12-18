@@ -106,6 +106,29 @@ void main() {
     expect(radio.failure, 'control_model_or_protocol');
     expect(radio.control.tuning, isNull);
   });
+
+  test(
+    'initial idle special mode uses confirmed VFO flags and clears on memory change',
+    () async {
+      final radio = _RadioReplay()
+        ..dualWatch = false
+        ..current = 254
+        ..flags = 0x80;
+      addTearDown(radio.control.close);
+      await radio.control.start();
+      expect(radio.control.tuning!.selected!.frequencyHz, 145612500);
+      expect(radio.control.tuning!.selected!.number, isNull);
+      expect(radio.control.tuning!.receiving, isNull);
+      expect(radio.sent, contains('vfo'));
+
+      radio.feed(_event(14, [8, 173, 227, 100, ...List.filled(9, 0), 64]));
+      radio.current = 4;
+      radio.feed(_event(1, _status(channel: 4, flags: 0x80)));
+      await radio.control.refresh();
+      expect(radio.control.tuning!.selected!.number, 5);
+      expect(radio.control.tuning!.selected!.frequencyHz, 145512500);
+    },
+  );
 }
 
 class _RadioReplay {
@@ -134,6 +157,7 @@ class _RadioReplay {
   int? batteryPercent = 0;
   String nameB = '';
   bool legacy = false;
+  bool dualWatch = true;
 
   Future<void> _answer(String operation, int? channel) async {
     sent.add(operation);
@@ -143,7 +167,7 @@ class _RadioReplay {
       case 'subscribe':
         break;
       case 'settings':
-        feed(_reply(10, _settings(a: a, b: b)));
+        feed(_reply(10, _settings(a: a, b: b, dualWatch: dualWatch)));
       case 'status':
         feed(
           _reply(20, [
@@ -170,6 +194,11 @@ class _RadioReplay {
         );
       case 'batteryLevel':
         feed(_reply(5, [0, 0, 1, 0]));
+      case 'vfo':
+        final data = ByteData(15)
+          ..setUint32(1, 145612500)
+          ..setUint8(14, 64);
+        feed(_reply(36, data.buffer.asUint8List()));
       default:
         fail('Unexpected GAIA operation $operation');
     }
@@ -192,13 +221,14 @@ List<int> _status({
   if (!legacy) ...[rssi << 4, (channel >> 4) << 2],
 ];
 
-List<int> _settings({required int a, required int b}) => [
-  0,
-  ((a & 15) << 4) | (b & 15),
-  0x10,
-  ...List.filled(7, 0),
-  (a & 0xf0) | (b >> 4),
-];
+List<int> _settings({required int a, required int b, bool dualWatch = true}) =>
+    [
+      0,
+      ((a & 15) << 4) | (b & 15),
+      if (dualWatch) 0x10 else 0,
+      ...List.filled(7, 0),
+      (a & 0xf0) | (b >> 4),
+    ];
 
 Uint8List _event(int event, List<int> body) => Uint8List.fromList([
   255,

@@ -30,6 +30,7 @@ import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/wav_audio.dart';
+import '../services/vrn76/vrn76_control.dart' show Vrn76Channel;
 import '../services/vrn76/vrn76_receiver.dart';
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
