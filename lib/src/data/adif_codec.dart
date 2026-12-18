@@ -32,6 +32,8 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
     if (qso.rig?.value.isNotEmpty ?? false) _field('MY_RIG', qso.rig!.value),
     if (qso.adifDetails?.contactRig case final rig?) _field('RIG', rig),
     if (includeMapDetails) ...[
+      if (qso.adifDetails?.stationCallsign case final callsign?)
+        _field('STATION_CALLSIGN', callsign),
       ..._locationFields('', qso.mapDetails.contact),
       ..._locationFields(
         'MY_',
@@ -400,6 +402,7 @@ AdifRecord _decodeFields(
       minutePrecision: time.length == 4,
       submode: submode.isEmpty ? null : submode,
       contactRig: optional(['RIG_INTL', 'RIG'])?.value,
+      stationCallsign: _readStationCallsign(read('STATION_CALLSIGN')),
     ),
   );
   return AdifRecord._(
@@ -411,9 +414,15 @@ AdifRecord _decodeFields(
         minutePrecision: qso.adifDetails!.minutePrecision,
         submode: qso.adifDetails!.submode,
         contactRig: qso.adifDetails!.contactRig,
+        stationCallsign: qso.adifDetails!.stationCallsign,
       ),
     ),
   );
+}
+
+String? _readStationCallsign(String value) {
+  final call = value.toUpperCase();
+  return _callsign.hasMatch(call) ? call : null;
 }
 
 String canonicalAdifFrequency(String value) {

@@ -9,6 +9,170 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get qslTitle => 'Electronic QSL';
+
+  @override
+  String get qslCardHeading => 'QSL CONTACT CARD';
+
+  @override
+  String get qslLocalCall => 'My callsign';
+
+  @override
+  String get qslContactCall => 'Contact callsign';
+
+  @override
+  String get qslVerifyLocalCall => 'Verify the callsign used for this contact.';
+
+  @override
+  String get qslAdifLocalCall => 'From the imported ADIF record.';
+
+  @override
+  String get qslInvalidLocalCall =>
+      'Enter a valid callsign different from the contact callsign (up to 40 characters).';
+
+  @override
+  String get qslTemplate => 'Card template';
+
+  @override
+  String get qslChinese => '简体中文';
+
+  @override
+  String get qslEnglish => 'English';
+
+  @override
+  String get qslChooseImage => 'Choose local image';
+
+  @override
+  String get qslChangeImage => 'Change image';
+
+  @override
+  String get qslRemoveImage => 'Remove image';
+
+  @override
+  String get qslCropHint =>
+      'The preview shows the center crop. For clear prints, use a photo of at least 700 × 450 px near this aspect ratio.';
+
+  @override
+  String get qslImageFailed =>
+      'Could not open the image. Choose another image under 20 MB.';
+
+  @override
+  String get qslOpenPreview => 'Preview QSL card';
+
+  @override
+  String get qslVerifyFields => 'Check card fields';
+
+  @override
+  String get qslVerified =>
+      'I checked these fields, including the direction of both RST reports.';
+
+  @override
+  String get qslPrintSize => '140 × 90 mm at 300 dpi · 1654 × 1063 px';
+
+  @override
+  String get qslDate => 'Date (UTC)';
+
+  @override
+  String get qslTime => 'Time (UTC)';
+
+  @override
+  String get qslUtcDateTime => 'UTC date and time';
+
+  @override
+  String get qslFrequency => 'Frequency';
+
+  @override
+  String get qslMode => 'Mode';
+
+  @override
+  String get qslSentRst => 'RST sent (my station → contact)';
+
+  @override
+  String get qslReceivedRst => 'RST received (contact → my station)';
+
+  @override
+  String get qslNeedsConfirmation =>
+      'Confirm and save the log to make a QSL card.';
+
+  @override
+  String get qslResolveFields =>
+      'Review these card fields in the log, then confirm and save it.';
+
+  @override
+  String get qslReturnToLog => 'Return to log';
+
+  @override
+  String get qslSaveEdits =>
+      'Save the log edits before opening Electronic QSL.';
+
+  @override
+  String get qslFieldSeparator => ', ';
+
+  @override
+  String get qslLogGone => 'This log is no longer available.';
+
+  @override
+  String get qslLoadFailed => 'Could not load the log.';
+
+  @override
+  String get qslRenderFailed => 'Could not render the card. Go back and retry.';
+
+  @override
+  String get qslSaving => 'Saving image…';
+
+  @override
+  String get qslSaveImage => 'Save PNG locally';
+
+  @override
+  String get qslImageSaved => 'QSL card saved to the selected location.';
+
+  @override
+  String get qslSaveFailed =>
+      'Could not save the PNG. Choose a location and try again.';
+
+  @override
+  String get qslLogChanged =>
+      'The log changed. Reopen Electronic QSL from the log for a fresh preview.';
+
+  @override
+  String get qslTracking => 'QSL tracking';
+
+  @override
+  String get qslOutgoing => 'Outgoing card';
+
+  @override
+  String get qslIncoming => 'Incoming card';
+
+  @override
+  String get qslUnmarked => 'Unmarked';
+
+  @override
+  String get qslPending => 'Pending confirmation';
+
+  @override
+  String get qslSent => 'Sent';
+
+  @override
+  String get qslReceived => 'Received';
+
+  @override
+  String get qslEditTracking => 'Edit QSL status';
+
+  @override
+  String get qslSaveTracking => 'Save QSL status';
+
+  @override
+  String get qslTrackingLoadFailed => 'Could not load the QSL status.';
+
+  @override
+  String get qslTrackingSaveFailed =>
+      'Could not save the QSL status. Try again.';
+
+  @override
+  String get qslTrackingChanged =>
+      'The QSL status changed. Close this dialog and reopen it to see the latest status.';
+
+  @override
   String get qsoMapTitle => 'QSO map';
 
   @override

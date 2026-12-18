@@ -8,7 +8,7 @@ class AppDatabase {
       _databasePath = databasePath;
 
   static const databaseName = 'qso_scribe.db';
-  static const databaseVersion = 15;
+  static const databaseVersion = 16;
 
   Database? _database;
   final String? _databasePath;
@@ -40,6 +40,7 @@ class AppDatabase {
     await _createCoreTables(db);
     await _createStationSessions(db);
     await _addCloudUsageColumns(db);
+    await _createQslTracking(db);
     await _seedSettings(db);
   }
 
@@ -102,7 +103,16 @@ class AppDatabase {
     }
     if (oldVersion < 14) await _createStationSessions(db);
     if (oldVersion < 15) await _addCloudUsageColumns(db);
+    if (oldVersion < 16) await _createQslTracking(db);
   }
+
+  static Future<void> _createQslTracking(Database db) => db.execute('''
+CREATE TABLE IF NOT EXISTS qsl_tracking (
+  qso_id TEXT PRIMARY KEY NOT NULL REFERENCES qso_logs(id) ON DELETE CASCADE,
+  outgoing TEXT NOT NULL CHECK (outgoing IN ('unmarked', 'pending', 'sent')),
+  incoming TEXT NOT NULL CHECK (incoming IN ('unmarked', 'pending', 'received'))
+)
+''');
 
   static Future<void> _addCloudUsageColumns(Database db) async {
     final columns = await db.rawQuery('PRAGMA table_info(token_usage)');

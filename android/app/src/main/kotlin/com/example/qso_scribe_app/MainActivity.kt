@@ -103,7 +103,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/local_backup")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "save", "saveReport", "open" -> {
+                    "save", "saveReport", "open", "saveQsl", "openQslImage" -> {
                         val path = call.argument<String>("path")
                         val limit = call.argument<Number>("limit")?.toLong()
                         val file = path?.let { File(it).canonicalFile }
@@ -114,12 +114,14 @@ class MainActivity : FlutterActivity() {
                             result.error("backup_request", null, null)
                             return@setMethodCallHandler
                         }
-                        val exporting = call.method != "open"
+                        val exporting = call.method != "open" && call.method != "openQslImage"
                         val intent = Intent(if (exporting) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             putExtra(Intent.EXTRA_LOCAL_ONLY, true)
                             type = when (call.method) {
                                 "saveReport" -> "text/plain"
+                                "saveQsl" -> "image/png"
+                                "openQslImage" -> "image/*"
                                 "save" -> "application/octet-stream"
                                 else -> "*/*"
                             }
