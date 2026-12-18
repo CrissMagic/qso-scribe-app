@@ -472,10 +472,11 @@ class LocalBackupService {
       final directory = batch = await root.createTemp('batch-');
       final copied = <String>{};
       final result = await db.transaction((txn) async {
-        Future<String?> install(Object? name) async {
+        final sharedRecordings = <Object, String>{};
+        Future<String?> install(Object? name, {bool shared = false}) async {
           if (name == null) return null;
-          // Install separate files for separate rows so audio deletion on one
-          // log cannot remove audio used by another log or imported document.
+          final existing = shared ? sharedRecordings[name] : null;
+          if (existing != null) return existing;
           final audio = fresh._audio[name]!;
           final file = File(
             p.join(
@@ -498,6 +499,7 @@ class LocalBackupService {
             throw const FormatException('backup_changed');
           }
           copied.add(file.path);
+          if (shared) sharedRecordings[name] = file.path;
           return file.path;
         }
 
@@ -517,7 +519,10 @@ class LocalBackupService {
           if (existingLogs.contains(row['id'])) continue;
           await txn.insert('qso_logs', {
             ...row,
-            'audio_path': await install(row['audio_path']),
+            'audio_path': await install(
+              row['audio_path'],
+              shared: decodeQsoRow(row).recordingRange != null,
+            ),
           });
           added.add(row['id']);
         }

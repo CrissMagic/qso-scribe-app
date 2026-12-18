@@ -1977,4 +1977,64 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get localAsrFailed =>
       'On-device transcription failed. The saved recording is available for retry.';
+
+  @override
+  String get segmentReviewTitle => 'Review recording segments';
+
+  @override
+  String get segmentReviewHelp =>
+      'Listen to the transcript clips. Check a boundary to split, or clear it to merge. Changes apply within this recording.';
+
+  @override
+  String get segmentReviewProtected =>
+      'Saved confirmations or form edits protect these boundaries. You can still check the transcript evidence.';
+
+  @override
+  String get segmentReviewUntimed =>
+      'Valid transcript timing is needed to change boundaries. Review the text here and replay the recording from the draft.';
+
+  @override
+  String get segmentReviewLoadError =>
+      'Could not load this recording. Reopen its current draft if it was changed.';
+
+  @override
+  String get segmentReviewSaveError =>
+      'Could not save the boundaries. Try again, or reopen the recording if its draft changed.';
+
+  @override
+  String get segmentUseSuggestions => 'Select suggested boundaries';
+
+  @override
+  String segmentPartCount(int count) {
+    return 'Drafts for this recording: $count';
+  }
+
+  @override
+  String get segmentUseEvidence => 'Use evidence in this draft';
+
+  @override
+  String get segmentFieldEvidence => 'Field evidence in this draft';
+
+  @override
+  String get segmentSplitHere => 'Start a new contact here';
+
+  @override
+  String segmentSuggestedCall(String callsign) {
+    return 'Suggested next contact: $callsign';
+  }
+
+  @override
+  String get segmentApplyBoundaries => 'Save recording boundaries';
+
+  @override
+  String get segmentOtherQth => 'Other station QTH';
+
+  @override
+  String get segmentOtherRig => 'Other station rig';
+
+  @override
+  String get segmentOtherAntenna => 'Other station antenna';
+
+  @override
+  String get segmentOtherPower => 'Other station power';
 }

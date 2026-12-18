@@ -3671,6 +3671,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On-device transcription failed. The saved recording is available for retry.'**
   String get localAsrFailed;
+
+  /// No description provided for @segmentReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review recording segments'**
+  String get segmentReviewTitle;
+
+  /// No description provided for @segmentReviewHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to the transcript clips. Check a boundary to split, or clear it to merge. Changes apply within this recording.'**
+  String get segmentReviewHelp;
+
+  /// No description provided for @segmentReviewProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved confirmations or form edits protect these boundaries. You can still check the transcript evidence.'**
+  String get segmentReviewProtected;
+
+  /// No description provided for @segmentReviewUntimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid transcript timing is needed to change boundaries. Review the text here and replay the recording from the draft.'**
+  String get segmentReviewUntimed;
+
+  /// No description provided for @segmentReviewLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this recording. Reopen its current draft if it was changed.'**
+  String get segmentReviewLoadError;
+
+  /// No description provided for @segmentReviewSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the boundaries. Try again, or reopen the recording if its draft changed.'**
+  String get segmentReviewSaveError;
+
+  /// No description provided for @segmentUseSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Select suggested boundaries'**
+  String get segmentUseSuggestions;
+
+  /// No description provided for @segmentPartCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts for this recording: {count}'**
+  String segmentPartCount(int count);
+
+  /// No description provided for @segmentUseEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Use evidence in this draft'**
+  String get segmentUseEvidence;
+
+  /// No description provided for @segmentFieldEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Field evidence in this draft'**
+  String get segmentFieldEvidence;
+
+  /// No description provided for @segmentSplitHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new contact here'**
+  String get segmentSplitHere;
+
+  /// No description provided for @segmentSuggestedCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested next contact: {callsign}'**
+  String segmentSuggestedCall(String callsign);
+
+  /// No description provided for @segmentApplyBoundaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Save recording boundaries'**
+  String get segmentApplyBoundaries;
+
+  /// No description provided for @segmentOtherQth.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station QTH'**
+  String get segmentOtherQth;
+
+  /// No description provided for @segmentOtherRig.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station rig'**
+  String get segmentOtherRig;
+
+  /// No description provided for @segmentOtherAntenna.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station antenna'**
+  String get segmentOtherAntenna;
+
+  /// No description provided for @segmentOtherPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station power'**
+  String get segmentOtherPower;
 }
 
 class _AppLocalizationsDelegate
