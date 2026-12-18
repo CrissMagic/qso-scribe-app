@@ -2878,4 +2878,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fieldExportReviewed => '已确认和已导出';
+
+  @override
+  String get satelliteQso => '卫星通联';
+
+  @override
+  String get satelliteStartSession => '开始卫星场次';
+
+  @override
+  String get satelliteCardTx => '上行发射';
+
+  @override
+  String get satelliteName => '卫星名称';
+
+  @override
+  String get satelliteUplink => '上行（本台发射）';
+
+  @override
+  String get satelliteDownlink => '下行（本台接收）';
+
+  @override
+  String get satelliteUnknown => '未知';
+
+  @override
+  String get satelliteOptional => '未知信息可以留空。';
+
+  @override
+  String get satelliteInvalidName => 'ADIF 卫星名称请使用 ASCII 字符。';
+
+  @override
+  String get satelliteRequirements => '填写呼号、时间和双方信号报告后即可确认。';
+
+  @override
+  String satelliteDirectionValue(String direction, String value) {
+    return '$direction · $value';
+  }
 }

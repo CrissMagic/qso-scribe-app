@@ -208,8 +208,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         !recorder.isProcessing &&
         (!widget.stationMode || stations != null);
     final canRecord =
-        canAct &&
-        (active != null || widget.stationParameters.activation == null);
+        canAct && (active != null || !widget.stationParameters.hasTemplate);
     Future<void> recordAction() async {
       if (stationCapture == null) {
         await (recorder.isRecording ? widget.onStop : widget.onStart)?.call();
@@ -285,8 +284,11 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                               hidden: hidden,
                               match: style!.match,
                               frequency:
-                                  draft?.frequency.value ??
-                                  widget.stationParameters.frequency,
+                                  draft?.satellite != null ||
+                                      active?.parameters.satellite != null
+                                  ? ''
+                                  : draft?.frequency.value ??
+                                        widget.stationParameters.frequency,
                             ),
                         ] else
                           const _Vrn76Readings(),
@@ -647,7 +649,10 @@ class _CockpitCurrent extends StatelessWidget {
                 style: theme.textTheme.appPageTitle.appMonospace,
               ),
             ),
-            if (simulated != null) ...[
+            if ((draft?.satellite ?? parameters.satellite)
+                case final satellite?)
+              for (final line in _satelliteLabels(l10n, satellite)) Text(line)
+            else if (simulated != null) ...[
               if (!simulated!.contains('frequency'))
                 _RadioScreen(
                   status: null,

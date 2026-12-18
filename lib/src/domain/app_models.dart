@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'qso_activation.dart';
 import 'qso_geography.dart';
+import 'qso_satellite.dart';
 
 enum AppLocaleMode { system, zh, en }
 
@@ -33,6 +34,7 @@ class StationParameters {
     this.location = '',
     this.kind = StationProfileKind.preset,
     this.activation,
+    this.satellite,
   });
 
   factory StationParameters.fromJson(Object? value) {
@@ -45,6 +47,7 @@ class StationParameters {
       location: map['location'] as String,
       kind: StationProfileKind.values.byName(map['kind'] as String),
       activation: StationActivation.fromJson(map['activation']),
+      satellite: SatelliteContact.fromJson(map['satellite']),
     );
   }
 
@@ -55,11 +58,15 @@ class StationParameters {
   final String location;
   final StationProfileKind kind;
   final StationActivation? activation;
+  final SatelliteContact? satellite;
+
+  bool get hasTemplate => activation != null || satellite != null;
 
   String get displayName => [
     if (name.trim().isNotEmpty) name,
     if (activation case final value?) value.program.label,
     ?activation?.number,
+    if (satellite case final value? when value.name.isNotEmpty) value.name,
   ].join(' · ');
 
   Map<String, Object?> toJson() => {
@@ -70,22 +77,29 @@ class StationParameters {
     'location': location,
     'kind': kind.name,
     if (activation != null) 'activation': activation!.toJson(),
+    if (satellite != null) 'satellite': satellite!.toJson(),
   };
 
+  StationParameters withTemplate({
+    StationActivation? activation,
+    SatelliteContact? satellite,
+  }) => StationParameters(
+    name: name,
+    frequency: frequency,
+    mode: mode,
+    power: power,
+    location: location,
+    kind: kind,
+    activation: activation,
+    satellite: satellite,
+  );
+
   StationParameters withActivation(StationActivation? value) =>
-      StationParameters(
-        name: name,
-        frequency: frequency,
-        mode: mode,
-        power: power,
-        location: location,
-        kind: kind,
-        activation: value,
-      );
+      withTemplate(activation: value);
 
   StationParameters apply(StationParameters profile) {
     if (profile.kind == StationProfileKind.preset) {
-      return profile.withActivation(activation);
+      return profile.withTemplate(activation: activation, satellite: satellite);
     }
     return StationParameters(
       name: name,
@@ -94,6 +108,7 @@ class StationParameters {
       power: power,
       location: location,
       activation: activation,
+      satellite: satellite,
     );
   }
 }
@@ -132,6 +147,7 @@ class StationSession {
       stationSessionId: id,
       stationLocation: parameters.location,
       mapDetails: QsoMapDetails.forActivation(parameters.activation),
+      satellite: parameters.satellite,
     );
   }
 }
@@ -266,9 +282,9 @@ class QsoDraft {
     this.id,
     required this.callsign,
     required this.dateTime,
-    required this.band,
-    required this.frequency,
-    required this.mode,
+    required QsoField<String> band,
+    required QsoField<String> frequency,
+    required QsoField<String> mode,
     required this.sentRst,
     required this.receivedRst,
     required this.status,
@@ -296,15 +312,34 @@ class QsoDraft {
     this.recordedAt,
     this.adifDetails,
     this.mapDetails = const QsoMapDetails(),
+    this.satellite,
     this.recordingRange,
-  });
+  }) : _band = band,
+       _frequency = frequency,
+       _mode = mode;
 
   final String? id;
   final QsoField<String> callsign;
   final QsoField<DateTime?> dateTime;
-  final QsoField<String> band;
-  final QsoField<String> frequency;
-  final QsoField<String> mode;
+  final QsoField<String> _band;
+  final QsoField<String> _frequency;
+  final QsoField<String> _mode;
+
+  // The indexed radio fields describe local transmission for a satellite QSO.
+  QsoField<String> get band =>
+      _satelliteField(satellite?.uplink.effectiveBand, _band);
+  QsoField<String> get frequency =>
+      _satelliteField(satellite?.uplink.frequency, _frequency);
+  QsoField<String> get mode => _satelliteField(satellite?.uplink.mode, _mode);
+  String? get radioSubmode {
+    final value = satellite == null
+        ? adifDetails?.submode
+        : satellite!.uplink.submode;
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  QsoField<String> _satelliteField(String? value, QsoField<String> fallback) =>
+      value == null ? fallback : QsoField(value: value, reviewed: true);
   final QsoField<String> sentRst;
   final QsoField<String> receivedRst;
   final LogStatus status;
@@ -331,6 +366,7 @@ class QsoDraft {
   final DateTime? recordedAt;
   final AdifDetails? adifDetails;
   final QsoMapDetails mapDetails;
+  final SatelliteContact? satellite;
 
   /// A window into a shared original recording, in original audio coordinates.
   final RecordingRange? recordingRange;
@@ -348,7 +384,14 @@ class QsoDraft {
       recordingStatus != RecordingStatus.queued &&
       recordingStatus != RecordingStatus.processingCloud;
 
+  bool canJoinFollowing(QsoDraft next) =>
+      canJoinStationAudio &&
+      next.canJoinStationAudio &&
+      !next.hasOperatorEdits &&
+      satellite?.radioSetup == next.satellite?.radioSetup;
+
   bool get hasOperatorEdits =>
+      satellite?.edited == true ||
       mapDetails.fieldActivityEdited ||
       mapDetails.contactPota != null ||
       mapDetails.contactSota != null ||
@@ -382,15 +425,18 @@ class QsoDraft {
   final String? errorMessage;
 
   bool get hasRequiredFields {
+    final hasFrequency = frequency.value.trim().isNotEmpty;
+    final hasRadio =
+        (!manualEntry || hasFrequency) &&
+        ((hasFrequency || band.value.trim().isNotEmpty) &&
+            mode.value.trim().isNotEmpty);
     return callsign.value.trim().isNotEmpty &&
         dateTime.value != null &&
-        (!manualEntry || frequency.value.trim().isNotEmpty) &&
-        (isFmo ||
-            ((band.value.trim().isNotEmpty ||
-                    frequency.value.trim().isNotEmpty) &&
-                mode.value.trim().isNotEmpty &&
-                sentRst.value.trim().isNotEmpty &&
-                receivedRst.value.trim().isNotEmpty));
+        (isFmo
+            ? !manualEntry || hasFrequency
+            : (satellite != null || hasRadio) &&
+                  sentRst.value.trim().isNotEmpty &&
+                  receivedRst.value.trim().isNotEmpty);
   }
 
   bool get hasUnreviewedFields =>
@@ -448,6 +494,8 @@ class QsoDraft {
     bool clearPower = false,
     AdifDetails? adifDetails,
     QsoMapDetails? mapDetails,
+    SatelliteContact? satellite,
+    bool clearSatellite = false,
     DateTime? recordedAt,
     RecordingRange? recordingRange,
     bool clearRecordingRange = false,
@@ -469,9 +517,9 @@ class QsoDraft {
       id: id ?? this.id,
       callsign: callsign ?? this.callsign,
       dateTime: dateTime ?? this.dateTime,
-      band: band ?? this.band,
-      frequency: frequency ?? this.frequency,
-      mode: mode ?? this.mode,
+      band: band ?? _band,
+      frequency: frequency ?? _frequency,
+      mode: mode ?? _mode,
       sentRst: sentRst ?? this.sentRst,
       receivedRst: receivedRst ?? this.receivedRst,
       status: status ?? this.status,
@@ -506,6 +554,7 @@ class QsoDraft {
       stationLocation: stationLocation,
       adifDetails: adifDetails ?? this.adifDetails,
       mapDetails: mapDetails ?? this.mapDetails,
+      satellite: clearSatellite ? null : satellite ?? this.satellite,
       recordedAt: recordedAt ?? this.recordedAt,
       recordingRange: clearRecordingRange
           ? null

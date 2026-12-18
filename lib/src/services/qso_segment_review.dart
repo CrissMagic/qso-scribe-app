@@ -228,6 +228,7 @@ class RecordingSegmentReview {
         stationSessionId: first.stationSessionId,
         stationLocation: first.stationLocation,
         mapDetails: previous?.mapDetails ?? first.mapDetails.forOtherContact(),
+        satellite: previous?.satellite ?? first.satellite,
         recordingRange: keepRange
             ? (startMs: start, endMs: end, durationMs: duration)
             : null,
