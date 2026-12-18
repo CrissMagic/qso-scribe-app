@@ -246,6 +246,7 @@ void main() {
         jsonDecode(utf8.decode(bytes.sublist(44, 44 + length))) as Map;
     final rows = manifest['rows'] as Map;
     rows.remove('station_sessions');
+    rows.remove('qsl_tracking');
     final row = (rows['qso_logs'] as List).single as Map;
     row.remove('station_session_id');
     row.remove('station_location');

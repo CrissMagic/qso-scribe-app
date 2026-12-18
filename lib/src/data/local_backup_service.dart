@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
 import '../domain/qrz_upload.dart';
+import '../domain/qso_qsl.dart';
 import '../services/qso_artifact_service.dart';
 import 'app_database.dart';
 import 'qso_repository.dart';
@@ -62,6 +63,7 @@ class LocalBackupService {
     'import_jobs',
     'logbook_uploads',
     'app_settings',
+    'qsl_tracking',
   ];
   static const _settingsDefaults = {
     'localeMode': 'system',
@@ -116,6 +118,7 @@ class LocalBackupService {
     rows['logbook_uploads']!.removeWhere(
       (row) => !qsoIds.contains(row['qso_id']),
     );
+    rows['qsl_tracking']!.removeWhere((row) => !qsoIds.contains(row['qso_id']));
     for (final row in rows['logbook_uploads']!) {
       _sanitizeUpload(row);
     }
@@ -184,7 +187,7 @@ class LocalBackupService {
     }
     final manifest = utf8.encode(
       jsonEncode({
-        'version': 2,
+        'version': 3,
         'createdAt': DateTime.now().toUtc().toIso8601String(),
         'missingAudio': missing,
         'rows': rows,
@@ -253,7 +256,7 @@ class LocalBackupService {
       await source.close();
     }
     final version = manifest['version'];
-    if (version != 1 && version != 2) {
+    if (version != 1 && version != 2 && version != 3) {
       throw const FormatException('backup_version');
     }
     final time = DateTime.parse(manifest['createdAt'] as String);
@@ -278,14 +281,20 @@ class LocalBackupService {
 
     final db = await _database.instance;
     final rawRows = manifest['rows'] as Map;
-    final tables = version == 1 ? _tables.skip(1) : _tables;
+    final tables = _tables
+        .where(
+          (table) =>
+              (version != 1 || table != 'station_sessions') &&
+              (version == 3 || table != 'qsl_tracking'),
+        )
+        .toSet();
     if (rawRows.length != tables.length || !tables.every(rawRows.containsKey)) {
       throw const FormatException('backup_tables');
     }
     final rows = <String, List<_Row>>{};
     for (final table in _tables) {
       final schema = await db.rawQuery('PRAGMA table_info($table)');
-      if (version == 1 && table == 'station_sessions') {
+      if (!tables.contains(table)) {
         rows[table] = [];
         continue;
       }
@@ -355,13 +364,24 @@ class LocalBackupService {
     Map<String, _Audio> audio,
   ) {
     for (final table in _tables) {
-      final key = table == 'app_settings' ? 'key' : 'id';
+      final key = switch (table) {
+        'app_settings' => 'key',
+        'qsl_tracking' => 'qso_id',
+        _ => 'id',
+      };
       final ids = rows[table]!.map((row) => row[key]).toSet();
       if (ids.length != rows[table]!.length || ids.contains('')) {
         throw const FormatException('backup_id');
       }
     }
     final logIds = rows['qso_logs']!.map((row) => row['id']).toSet();
+    for (final row in rows['qsl_tracking']!) {
+      if (!logIds.contains(row['qso_id']) ||
+          !QslOutgoing.values.asNameMap().containsKey(row['outgoing']) ||
+          !QslIncoming.values.asNameMap().containsKey(row['incoming'])) {
+        throw const FormatException('backup_qsl');
+      }
+    }
     final sessionIds = rows['station_sessions']!
         .map((row) => row['id'])
         .toSet();
@@ -571,6 +591,11 @@ class LocalBackupService {
         for (final row in fresh._rows['logbook_uploads']!) {
           if (added.contains(row['qso_id']) && !uploads.contains(row['id'])) {
             await txn.insert('logbook_uploads', _sanitizeUpload({...row}));
+          }
+        }
+        for (final row in fresh._rows['qsl_tracking']!) {
+          if (added.contains(row['qso_id'])) {
+            await txn.insert('qsl_tracking', row);
           }
         }
         if (restoreSettings) {

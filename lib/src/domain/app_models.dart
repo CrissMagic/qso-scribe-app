@@ -202,12 +202,14 @@ class AdifDetails {
     this.minutePrecision = false,
     this.submode,
     this.contactRig,
+    this.stationCallsign,
   });
 
   final String sourceFingerprint;
   final bool minutePrecision;
   final String? submode;
   final String? contactRig;
+  final String? stationCallsign;
 }
 
 typedef RecordingRange = ({int startMs, int endMs, int durationMs});

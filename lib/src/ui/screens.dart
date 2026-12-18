@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:ui' as ui show Image;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show compute, mapEquals, setEquals;
@@ -21,6 +22,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../data/adif_codec.dart';
 import '../data/adif_import.dart';
 import '../data/local_backup_service.dart';
+import '../data/qsl_tracking_repository.dart';
 import '../domain/app_models.dart';
 import '../domain/cloud_usage.dart';
 import '../domain/filter_helpers.dart';
@@ -28,10 +30,12 @@ import '../domain/provider_catalog.dart';
 import '../domain/qso_radio.dart';
 import '../domain/qso_geography.dart';
 import '../domain/qso_map.dart';
+import '../domain/qso_qsl.dart';
 import '../domain/qrz_upload.dart';
 import '../services/cloud_meter.dart';
 import '../services/cloud_network.dart';
 import '../services/qso_quick_recap.dart';
+import '../services/qsl_card_image.dart';
 import '../services/qso_segment_review.dart';
 import '../services/qso_transcript_evidence.dart';
 import '../services/release_info_service.dart';
@@ -66,6 +70,7 @@ part 'qso_map_canvas.dart';
 part 'qso_map_labels.dart';
 part 'qso_map_panels.dart';
 part 'qso_map_report.dart';
+part 'qsl_screen.dart';
 
 extension L10nX on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -4467,6 +4472,28 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 ? l10n.manualQso
                 : l10n.qsoReview,
           ),
+          actions: [
+            if (qsoId != null && !widget.practice)
+              IconButton(
+                tooltip: l10n.qslTitle,
+                icon: const Icon(Icons.contact_mail_outlined),
+                onPressed: busy
+                    ? null
+                    : () {
+                        if (hasUnsavedEdits) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.qslSaveEdits)),
+                          );
+                          return;
+                        }
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => _QslScreen(id: qsoId),
+                          ),
+                        );
+                      },
+              ),
+          ],
         ),
         body: Column(
           children: [

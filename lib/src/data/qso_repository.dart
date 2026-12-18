@@ -875,6 +875,7 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
             'minutePrecision': details.minutePrecision,
             if (details.submode != null) 'submode': details.submode,
             if (details.contactRig != null) 'contactRig': details.contactRig,
+            'stationCallsign': ?details.stationCallsign,
           },
         if (qso.locallyTranscribed) 'locallyTranscribed': true,
         if (!qso.mapDetails.isEmpty) 'mapDetails': qso.mapDetails.toJson(),
@@ -1001,6 +1002,7 @@ QsoDraft decodeQsoRow(
             minutePrecision: adifDetails['minutePrecision'] == true,
             submode: adifDetails['submode'] as String?,
             contactRig: adifDetails['contactRig'] as String?,
+            stationCallsign: adifDetails['stationCallsign'] as String?,
           ),
     mapDetails: QsoMapDetails.fromJson(metadata?['mapDetails']),
   );
