@@ -25,13 +25,13 @@ import '../domain/cloud_usage.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
 import '../domain/qso_radio.dart';
+import '../domain/qrz_upload.dart';
 import '../services/cloud_meter.dart';
 import '../services/cloud_network.dart';
 import '../services/qso_quick_recap.dart';
 import '../services/qso_segment_review.dart';
 import '../services/qso_transcript_evidence.dart';
 import '../services/release_info_service.dart';
-import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_control.dart' show Vrn76Channel, RadioTemplate;
@@ -40,6 +40,7 @@ import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
 import '../state/station_session_state.dart';
 import 'band_colors.dart';
+import 'qrz_batch_screen.dart';
 import 'theme.dart';
 
 part 'import_screen.dart';
@@ -1514,10 +1515,32 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                       children: [
                         Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: OutlinedButton.icon(
-                            onPressed: () => _openQuickRecap(context),
-                            icon: const Icon(Icons.edit_note),
-                            label: Text(l10n.quickRecap),
+                          child: Wrap(
+                            spacing: AppLayout.smallGap,
+                            runSpacing: AppLayout.smallGap,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _openQuickRecap(context),
+                                icon: const Icon(Icons.edit_note),
+                                label: Text(l10n.quickRecap),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: filteredLogs.isEmpty
+                                    ? null
+                                    : () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => QrzBatchScreen(
+                                            ids: filteredLogs
+                                                .map((log) => log.id)
+                                                .nonNulls
+                                                .toList(),
+                                          ),
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.cloud_upload_outlined),
+                                label: Text(l10n.qrzBatchTitle),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: AppLayout.smallGap),
@@ -3519,7 +3542,6 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   bool _isAudioPlaying = false;
   String? _audioPlaybackError;
   bool _retrying = false;
-  bool _qrzUploading = false;
   bool _saving = false;
   String? _saveError;
   late final Future<void> Function() _stopAudioPlayback;
@@ -3574,7 +3596,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final l10n = context.l10n;
     final qsoId = _baseDraft.id;
     final current = _buildDraft();
-    final busy = _saving || _retrying || _qrzUploading;
+    final busy = _saving || _retrying;
     final local =
         _baseDraft.vrn76Audio ||
         ref.watch(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
@@ -3806,36 +3828,36 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               children: [
                 qrzUploadState.when(
                   skipLoadingOnRefresh: false,
-                  data: (entry) => _LogbookUploadRow(
-                    title: 'QRZ',
-                    status: entry?.status,
-                    detail:
-                        entry?.status == LogbookUploadStatus.pending &&
-                            !_qrzUploading
-                        ? l10n.qrzUploadPendingUnknown
-                        : entry?.errorMessage ?? entry?.remoteId,
-                    busy: _qrzUploading,
-                    enabled:
-                        !busy &&
-                        entry?.status != LogbookUploadStatus.succeeded &&
-                        entry?.status != LogbookUploadStatus.stale &&
-                        uploadHasEligibleStatus &&
-                        canConfirm,
-                    disabledReason:
-                        entry?.status == LogbookUploadStatus.succeeded
-                        ? l10n.uploadSucceeded
-                        : entry?.status == LogbookUploadStatus.stale
-                        ? l10n.logbookUploadStale
-                        : !current.hasRequiredFields
-                        ? l10n.requiredFieldsMissing
-                        : current.hasUnreviewedFields
-                        ? l10n.unreviewedFieldsRemain
-                        : frequencyError,
-                    onUpload: _uploadToQrz,
-                  ),
-                  error: (error, stackTrace) => _UpdateStatusRow(
+                  data: (entry) {
+                    final block =
+                        qrzSyncBlock(entry?.status) ?? qrzFieldBlock(current);
+                    return _LogbookUploadRow(
+                      title: 'QRZ',
+                      status: entry?.status,
+                      detail: entry == null
+                          ? null
+                          : qrzSyncTimeLabel(l10n, entry),
+                      enabled: !busy && block == null && !hasUnsavedEdits,
+                      disabledReason: block != null
+                          ? qrzBlockLabel(
+                              l10n,
+                              block,
+                              imported: current.adifDetails != null,
+                            )
+                          : hasUnsavedEdits
+                          ? l10n.qrzBatchSaveEdits
+                          : null,
+                      onUpload: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              QrzBatchScreen(ids: [qsoId!], single: true),
+                        ),
+                      ),
+                    );
+                  },
+                  error: (_, _) => _UpdateStatusRow(
                     icon: Icons.error_outline,
-                    text: error.toString(),
+                    text: l10n.qrzBatchLoadError,
                     isError: true,
                   ),
                   loading: () =>
@@ -4298,7 +4320,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   }
 
   Future<void> _saveReview(LogStatus targetStatus) async {
-    if (_saving || _qrzUploading || _retrying) return;
+    if (_saving || _retrying) return;
     final l10n = context.l10n;
     if (!_validateFrequency(l10n)) {
       setState(() => _saveError = l10n.invalidFrequency);
@@ -4389,10 +4411,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   String? _manualCallsignError(AppLocalizations l10n) {
     final value = _callsignController.text.trim();
     if (!_baseDraft.manualEntry || value.isEmpty) return null;
-    final format = RegExp(r'^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]+(?:/[A-Z0-9]+)*$');
-    return format.hasMatch(value.toUpperCase())
-        ? null
-        : l10n.invalidManualCallsign;
+    return isValidManualCallsign(value) ? null : l10n.invalidManualCallsign;
   }
 
   void _handleFrequencyChanged(String value, AppLocalizations l10n) {
@@ -4419,19 +4438,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   }
 
   String? _frequencyErrorText(String value, AppLocalizations l10n) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      return null;
-    }
-    final parsed = double.tryParse(trimmed);
     final imported = _baseDraft.adifDetails != null;
-    if (parsed == null ||
-        !parsed.isFinite ||
-        parsed <= 0 ||
-        (!imported && (parsed < 0.1 || parsed > 30000))) {
-      return imported ? l10n.adifInvalidFrequency : l10n.invalidFrequency;
-    }
-    return null;
+    if (!hasInvalidQsoFrequency(value, imported: imported)) return null;
+    return imported ? l10n.adifInvalidFrequency : l10n.invalidFrequency;
   }
 
   QsoDraft _buildDraft() {
@@ -4738,181 +4747,6 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       if (mounted) setState(() => _saveError = l10n.recordingProcessingFailed);
     } finally {
       if (mounted) setState(() => _retrying = false);
-    }
-  }
-
-  Future<void> _uploadToQrz() async {
-    final qsoId = widget.draft.id;
-    if (qsoId == null || _qrzUploading || _saving || _retrying) {
-      return;
-    }
-    final l10n = context.l10n;
-    if (!_validateFrequency(l10n)) {
-      return;
-    }
-    final updated = _buildDraft();
-    if (updated.status != LogStatus.confirmed &&
-        updated.status != LogStatus.exported) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.confirmBeforeUpload)));
-      return;
-    }
-    if (!updated.hasRequiredFields) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.requiredFieldsMissing)));
-      return;
-    }
-    if (updated.hasUnreviewedFields) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.unreviewedFieldsRemain)));
-      return;
-    }
-
-    setState(() => _qrzUploading = true);
-    final repository = ref.read(logbookUploadRepositoryProvider);
-    try {
-      final existing = await repository.findUpload(
-        qsoId: qsoId,
-        logbook: ExternalLogbook.qrz,
-      );
-      if (existing?.status == LogbookUploadStatus.succeeded ||
-          existing?.status == LogbookUploadStatus.stale) {
-        if (mounted) {
-          final message = existing?.status == LogbookUploadStatus.stale
-              ? l10n.logbookUploadStale
-              : l10n.uploadSucceeded;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(message)));
-        }
-        return;
-      }
-
-      final retryPending = existing?.status == LogbookUploadStatus.pending;
-      if (retryPending) {
-        if (!mounted) return;
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(l10n.pending),
-            content: Text(l10n.qrzUploadPendingUnknown),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(
-                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
-                ),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.qrzConfirmPendingRetry),
-              ),
-            ],
-          ),
-        );
-        if (confirmed != true || !mounted) return;
-      }
-
-      final savedId = await ref.read(qsoLogProvider.notifier).save(updated);
-      final persisted = await ref.read(qsoRepositoryProvider).findQso(savedId);
-      if (persisted == null) {
-        throw StateError('saved_qso_not_found');
-      }
-      if (mounted) {
-        setState(() {
-          _baseDraft = persisted;
-          _audioPath = persisted.audioPath;
-          _originalAudioDeleted = persisted.originalAudioDeleted;
-        });
-      }
-      final apiKey = await ref.read(settingsRepositoryProvider).loadQrzApiKey();
-      if (apiKey.trim().isEmpty) {
-        throw const QrzUploadException(QrzUploadFailureReason.missingApiKey);
-      }
-      final started = await repository.saveUpload(
-        qsoId: qsoId,
-        logbook: ExternalLogbook.qrz,
-        status: LogbookUploadStatus.pending,
-        allowPendingRetry: retryPending,
-      );
-      if (!started) {
-        final blocked = await repository.findUpload(
-          qsoId: qsoId,
-          logbook: ExternalLogbook.qrz,
-        );
-        if (mounted) {
-          final message = switch (blocked?.status) {
-            LogbookUploadStatus.succeeded => l10n.uploadSucceeded,
-            LogbookUploadStatus.stale => l10n.logbookUploadStale,
-            LogbookUploadStatus.pending => l10n.qrzUploadPendingUnknown,
-            LogbookUploadStatus.failed || null => l10n.qrzUploadFailed,
-          };
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(message)));
-        }
-        return;
-      }
-      ref.invalidate(qrzUploadProvider(qsoId));
-
-      final result = await ref
-          .read(qrzLogbookUploadServiceProvider)
-          .upload(apiKey: apiKey, qso: persisted);
-      await repository.saveUpload(
-        qsoId: qsoId,
-        logbook: ExternalLogbook.qrz,
-        status: LogbookUploadStatus.succeeded,
-        remoteId: result.remoteId,
-        uploadedQso: persisted,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.qrzUploadSucceeded)));
-      }
-    } on QrzUploadException catch (error) {
-      final message = _qrzUploadErrorLabel(l10n, error);
-      final definitelyFailed = switch (error.reason) {
-        QrzUploadFailureReason.missingApiKey ||
-        QrzUploadFailureReason.requiredFieldsMissing ||
-        QrzUploadFailureReason.rejected => true,
-        QrzUploadFailureReason.httpError ||
-        QrzUploadFailureReason.networkError ||
-        QrzUploadFailureReason.badResponse => false,
-      };
-      if (definitelyFailed) {
-        await repository.saveUpload(
-          qsoId: qsoId,
-          logbook: ExternalLogbook.qrz,
-          status: LogbookUploadStatus.failed,
-          errorMessage: message,
-        );
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${l10n.errorDetail}: $error'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
-    } finally {
-      ref.invalidate(qrzUploadProvider(qsoId));
-      if (mounted) {
-        setState(() => _qrzUploading = false);
-      }
     }
   }
 
@@ -5698,7 +5532,6 @@ class _LogbookUploadRow extends StatelessWidget {
     required this.title,
     required this.status,
     required this.detail,
-    required this.busy,
     required this.enabled,
     required this.onUpload,
     this.disabledReason,
@@ -5707,7 +5540,6 @@ class _LogbookUploadRow extends StatelessWidget {
   final String title;
   final LogbookUploadStatus? status;
   final String? detail;
-  final bool busy;
   final bool enabled;
   final VoidCallback onUpload;
   final String? disabledReason;
@@ -5716,7 +5548,6 @@ class _LogbookUploadRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isFailed = status == LogbookUploadStatus.failed;
-    final detailText = disabledReason ?? detail;
     final details = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -5737,16 +5568,9 @@ class _LogbookUploadRow extends StatelessWidget {
                   color: isFailed ? colorScheme.error : null,
                 ),
               ),
-              if (detailText != null && detailText.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  detailText,
-                  style: Theme.of(context).textTheme.appSupporting.copyWith(
-                    color: isFailed
-                        ? colorScheme.error
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                ),
+              for (final label in [disabledReason, detail].nonNulls) ...[
+                const SizedBox(height: AppLayout.smallGap),
+                Text(label, style: Theme.of(context).textTheme.appSupporting),
               ],
             ],
           ),
@@ -5758,14 +5582,9 @@ class _LogbookUploadRow extends StatelessWidget {
         minimumSize: const Size(0, AppLayout.controlHeight),
       ),
       onPressed: enabled ? onUpload : null,
-      icon: busy
-          ? const SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.cloud_upload_outlined),
+      icon: const Icon(Icons.cloud_upload_outlined),
       label: Text(
-        status == LogbookUploadStatus.pending
+        status == LogbookUploadStatus.failed
             ? context.l10n.retry
             : context.l10n.upload,
       ),
@@ -7310,19 +7129,6 @@ String _errorLabel(BuildContext context, String error) {
   };
 }
 
-String _qrzUploadErrorLabel(AppLocalizations l10n, QrzUploadException error) {
-  return switch (error.reason) {
-    QrzUploadFailureReason.missingApiKey => l10n.qrzApiKeyRequired,
-    QrzUploadFailureReason.requiredFieldsMissing => l10n.requiredFieldsMissing,
-    QrzUploadFailureReason.httpError =>
-      '${l10n.qrzUploadFailed}: ${error.statusCode ?? ''}',
-    QrzUploadFailureReason.networkError => l10n.updateNetworkFailed,
-    QrzUploadFailureReason.rejected =>
-      '${l10n.qrzUploadRejected}: ${error.message ?? ''}',
-    QrzUploadFailureReason.badResponse => l10n.updateBadResponse,
-  };
-}
-
 IconData _logbookUploadIcon(LogbookUploadStatus? status) {
   return switch (status) {
     LogbookUploadStatus.pending => Icons.hourglass_empty,
@@ -7339,7 +7145,7 @@ String _logbookUploadStatusLabel(
 ) {
   final l10n = context.l10n;
   return switch (status) {
-    LogbookUploadStatus.pending => l10n.pending,
+    LogbookUploadStatus.pending => l10n.qrzBatchUnknown,
     LogbookUploadStatus.succeeded => l10n.uploadSucceeded,
     LogbookUploadStatus.failed => l10n.failed,
     LogbookUploadStatus.stale => l10n.logbookUploadStale,

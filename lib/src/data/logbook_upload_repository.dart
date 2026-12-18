@@ -1,15 +1,27 @@
+import 'dart:math';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../domain/qrz_upload.dart';
 import 'adif_codec.dart';
 import 'app_database.dart';
 import 'model_codec.dart';
 import 'qso_repository.dart';
 
+class QrzUploadAttempt {
+  const QrzUploadAttempt._(this.qso, this.pending);
+
+  final QsoDraft qso;
+  final LogbookUploadEntry pending;
+}
+
 class LogbookUploadRepository {
   LogbookUploadRepository(this._database);
 
   final AppDatabase _database;
+  static final _random = Random.secure();
+  static const _qrz = ExternalLogbook.qrz;
 
   Future<LogbookUploadEntry?> findUpload({
     required String qsoId,
@@ -17,6 +29,18 @@ class LogbookUploadRepository {
   }) async {
     final db = await _database.instance;
     return _findUpload(db, qsoId: qsoId, logbook: logbook);
+  }
+
+  Future<Map<String, LogbookUploadEntry>> listUploads(
+    ExternalLogbook logbook,
+  ) async {
+    final db = await _database.instance;
+    final rows = await db.query(
+      'logbook_uploads',
+      where: 'logbook = ?',
+      whereArgs: [encodeExternalLogbook(logbook)],
+    );
+    return {for (final row in rows) row['qso_id'] as String: _decode(row)};
   }
 
   Future<LogbookUploadEntry?> _findUpload(
@@ -30,77 +54,125 @@ class LogbookUploadRepository {
       whereArgs: [qsoId, encodeExternalLogbook(logbook)],
       limit: 1,
     );
-    if (rows.isEmpty) {
-      return null;
-    }
-    return _decode(rows.single);
+    return rows.isEmpty ? null : _decode(rows.single);
   }
 
-  Future<bool> saveUpload({
-    required String qsoId,
-    required ExternalLogbook logbook,
-    required LogbookUploadStatus status,
-    String? remoteId,
-    String? errorMessage,
-    bool allowPendingRetry = false,
-    QsoDraft? uploadedQso,
-  }) async {
+  Future<QsoDraft?> _findQso(DatabaseExecutor db, String id) async {
+    final rows = await db.query('qso_logs', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : decodeQsoRow(rows.single);
+  }
+
+  /// Compare the preview and claim this record before starting any request.
+  Future<({QrzUploadAttempt? attempt, QrzUploadCandidate candidate})> claimQrz(
+    QrzUploadCandidate preview,
+  ) async {
+    final id = preview.qso.id;
+    if (id == null || preview.block != null) {
+      return (attempt: null, candidate: preview);
+    }
     final db = await _database.instance;
-    final now = DateTime.now().toUtc().toIso8601String();
     return db.transaction((txn) async {
-      final existing = await _findUpload(txn, qsoId: qsoId, logbook: logbook);
-      final terminal =
-          existing?.status == LogbookUploadStatus.succeeded ||
-          existing?.status == LogbookUploadStatus.stale;
-      final pendingRetryBlocked =
-          existing?.status == LogbookUploadStatus.pending &&
-          status == LogbookUploadStatus.pending &&
-          !allowPendingRetry;
-      if (terminal || pendingRetryBlocked) {
-        return false;
+      final qso = await _findQso(txn, id);
+      final sync = await _findUpload(txn, qsoId: id, logbook: _qrz);
+      final current = QrzUploadCandidate(
+        qso ?? preview.qso,
+        sync,
+        unavailable: qso == null ? QrzUploadBlock.removed : null,
+      );
+      if (qso == null || current.block != null) {
+        return (attempt: null, candidate: current);
       }
-      var storedStatus = status;
-      if (status == LogbookUploadStatus.succeeded) {
-        if (uploadedQso == null) {
-          throw ArgumentError.notNull('uploadedQso');
-        }
-        final qsoRows = await txn.query(
-          'qso_logs',
-          where: 'id = ?',
-          whereArgs: [qsoId],
-          limit: 1,
+      if (qso.updatedAt != preview.qso.updatedAt ||
+          qso.status != preview.qso.status ||
+          toAdifRecord(qso) != toAdifRecord(preview.qso) ||
+          sync?.id != preview.sync?.id ||
+          sync?.status != preview.sync?.status) {
+        return (
+          attempt: null,
+          candidate: QrzUploadCandidate(
+            qso,
+            sync,
+            unavailable: QrzUploadBlock.changed,
+          ),
         );
-        if (qsoRows.isEmpty) {
-          throw StateError('uploaded_qso_not_found');
-        }
-        if (toAdifRecord(decodeQsoRow(qsoRows.single)) !=
-            toAdifRecord(uploadedQso)) {
-          storedStatus = LogbookUploadStatus.stale;
-        }
       }
-      await txn.insert('logbook_uploads', {
-        'id': '$qsoId-${encodeExternalLogbook(logbook)}',
-        'qso_id': qsoId,
-        'logbook': encodeExternalLogbook(logbook),
-        'status': encodeLogbookUploadStatus(storedStatus),
-        'remote_id': remoteId,
-        'error_message': errorMessage,
-        'uploaded_at': status == LogbookUploadStatus.succeeded ? now : null,
+      final now = DateTime.now().toUtc().toIso8601String();
+      final nonce = List.generate(
+        16,
+        (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      final row = {
+        'id': '$id-qrz-$nonce',
+        'qso_id': id,
+        'logbook': encodeExternalLogbook(_qrz),
+        'status': encodeLogbookUploadStatus(LogbookUploadStatus.pending),
         'created_at': now,
         'updated_at': now,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-      return true;
+      };
+      await txn.insert(
+        'logbook_uploads',
+        row,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      return (
+        attempt: QrzUploadAttempt._(qso, _decode(row)),
+        candidate: current,
+      );
+    });
+  }
+
+  /// The pending row survives shutdown and ambiguous responses. Only a
+  /// definitive response to this exact attempt can change that row.
+  Future<LogbookUploadEntry?> finishQrz(
+    QrzUploadAttempt attempt, {
+    required bool accepted,
+    String? remoteId,
+  }) async {
+    final db = await _database.instance;
+    return db.transaction((txn) async {
+      final id = attempt.qso.id!;
+      final existing = await _findUpload(txn, qsoId: id, logbook: _qrz);
+      if (existing?.id != attempt.pending.id ||
+          existing?.status != LogbookUploadStatus.pending) {
+        return existing;
+      }
+      final qso = await _findQso(txn, id);
+      if (qso == null) return null;
+      final status = !accepted
+          ? LogbookUploadStatus.failed
+          : toAdifRecord(qso) == toAdifRecord(attempt.qso)
+          ? LogbookUploadStatus.succeeded
+          : LogbookUploadStatus.stale;
+      final now = DateTime.now().toUtc().toIso8601String();
+      await txn.update(
+        'logbook_uploads',
+        {
+          'status': encodeLogbookUploadStatus(status),
+          'remote_id': accepted ? remoteId : null,
+          'uploaded_at': accepted ? now : null,
+          'updated_at': now,
+        },
+        where: 'id = ?',
+        whereArgs: [attempt.pending.id],
+      );
+      return _findUpload(txn, qsoId: id, logbook: _qrz);
     });
   }
 
   LogbookUploadEntry _decode(Map<String, Object?> row) {
     final uploadedAt = row['uploaded_at'] as String?;
+    final status = decodeLogbookUploadStatus(row['status'] as String?);
+    // Earlier versions saved the provider's rejection text. Use it only to
+    // avoid retrying an existing remote duplicate and never display it.
+    final legacyDuplicate =
+        status == LogbookUploadStatus.failed &&
+        isQrzDuplicateRejection(row['error_message'] as String? ?? '');
     return LogbookUploadEntry(
+      id: row['id'] as String,
       qsoId: row['qso_id'] as String,
       logbook: decodeExternalLogbook(row['logbook'] as String?),
-      status: decodeLogbookUploadStatus(row['status'] as String?),
+      status: legacyDuplicate ? LogbookUploadStatus.pending : status,
       remoteId: row['remote_id'] as String?,
-      errorMessage: row['error_message'] as String?,
       uploadedAt: uploadedAt == null ? null : DateTime.parse(uploadedAt),
       updatedAt: DateTime.parse(row['updated_at'] as String),
     );

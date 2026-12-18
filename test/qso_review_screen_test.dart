@@ -412,7 +412,9 @@ void main() {
     );
   });
 
-  testWidgets('复核字段会解除 QRZ 上传门禁', (tester) async {
+  testWidgets('QRZ requires field review to be explicitly saved', (
+    tester,
+  ) async {
     final draft = QsoDraft(
       id: 'qso-test',
       callsign: const QsoField(value: 'K1ABC', confidence: 0.6),
@@ -467,10 +469,14 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 1000));
     await tester.pumpAndSettle();
 
-    final enabledUploadButton = tester.widget<OutlinedButton>(
+    final uploadAfterReview = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'Upload'),
     );
-    expect(enabledUploadButton.onPressed, isNotNull);
+    expect(uploadAfterReview.onPressed, isNull);
+    expect(
+      find.text('Save and confirm the edits before uploading.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('持久化转写默认折叠并按时间轴气泡展示', (tester) async {

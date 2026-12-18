@@ -124,6 +124,15 @@ void main() {
         'key': 'callsign',
         'value': 'K1OWN',
       });
+      await originDb.insert('logbook_uploads', {
+        'id': 'legacy-qrz',
+        'qso_id': id,
+        'logbook': 'qrz',
+        'status': 'failed',
+        'error_message': 'Duplicate QSO fixture-private-provider-response',
+        'created_at': now,
+        'updated_at': now,
+      });
       final destinationDb = await to.instance;
       await destinationDb.insert('app_settings', {
         'key': 'qrzApiKey',
@@ -134,6 +143,7 @@ void main() {
       expect(bytes, isNot(contains('fixture-ai-secret')));
       expect(bytes, isNot(contains('fixture-qrz-secret')));
       expect(bytes, isNot(contains('private-provider')));
+      expect(bytes, isNot(contains('fixture-private-provider-response')));
       expect(bytes, isNot(contains('source-install')));
 
       final preview = await restore.inspect(archive);
@@ -157,6 +167,9 @@ void main() {
         await audio.readAsBytes(),
       );
       expect((await destination.findQso('conflict'))!.callsign.value, 'K1NEW');
+      final upload = (await destinationDb.query('logbook_uploads')).single;
+      expect(upload['status'], 'pending');
+      expect(upload['error_message'], isNull);
       final job = (await destinationDb.query('import_jobs')).single;
       expect(job['generated_qso_id'], id);
       expect(p.isWithin(target.path, job['source_path'] as String), isTrue);

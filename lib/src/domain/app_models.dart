@@ -838,21 +838,21 @@ class ExportHistoryEntry {
 
 class LogbookUploadEntry {
   const LogbookUploadEntry({
+    required this.id,
     required this.qsoId,
     required this.logbook,
     required this.status,
     required this.updatedAt,
     this.remoteId,
-    this.errorMessage,
     this.uploadedAt,
   });
 
+  final String id;
   final String qsoId;
   final ExternalLogbook logbook;
   final LogbookUploadStatus status;
   final DateTime updatedAt;
   final String? remoteId;
-  final String? errorMessage;
   final DateTime? uploadedAt;
 }
 
