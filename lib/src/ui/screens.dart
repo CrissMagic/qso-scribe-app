@@ -28,6 +28,7 @@ import '../domain/cloud_usage.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
 import '../domain/qso_activation.dart';
+import '../domain/qso_satellite.dart';
 import '../domain/qso_radio.dart';
 import '../domain/qso_geography.dart';
 import '../domain/qso_map.dart';
@@ -64,6 +65,7 @@ part 'quick_recap_screen.dart';
 part 'qso_segment_review_screen.dart';
 part 'station_session_screen.dart';
 part 'field_activity_dialog.dart';
+part 'satellite_dialog.dart';
 part 'qso_cockpit.dart';
 part 'vrn76_controls.dart';
 part 'radio_display.dart';
@@ -3836,6 +3838,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   LogStatus get status => _baseDraft.status;
   late QsoDraft _baseDraft;
   QsoMapDetails? _editedMapDetails;
+  SatelliteContact? _editedSatellite;
+  SatelliteContact? get _satellite => _editedSatellite ?? _baseDraft.satellite;
   String? _fieldReferenceInput;
   String? _fieldReferenceError;
   int _fieldReferenceVersion = 0;
@@ -3943,16 +3947,18 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         _editedFields.isNotEmpty ||
         _reviewedFields.isNotEmpty ||
         _editedMapDetails != null ||
+        _editedSatellite != null ||
         _fieldReferenceError != null;
-    final frequencyError = _frequencyErrorText(_frequencyController.text, l10n);
+    final frequencyError = _satellite == null
+        ? _frequencyErrorText(_frequencyController.text, l10n)
+        : null;
     final callsignError = _manualCallsignError(l10n);
     final canConfirm =
         current.hasRequiredFields &&
         !current.hasUnreviewedFields &&
         frequencyError == null &&
         callsignError == null &&
-        _fieldReferenceError == null &&
-        (!current.manualEntry || current.frequency.value.trim().isNotEmpty);
+        _fieldReferenceError == null;
     final uploadHasEligibleStatus =
         status == LogStatus.confirmed || status == LogStatus.exported;
     final fmo = _baseDraft.isFmo;
@@ -4072,7 +4078,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: AppLayout.smallGap),
                   child: Text(
-                    _baseDraft.manualEntry
+                    current.satellite != null
+                        ? l10n.satelliteRequirements
+                        : _baseDraft.manualEntry
                         ? l10n.manualRequiredFields
                         : l10n.qsoConfirmRequirements,
                   ),
@@ -4277,6 +4285,25 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   );
                 },
               ),
+              if (!fmo &&
+                  !widget.practice &&
+                  (_satellite != null ||
+                      (_baseDraft.stationSessionId == null &&
+                          current.mapDetails.fieldProgram == null &&
+                          !current.mapDetails.hasPota &&
+                          !current.mapDetails.hasSota))) ...[
+                if (_satellite case final satellite?)
+                  for (final line in _satelliteLabels(l10n, satellite))
+                    Text(line),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.satellite_alt_outlined),
+                    label: Text(l10n.satelliteQso),
+                    onPressed: _editSatellite,
+                  ),
+                ),
+              ],
               if (fmo)
                 ExpansionTile(
                   key: const PageStorageKey('fmo-optional-radio-fields'),
@@ -4393,6 +4420,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               ),
               if (!fmo &&
                   !widget.practice &&
+                  _satellite == null &&
                   current.mapDetails.fieldProgram == null &&
                   !current.mapDetails.hasPota &&
                   !current.mapDetails.hasSota &&
@@ -4684,34 +4712,39 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       ),
     );
     return [
-      if (!manual)
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 8),
-          child: Text(
-            fmo ? l10n.fmoOptionalFields : l10n.bandOrFrequencyRequired,
-            style: Theme.of(context).textTheme.appMetadata,
+      if (_satellite == null) ...[
+        if (!manual)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 8),
+            child: Text(
+              fmo ? l10n.fmoOptionalFields : l10n.bandOrFrequencyRequired,
+              style: Theme.of(context).textTheme.appMetadata,
+            ),
+          ),
+        if (manual)
+          frequency
+        else
+          _TwoColumnFields(left: frequency, right: band),
+        const SizedBox(height: 12),
+        _FieldReviewFrame(
+          needsReview: _needsStringReview(
+            QsoFieldKey.mode,
+            _baseDraft.mode,
+            requiredMissing: !fmo && _mode == null,
+          ),
+          sourceText: _baseDraft.mode.sourceText,
+          onReviewed: () => _markFieldReviewed(QsoFieldKey.mode),
+          child: _ModeDropdown(
+            value: _mode,
+            requiredField: manual,
+            onChanged: (value) => setState(() {
+              _editedFields.add(QsoFieldKey.mode);
+              _mode = value;
+            }),
           ),
         ),
-      if (manual) frequency else _TwoColumnFields(left: frequency, right: band),
-      const SizedBox(height: 12),
-      _FieldReviewFrame(
-        needsReview: _needsStringReview(
-          QsoFieldKey.mode,
-          _baseDraft.mode,
-          requiredMissing: !fmo && _mode == null,
-        ),
-        sourceText: _baseDraft.mode.sourceText,
-        onReviewed: () => _markFieldReviewed(QsoFieldKey.mode),
-        child: _ModeDropdown(
-          value: _mode,
-          requiredField: manual,
-          onChanged: (value) => setState(() {
-            _editedFields.add(QsoFieldKey.mode);
-            _mode = value;
-          }),
-        ),
-      ),
-      const SizedBox(height: 12),
+        const SizedBox(height: 12),
+      ],
       _TwoColumnFields(
         left: _ReviewField(
           label: l10n.sentRst,
@@ -4740,7 +4773,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           onChanged: (_) => _markFieldEdited(QsoFieldKey.receivedRst),
         ),
       ),
-      if (manual) band,
+      if (manual && _satellite == null) band,
     ];
   }
 
@@ -4901,6 +4934,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   }
 
   bool _validateFrequency(AppLocalizations l10n) {
+    if (_satellite != null) return true;
     final error = _frequencyErrorText(_frequencyController.text, l10n);
     setState(() => _frequencyError = error);
     return error == null;
@@ -4979,6 +5013,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       stationSessionId: draft.stationSessionId,
       stationLocation: draft.stationLocation,
       mapDetails: _editedMapDetails ?? draft.mapDetails,
+      satellite: _satellite,
       recordedAt: draft.recordedAt,
       adifDetails: adif == null
           ? null
@@ -4993,6 +5028,21 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
             ),
       recordingRange: draft.recordingRange,
     );
+  }
+
+  Future<void> _editSatellite() async {
+    final result = await showDialog<({SatelliteContact? satellite})>(
+      context: context,
+      builder: (_) => _SatelliteDialog(
+        initial: _satellite,
+        allowOrdinary: _baseDraft.satellite == null,
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _editedSatellite = result.satellite;
+      _saveError = null;
+    });
   }
 
   QsoField<String> _buildTextField(
@@ -5890,7 +5940,11 @@ class _LogListItem extends StatelessWidget {
           log.callsign.value.isEmpty ? '—' : log.callsign.value,
           style: theme.textTheme.appItemTitle.appMonospace,
         ),
-        if (meta.isNotEmpty) ...[
+        if (log.satellite case final satellite?) ...[
+          const SizedBox(height: 4),
+          for (final line in _satelliteLabels(l10n, satellite))
+            Text(line, style: metadata),
+        ] else if (meta.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(meta, style: metadata),
         ],

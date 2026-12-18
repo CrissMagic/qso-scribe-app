@@ -50,7 +50,7 @@ class MapContact {
 
   late final String call = log.callsign.value.trim().toUpperCase();
   late final String band = effectiveAdifBand(log);
-  late final String mode = (log.adifDetails?.submode ?? log.mode.value)
+  late final String mode = (log.radioSubmode ?? log.mode.value)
       .trim()
       .toUpperCase();
   late final String device = log.rig?.value.trim() ?? '';

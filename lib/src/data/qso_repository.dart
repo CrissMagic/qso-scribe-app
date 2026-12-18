@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../domain/qso_satellite.dart';
 import '../domain/qso_geography.dart';
 import '../services/qso_segment_review.dart';
 import '../services/wav_audio.dart';
@@ -364,9 +365,7 @@ class QsoRepository {
       if (session == null || session != second.stationSessionId) {
         throw StateError('recording_changed');
       }
-      if (!first.canJoinStationAudio ||
-          !second.canJoinStationAudio ||
-          second.hasOperatorEdits) {
+      if (!first.canJoinFollowing(second)) {
         throw StateError('recording_changed');
       }
       final rows = await txn.query(
@@ -904,6 +903,8 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         'band': _encodeFieldMetadata(qso.band),
         'frequency': _encodeFieldMetadata(qso.frequency),
         'mode': _encodeFieldMetadata(qso.mode),
+        if (qso.satellite case final satellite?)
+          'satellite': satellite.toJson(),
         'sentRst': _encodeFieldMetadata(qso.sentRst),
         'receivedRst': _encodeFieldMetadata(qso.receivedRst),
         if (qso.name != null) 'name': _encodeFieldMetadata(qso.name!),
@@ -1048,6 +1049,7 @@ QsoDraft decodeQsoRow(
             stationCallsign: adifDetails['stationCallsign'] as String?,
           ),
     mapDetails: QsoMapDetails.fromJson(metadata?['mapDetails']),
+    satellite: SatelliteContact.fromJson(metadata?['satellite']),
   );
 }
 

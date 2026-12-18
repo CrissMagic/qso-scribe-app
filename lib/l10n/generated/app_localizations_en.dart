@@ -3083,4 +3083,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fieldExportReviewed => 'Confirmed and exported';
+
+  @override
+  String get satelliteQso => 'Satellite QSO';
+
+  @override
+  String get satelliteStartSession => 'Start satellite session';
+
+  @override
+  String get satelliteCardTx => 'Uplink TX';
+
+  @override
+  String get satelliteName => 'Satellite name';
+
+  @override
+  String get satelliteUplink => 'Uplink (local TX)';
+
+  @override
+  String get satelliteDownlink => 'Downlink (local RX)';
+
+  @override
+  String get satelliteUnknown => 'Unknown';
+
+  @override
+  String get satelliteOptional => 'Leave unknown values blank.';
+
+  @override
+  String get satelliteInvalidName =>
+      'Use ASCII characters in the ADIF satellite name.';
+
+  @override
+  String get satelliteRequirements =>
+      'Enter the callsign, time, and both signal reports to confirm.';
+
+  @override
+  String satelliteDirectionValue(String direction, String value) {
+    return '$direction ? $value';
+  }
 }

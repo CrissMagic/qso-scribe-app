@@ -5543,6 +5543,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirmed and exported'**
   String get fieldExportReviewed;
+
+  /// No description provided for @satelliteQso.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellite QSO'**
+  String get satelliteQso;
+
+  /// No description provided for @satelliteStartSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Start satellite session'**
+  String get satelliteStartSession;
+
+  /// No description provided for @satelliteCardTx.
+  ///
+  /// In en, this message translates to:
+  /// **'Uplink TX'**
+  String get satelliteCardTx;
+
+  /// No description provided for @satelliteName.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellite name'**
+  String get satelliteName;
+
+  /// No description provided for @satelliteUplink.
+  ///
+  /// In en, this message translates to:
+  /// **'Uplink (local TX)'**
+  String get satelliteUplink;
+
+  /// No description provided for @satelliteDownlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Downlink (local RX)'**
+  String get satelliteDownlink;
+
+  /// No description provided for @satelliteUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get satelliteUnknown;
+
+  /// No description provided for @satelliteOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave unknown values blank.'**
+  String get satelliteOptional;
+
+  /// No description provided for @satelliteInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Use ASCII characters in the ADIF satellite name.'**
+  String get satelliteInvalidName;
+
+  /// No description provided for @satelliteRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the callsign, time, and both signal reports to confirm.'**
+  String get satelliteRequirements;
+
+  /// No description provided for @satelliteDirectionValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{direction} ? {value}'**
+  String satelliteDirectionValue(String direction, String value);
 }
 
 class _AppLocalizationsDelegate

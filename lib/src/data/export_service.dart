@@ -37,6 +37,7 @@ class ExportService {
   Future<GeneratedExport> exportCsv(ExportFilter filter) async {
     final qsos = await _qsoRepository.listQsos(_queryFromFilter(filter));
     final includesFmo = qsos.any((qso) => qso.isFmo);
+    final includesSatellite = qsos.any((qso) => qso.satellite != null);
     final buffer = StringBuffer()
       ..writeln(
         [
@@ -54,17 +55,37 @@ class ExportService {
           'Antenna',
           'Status',
           if (includesFmo) ...['FmoRelay', 'FmoRelayUid'],
+          if (includesSatellite) ...[
+            'Propagation',
+            'Satellite',
+            'SatelliteBandCode',
+            'UplinkBand',
+            'UplinkFrequencyMHz',
+            'UplinkMode',
+            'UplinkSubmode',
+            'DownlinkBand',
+            'DownlinkFrequencyMHz',
+            'DownlinkMode',
+            'DownlinkSubmode',
+          ],
         ].join(','),
       );
 
     for (final qso in qsos) {
+      final satellite = qso.satellite;
       buffer.writeln(
         [
           qso.callsign.value,
           qso.dateTime.value?.toUtc().toIso8601String() ?? '',
-          qso.band.value,
-          qso.frequency.value,
-          qso.mode.value,
+          if (satellite == null) ...[
+            qso.band.value,
+            qso.frequency.value,
+            qso.mode.value,
+          ] else ...[
+            '',
+            '',
+            '',
+          ],
           qso.sentRst.value,
           qso.receivedRst.value,
           qso.name?.value ?? '',
@@ -74,6 +95,19 @@ class ExportService {
           qso.antenna?.value ?? '',
           qso.status.name,
           if (includesFmo) ...[qso.fmoRelayName ?? '', qso.fmoRelayUid ?? ''],
+          if (includesSatellite) ...[
+            satellite == null ? '' : 'SAT',
+            satellite?.name ?? '',
+            satellite?.bandCode ?? '',
+            satellite?.uplink.effectiveBand ?? '',
+            satellite?.uplink.frequency ?? '',
+            satellite?.uplink.mode ?? '',
+            satellite?.uplink.submode ?? '',
+            satellite?.downlink.effectiveBand ?? '',
+            satellite?.downlink.frequency ?? '',
+            satellite?.downlink.mode ?? '',
+            satellite?.downlink.submode ?? '',
+          ],
         ].map(_csvCell).join(','),
       );
     }
@@ -91,6 +125,27 @@ class ExportService {
         ..writeln('Date: ${qso.dateTime.value?.toIso8601String() ?? ''}');
       if (qso.isFmo) {
         buffer.writeln('FMO relay: ${qso.fmoRelayName ?? qso.fmoRelayUid}');
+      }
+      if (qso.satellite case final satellite?) {
+        buffer.writeln(
+          satellite.name.isEmpty
+              ? 'Satellite QSO'
+              : 'Satellite: ${satellite.name}',
+        );
+        for (final (label, link) in [
+          ('Uplink (local TX)', satellite.uplink),
+          ('Downlink (local RX)', satellite.downlink),
+        ]) {
+          final values = [
+            if (link.frequency.isNotEmpty) '${link.frequency} MHz',
+            if (link.effectiveBand.isNotEmpty) link.effectiveBand,
+            if (link.mode.isNotEmpty) link.mode,
+            if (link.submode.isNotEmpty) link.submode,
+          ];
+          buffer.writeln(
+            '$label: ${values.isEmpty ? 'Unknown' : values.join(' ')}',
+          );
+        }
       }
       buffer
         ..writeln(qso.rawTranscript ?? '')

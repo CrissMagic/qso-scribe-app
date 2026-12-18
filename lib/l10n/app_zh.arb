@@ -950,5 +950,26 @@
   },
   "fieldContactChanged": "当前通联已切换。请重新打开活动信息进行编辑。",
   "fieldExportSession": "导出本场通联",
-  "fieldExportReviewed": "已确认和已导出"
+  "fieldExportReviewed": "已确认和已导出",
+  "satelliteQso": "卫星通联",
+  "satelliteStartSession": "开始卫星场次",
+  "satelliteCardTx": "上行发射",
+  "satelliteName": "卫星名称",
+  "satelliteUplink": "上行（本台发射）",
+  "satelliteDownlink": "下行（本台接收）",
+  "satelliteUnknown": "未知",
+  "satelliteOptional": "未知信息可以留空。",
+  "satelliteInvalidName": "ADIF 卫星名称请使用 ASCII 字符。",
+  "satelliteRequirements": "填写呼号、时间和双方信号报告后即可确认。",
+  "satelliteDirectionValue": "{direction} · {value}",
+  "@satelliteDirectionValue": {
+    "placeholders": {
+      "direction": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }

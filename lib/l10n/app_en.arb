@@ -1347,5 +1347,26 @@
   },
   "fieldContactChanged": "The current contact has changed. Reopen activity details to edit it.",
   "fieldExportSession": "Export this session",
-  "fieldExportReviewed": "Confirmed and exported"
+  "fieldExportReviewed": "Confirmed and exported",
+  "satelliteQso": "Satellite QSO",
+  "satelliteStartSession": "Start satellite session",
+  "satelliteCardTx": "Uplink TX",
+  "satelliteName": "Satellite name",
+  "satelliteUplink": "Uplink (local TX)",
+  "satelliteDownlink": "Downlink (local RX)",
+  "satelliteUnknown": "Unknown",
+  "satelliteOptional": "Leave unknown values blank.",
+  "satelliteInvalidName": "Use ASCII characters in the ADIF satellite name.",
+  "satelliteRequirements": "Enter the callsign, time, and both signal reports to confirm.",
+  "satelliteDirectionValue": "{direction} ? {value}",
+  "@satelliteDirectionValue": {
+    "placeholders": {
+      "direction": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }

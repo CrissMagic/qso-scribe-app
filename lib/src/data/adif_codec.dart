@@ -6,6 +6,7 @@ import '../domain/app_models.dart';
 import '../domain/qso_activation.dart';
 import '../domain/qso_geography.dart';
 import '../domain/qso_radio.dart';
+import '../domain/qso_satellite.dart';
 
 export '../domain/qso_radio.dart' show adifBandForFrequency, effectiveAdifBand;
 
@@ -13,6 +14,7 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
   final dateTime = qso.dateTime.value;
   final details = qso.mapDetails;
   final activityExport = includeMapDetails && _hasFieldTemplate(qso);
+  final satellite = qso.satellite;
   final (mode, submode) = _recordMode(qso, standard: activityExport);
   return [
     _field('CALL', qso.callsign.value),
@@ -22,10 +24,25 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
         'TIME_ON',
         _time(dateTime, qso.adifDetails?.minutePrecision == true),
       ),
-    _field('BAND', activityExport ? effectiveAdifBand(qso) : qso.band.value),
-    _field('FREQ', qso.frequency.value),
-    _field('MODE', mode),
+    if (satellite == null || qso.band.value.isNotEmpty)
+      _field('BAND', activityExport ? effectiveAdifBand(qso) : qso.band.value),
+    if (satellite == null || qso.frequency.value.isNotEmpty)
+      _field('FREQ', qso.frequency.value),
+    if (satellite == null || mode.isNotEmpty) _field('MODE', mode),
     if (submode != null) _field('SUBMODE', submode),
+    if (satellite != null) ...[
+      _field('PROP_MODE', 'SAT'),
+      if (satellite.name.isNotEmpty) _field('SAT_NAME', satellite.name),
+      if (satellite.bandCode.isNotEmpty) _field('SAT_MODE', satellite.bandCode),
+      if (satellite.downlink.effectiveBand.isNotEmpty)
+        _field('BAND_RX', satellite.downlink.effectiveBand),
+      if (satellite.downlink.frequency.isNotEmpty)
+        _field('FREQ_RX', satellite.downlink.frequency),
+      if (satellite.downlink.mode.isNotEmpty)
+        _field('APP_QSOSCRIBE_MODE_RX', satellite.downlink.mode),
+      if (satellite.downlink.submode.isNotEmpty)
+        _field('APP_QSOSCRIBE_SUBMODE_RX', satellite.downlink.submode),
+    ],
     _field('RST_SENT', qso.sentRst.value),
     _field('RST_RCVD', qso.receivedRst.value),
     if (qso.name?.value.isNotEmpty ?? false) _field('NAME', qso.name!.value),
@@ -66,8 +83,8 @@ bool _hasFieldTemplate(QsoDraft qso) =>
 
 (String, String?) _recordMode(QsoDraft qso, {required bool standard}) {
   final mode = qso.mode.value;
-  final submode = qso.adifDetails?.submode;
-  if (!standard) return (mode, submode);
+  final submode = qso.radioSubmode;
+  if (!standard && qso.satellite == null) return (mode, submode);
   final normalized = mode.trim().toUpperCase();
   return switch (normalized) {
     'USB' || 'LSB' => ('SSB', normalized),
@@ -387,6 +404,13 @@ AdifRecord _decodeFields(
   }
 
   final band = read('BAND').toLowerCase();
+  final propagation = read('PROP_MODE').toUpperCase();
+  final satelliteName = read('SAT_NAME');
+  final satelliteBandCode = read('SAT_MODE');
+  final isSatellite =
+      propagation == 'SAT' ||
+      (propagation.isEmpty &&
+          (satelliteName.isNotEmpty || satelliteBandCode.isNotEmpty));
   if (band.isNotEmpty && !_band.hasMatch(band)) {
     return invalid(AdifProblem.invalidBand);
   }
@@ -406,14 +430,59 @@ AdifRecord _decodeFields(
       (inferredBand != null || isEnumeratedAdifBand(band))) {
     return invalid(AdifProblem.bandFrequencyMismatch);
   }
-  if (band.isEmpty && frequency.isEmpty) {
+  if (!isSatellite && band.isEmpty && frequency.isEmpty) {
     return invalid(AdifProblem.missingBandOrFrequency);
   }
   final mode = read('MODE').toUpperCase();
   final submode = read('SUBMODE').toUpperCase();
-  if (!_mode.hasMatch(mode) ||
+  if ((!isSatellite || mode.isNotEmpty) && !_mode.hasMatch(mode) ||
       (submode.isNotEmpty && !_mode.hasMatch(submode))) {
     return invalid(AdifProblem.invalidMode);
+  }
+
+  SatelliteContact? satellite;
+  if (isSatellite) {
+    final receiveBand = read('BAND_RX').toLowerCase();
+    final receiveFrequency = canonicalAdifFrequency(read('FREQ_RX'));
+    final receiveMode = read('APP_QSOSCRIBE_MODE_RX').toUpperCase();
+    final receiveSubmode = read('APP_QSOSCRIBE_SUBMODE_RX').toUpperCase();
+    if (receiveBand.isNotEmpty && !_band.hasMatch(receiveBand)) {
+      return invalid(AdifProblem.invalidBand);
+    }
+    if (!SatelliteLink.acceptsFrequency(receiveFrequency)) {
+      return invalid(AdifProblem.invalidFrequency);
+    }
+    final receiveInferred = adifBandForFrequency(
+      double.tryParse(receiveFrequency) ?? 0,
+    );
+    if (receiveBand.isNotEmpty &&
+        receiveFrequency.isNotEmpty &&
+        receiveBand != receiveInferred &&
+        (receiveInferred != null || isEnumeratedAdifBand(receiveBand))) {
+      return invalid(AdifProblem.bandFrequencyMismatch);
+    }
+    if ((receiveMode.isNotEmpty &&
+            !SatelliteLink.modePattern.hasMatch(receiveMode)) ||
+        (receiveSubmode.isNotEmpty &&
+            !SatelliteLink.modePattern.hasMatch(receiveSubmode))) {
+      return invalid(AdifProblem.invalidMode);
+    }
+    satellite = SatelliteContact(
+      name: satelliteName,
+      bandCode: satelliteBandCode,
+      uplink: SatelliteLink(
+        band: band.isEmpty ? inferredBand ?? '' : band,
+        frequency: frequency,
+        mode: mode,
+        submode: submode,
+      ),
+      downlink: SatelliteLink(
+        band: receiveBand.isEmpty ? receiveInferred ?? '' : receiveBand,
+        frequency: receiveFrequency,
+        mode: receiveMode,
+        submode: receiveSubmode,
+      ),
+    );
   }
 
   QsoField<String> field(String value) =>
@@ -444,6 +513,7 @@ AdifRecord _decodeFields(
     qth: optional(['QTH_INTL', 'QTH']),
     notes: optional(['COMMENT_INTL', 'COMMENT', 'NOTES_INTL', 'NOTES']),
     rig: optional(['MY_RIG_INTL', 'MY_RIG']),
+    satellite: satellite,
     mapDetails: QsoMapDetails(
       contact: _readLocation(fields, ''),
       origin: _readLocation(fields, 'MY_'),
@@ -538,6 +608,15 @@ String adifFingerprint(QsoDraft qso) {
     qso.notes?.value.trim() ?? '',
     qso.rig?.value.trim() ?? '',
     qso.adifDetails?.contactRig ?? '',
+    if (qso.satellite case final satellite?) ...[
+      'SAT',
+      satellite.name.toUpperCase(),
+      satellite.bandCode.toUpperCase(),
+      satellite.downlink.effectiveBand,
+      canonicalAdifFrequency(satellite.downlink.frequency),
+      satellite.downlink.mode.toUpperCase(),
+      satellite.downlink.submode.toUpperCase(),
+    ],
     if (details.hasPota || details.hasSota) ...[
       parks(details.pota),
       parks(details.contactPota),

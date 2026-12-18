@@ -399,7 +399,9 @@ class _QslPreviewState extends ConsumerState<_QslPreview> {
                     title: l10n.qslVerifyFields,
                     children: [
                       for (final entry in values.entries)
-                        Text('${_qslLabel(l10n, entry.key)} · ${entry.value}'),
+                        Text(
+                          '${card.satellite && entry.key == QslField.frequency ? l10n.satelliteCardTx : _qslLabel(l10n, entry.key)} · ${entry.value}',
+                        ),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
