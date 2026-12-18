@@ -402,6 +402,12 @@ class _Vrn76Readings extends ConsumerWidget {
       'number': primary == null
           ? null
           : '${channelNumber(primary)}${alternate ? ' · ${l10n.vrn76Selected} ${channelNumber(selected)}' : ''}',
+      'signal': status.signal == null ? null : '${status.signal}/15',
+      'battery': battery?.percent != null
+          ? '${battery!.percent}%'
+          : battery?.level == null
+          ? null
+          : '${l10n.vrn76Level} ${battery!.level}',
       'name': names.isEmpty ? null : names.join(' · '),
       'side': tuning == null
           ? null
@@ -414,12 +420,6 @@ class _Vrn76Readings extends ConsumerWidget {
               else if (tuning.dualWatch)
                 l10n.vrn76RxUnknown,
             ].join(' · '),
-      'battery': battery?.percent != null
-          ? '${battery!.percent}%'
-          : battery?.level == null
-          ? null
-          : '${l10n.vrn76Level} ${battery!.level}',
-      'signal': status.signal == null ? null : '${status.signal}/15',
       'updated': tuning == null
           ? null
           : DateFormat.Hms().format(tuning.time.toLocal()),
