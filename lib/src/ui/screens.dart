@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show compute, mapEquals;
+import 'package:flutter/foundation.dart' show compute, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
@@ -28,6 +28,8 @@ import '../domain/qso_radio.dart';
 import '../services/cloud_meter.dart';
 import '../services/cloud_network.dart';
 import '../services/qso_quick_recap.dart';
+import '../services/qso_segment_review.dart';
+import '../services/qso_transcript_evidence.dart';
 import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
@@ -46,6 +48,7 @@ part 'local_backup_screen.dart';
 part 'local_speech_settings_screen.dart';
 part 'model_settings_screens.dart';
 part 'quick_recap_screen.dart';
+part 'qso_segment_review_screen.dart';
 part 'station_session_screen.dart';
 part 'qso_cockpit.dart';
 
@@ -3545,6 +3548,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final canProcessAudio =
         qsoId != null &&
         _audioPath != null &&
+        _baseDraft.recordingRange == null &&
         (pending ||
             (local &&
                 _baseDraft.recordingStatus == null &&
@@ -3596,6 +3600,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 ),
               if (_baseDraft.recordingInterrupted &&
                   !uploadHasEligibleStatus &&
+                  _baseDraft.recordingRange == null &&
                   qsoId != null)
                 TextButton(
                   onPressed: busy ? null : _discardInterruptedRecording,
@@ -3610,6 +3615,17 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   ),
                 ),
               if (_audioPlaybackError != null) Text(_audioPlaybackError!),
+              if (!widget.isQuickRecap &&
+                  !widget.practice &&
+                  widget.importJobId == null &&
+                  canReviewRecording(current))
+                OutlinedButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () => _reviewRecordingSegments(!hasUnsavedEdits),
+                  icon: const Icon(Icons.call_split),
+                  label: Text(l10n.segmentReviewTitle),
+                ),
               if (!widget.isQuickRecap &&
                   !widget.practice &&
                   !_baseDraft.isFmo &&
@@ -4026,7 +4042,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 stopLabel: l10n.stopAudio,
                 deleteLabel: l10n.deleteRetainedAudio,
                 onPlayPressed: _audioPath == null ? null : _toggleAudioPlayback,
-                onDelete: _audioPath == null ? null : _deleteRetainedAudio,
+                onDelete:
+                    _audioPath == null || _baseDraft.recordingRange != null
+                    ? null
+                    : _deleteRetainedAudio,
               ),
               const SizedBox(height: 12),
               if (_transcriptSegments.isNotEmpty)
@@ -4301,6 +4320,35 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     if (mounted && saved != null) Navigator.of(context).pop(saved);
   }
 
+  Future<void> _reviewRecordingSegments(bool editing) async {
+    await _stopAudioPlayback();
+    if (!mounted) return;
+    final outcome = await Navigator.of(context).push<_SegmentReviewResult>(
+      MaterialPageRoute(
+        builder: (_) =>
+            _QsoSegmentReviewScreen(draft: _baseDraft, editing: editing),
+      ),
+    );
+    if (!mounted || outcome == null) return;
+    if (outcome.changed) {
+      Navigator.of(context).pop(LogStatus.needsReview);
+      return;
+    }
+    final evidence = outcome.evidence;
+    if (evidence == null) return;
+    final draft = withRecordingEvidence(_buildDraft(), evidence);
+    setState(() {
+      _baseDraft = draft;
+      _callsignController.text = draft.callsign.value;
+      _sentRstController.text = draft.sentRst.value;
+      _receivedRstController.text = draft.receivedRst.value;
+      _qthController.text = draft.qth?.value ?? '';
+      _rigController.text = draft.rig?.value ?? '';
+      _antennaController.text = draft.antenna?.value ?? '';
+      _powerController.text = draft.power?.value ?? '';
+    });
+  }
+
   String? _manualCallsignError(AppLocalizations l10n) {
     final value = _callsignController.text.trim();
     if (!_baseDraft.manualEntry || value.isEmpty) return null;
@@ -4425,6 +4473,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               submode: _mode == draft.mode.value ? adif.submode : null,
               contactRig: adif.contactRig,
             ),
+      recordingRange: draft.recordingRange,
     );
   }
 
@@ -4467,7 +4516,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   ) {
     if (_editedFields.contains(key)) {
       final trimmed = value.trim();
-      if (trimmed.isEmpty && _baseDraft.recordingStatus == null) {
+      if (trimmed.isEmpty &&
+          _baseDraft.recordingStatus == null &&
+          _audioPath == null &&
+          _rawTranscript == null) {
         return null;
       }
       return (original ?? const QsoField(value: '')).copyWith(
@@ -4840,9 +4892,15 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       return;
     }
     await ref.read(audioPlaybackServiceProvider).stop();
-    final trashFiles = await ref
-        .read(qsoLogProvider.notifier)
-        .deleteRetainedAudio(qsoId: widget.draft.id, path: audioPath);
+    final List<MapEntry<String, String>> trashFiles;
+    try {
+      trashFiles = await ref
+          .read(qsoLogProvider.notifier)
+          .deleteRetainedAudio(qsoId: widget.draft.id, path: audioPath);
+    } catch (_) {
+      if (mounted) showTopNotice(context, context.l10n.recordingStorageError);
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -4933,7 +4991,14 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       _audioPlaybackError = null;
     });
     try {
-      await service.play(audioPath);
+      final range = _baseDraft.recordingRange;
+      await service.play(
+        audioPath,
+        startOffset: range == null
+            ? null
+            : Duration(milliseconds: range.startMs),
+        endOffset: range == null ? null : Duration(milliseconds: range.endMs),
+      );
       if (mounted) {
         setState(() => _isAudioPlaying = false);
       }

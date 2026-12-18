@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../services/qso_segment_review.dart';
+import '../services/wav_audio.dart';
 import 'adif_codec.dart';
 import 'adif_import.dart';
 import 'app_database.dart';
@@ -194,6 +196,77 @@ class QsoRepository {
     return rows.map(decodeQsoRow).toList();
   }
 
+  Future<List<QsoDraft>> recordingParts(QsoDraft draft) async {
+    final db = await _database.instance;
+    if (draft.audioPath == null) return [draft];
+    return _recordingParts(db, draft.audioPath!);
+  }
+
+  Future<List<QsoDraft>> _recordingParts(
+    DatabaseExecutor db,
+    String path,
+  ) async {
+    final rows = await db.query(
+      'qso_logs',
+      where: 'audio_path = ?',
+      whereArgs: [path],
+    );
+    final turns = await _loadTranscriptSegments(db, rows);
+    return [
+      for (final row in rows)
+        decodeQsoRow(row, transcriptSegments: turns[row['id']] ?? const []),
+    ]..sort(
+      (a, b) => (a.recordingRange?.startMs ?? 0).compareTo(
+        b.recordingRange?.startMs ?? 0,
+      ),
+    );
+  }
+
+  Future<void> applyRecordingCuts(
+    RecordingSegmentReview snapshot,
+    Set<int> cuts,
+  ) async {
+    final path = snapshot.sources.first.audioPath;
+    final duration = path == null ? null : await measuredWavDurationMs(path);
+    if (path == null || duration == null || duration != snapshot.durationMs) {
+      throw StateError('recording_changed');
+    }
+    final db = await _database.instance;
+    await db.transaction((txn) async {
+      final current = await _recordingParts(txn, path);
+      if (current.length != snapshot.sources.length ||
+          current.indexed.any((entry) {
+            final before = snapshot.sources[entry.$1];
+            return before.id != entry.$2.id ||
+                before.updatedAt != entry.$2.updatedAt;
+          })) {
+        throw StateError('recording_changed');
+      }
+      final plan = RecordingSegmentReview(
+        current,
+        duration,
+        snapshot.ownCallsign,
+      );
+      if (cuts.length == plan.originalCuts.length &&
+          cuts.every(plan.originalCuts.containsKey)) {
+        return;
+      }
+      final segments = plan.buildSegments(cuts);
+      final now = DateTime.now().toUtc().toIso8601String();
+      for (final segment in segments) {
+        if (!current.contains(segment)) {
+          await _writeQso(txn, segment, segment.id ?? newLocalId('qso'), now);
+        }
+      }
+      final retained = segments.map((segment) => segment.id).toSet();
+      for (final source in current) {
+        if (!retained.contains(source.id)) {
+          await txn.delete('qso_logs', where: 'id = ?', whereArgs: [source.id]);
+        }
+      }
+    });
+  }
+
   Future<List<QsoDraft>> stationRecordings(String sessionId) async {
     final db = await _database.instance;
     final rows = await db.query(
@@ -207,7 +280,16 @@ class QsoRepository {
     return [
       for (final row in rows)
         decodeQsoRow(row, transcriptSegments: segments[row['id']] ?? const []),
-    ];
+    ]..sort((a, b) {
+      final time = (a.recordedAt?.toUtc().toIso8601String() ?? '').compareTo(
+        b.recordedAt?.toUtc().toIso8601String() ?? '',
+      );
+      if (time != 0) return time;
+      final offset = (a.recordingRange?.startMs ?? 0).compareTo(
+        b.recordingRange?.startMs ?? 0,
+      );
+      return offset == 0 ? a.id!.compareTo(b.id!) : offset;
+    });
   }
 
   Future<int> countStationSegments(String sessionId) async {
@@ -249,6 +331,7 @@ class QsoRepository {
   }
 
   Future<bool> discardStationSegment(QsoDraft draft) async {
+    if (draft.recordingRange != null) return false;
     final db = await _database.instance;
     return await db.delete(
           'qso_logs',
@@ -372,6 +455,7 @@ class QsoRepository {
   }
 
   Future<bool> discardInterrupted(QsoDraft draft) async {
+    if (draft.recordingRange != null) return false;
     final db = await _database.instance;
     return await db.delete(
           'qso_logs',
@@ -790,6 +874,8 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
             if (details.contactRig != null) 'contactRig': details.contactRig,
           },
         if (qso.locallyTranscribed) 'locallyTranscribed': true,
+        if (qso.recordingRange case final range?)
+          'recordingRange': [range.startMs, range.endMs, range.durationMs],
         if (qso.errorMessage?.startsWith('local_asr_') == true)
           'localTranscriptionError': qso.errorMessage,
       }),
@@ -896,6 +982,7 @@ QsoDraft decodeQsoRow(
     stationSessionId: row['station_session_id'] as String?,
     stationLocation: row['station_location'] as String?,
     recordedAt: DateTime.tryParse(row['recorded_at'] as String? ?? ''),
+    recordingRange: _decodeRecordingRange(metadata?['recordingRange']),
     rawTranscript: row['raw_transcript'] as String?,
     locallyTranscribed: metadata?['locallyTranscribed'] == true,
     errorMessage: metadata?['localTranscriptionError'] as String?,
@@ -1013,7 +1100,10 @@ QsoField<String>? _optionalQsoField(
   double? fallbackConfidence,
   bool fallbackReviewed = false,
 }) {
-  if (value == null || (value.isEmpty && metadata?['userEdited'] != true)) {
+  if (value == null ||
+      (value.isEmpty &&
+          metadata?['userEdited'] != true &&
+          metadata?['sourceText'] == null)) {
     return null;
   }
   return _decodeQsoField(
@@ -1022,4 +1112,16 @@ QsoField<String>? _optionalQsoField(
     fallbackConfidence: fallbackConfidence ?? 1,
     fallbackReviewed: fallbackReviewed,
   );
+}
+
+RecordingRange? _decodeRecordingRange(Object? value) {
+  if (value == null) return null;
+  if (value case [
+    final int start,
+    final int end,
+    final int duration,
+  ] when start >= 0 && end > start && duration >= end) {
+    return (startMs: start, endMs: end, durationMs: duration);
+  }
+  throw const FormatException('invalid_recording_range');
 }

@@ -8,35 +8,13 @@ import '../data/provider_repository.dart';
 import '../data/token_usage_repository.dart';
 import '../domain/app_models.dart';
 import '../domain/provider_catalog.dart';
+import '../domain/qso_spoken_values.dart';
 import 'ai_provider_clients.dart';
 import 'cloud_meter.dart';
 import 'heuristic_qso_structuring_service.dart';
 
-String normalizeCallsign(String value) =>
-    value.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9/]'), '');
-
-final _stationCallsignPart = RegExp(r'\d[A-Z]+$');
-
-// ponytail: slash variants use the station-looking segment; add a prefix
-// catalog only if uncommon special calls ending in digits are misclassified.
-Set<String> callsignIdentities(String value) {
-  final normalized = normalizeCallsign(value);
-  if (normalized.isEmpty) {
-    return const {};
-  }
-  final stationParts = normalized
-      .split('/')
-      .where(_stationCallsignPart.hasMatch)
-      .toSet();
-  return {normalized, ...stationParts};
-}
-
-bool callsignsMatch(String left, String right) {
-  final leftIdentities = callsignIdentities(left);
-  final rightIdentities = callsignIdentities(right);
-  return leftIdentities.isNotEmpty &&
-      leftIdentities.any(rightIdentities.contains);
-}
+export '../domain/qso_spoken_values.dart'
+    show normalizeCallsign, callsignIdentities, callsignsMatch;
 
 String buildQsoStructuringInput(
   String transcriptText, {
