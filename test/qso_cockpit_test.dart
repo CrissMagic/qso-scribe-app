@@ -16,6 +16,65 @@ import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets('radio cockpit shows the reason for a local realtime fallback', (
+    tester,
+  ) async {
+    _viewport(tester, const Size(844, 360));
+    final recorder = RecordingSessionNotifier();
+    final live = _TestCapture(_draft(DateTime.utc(2026)));
+    final radio = Vrn76Receiver(supported: true);
+    addTearDown(radio.dispose);
+    final scope = ProviderContainer(
+      overrides: [
+        settingsRepositoryProvider.overrideWithValue(_DisplaySettings()),
+        recordingSessionProvider.overrideWith(() => recorder),
+        qsoCaptureProvider.overrideWith(() => live),
+        streamingConfiguredProvider.overrideWith((_) async => true),
+        vrn76ReceiverProvider.overrideWithValue(radio),
+        vrn76StatusProvider.overrideWith(
+          (_) => Stream.value((
+            selected: true,
+            listening: false,
+            allowRealtime: false,
+            phase: Vrn76Phase.waiting,
+            audioCode: null,
+            controlCode: null,
+            controlStage: Vrn76ControlStage.idle,
+            frames: 0,
+            rejected: 0,
+            audioMs: 0,
+            level: 0,
+            interrupted: false,
+            tuning: null,
+            battery: null,
+            signal: null,
+          )),
+        ),
+      ],
+    );
+    addTearDown(scope.dispose);
+    await tester.pumpWidget(
+      _fixture(scope, const QsoCockpit(mode: TranscriptionMode.streaming)),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(QsoCockpit)));
+    expect(find.text(l.vrn76RealtimePermissionNeeded), findsOneWidget);
+    recorder.setSession(
+      RecordingSessionState(
+        isRecording: true,
+        elapsed: const Duration(seconds: 1),
+        mode: TranscriptionMode.localAfterQso,
+        startedAt: DateTime.utc(2026),
+      ),
+    );
+    live.localWarning('vrn76_realtime_permission_needed');
+    await tester.pumpAndSettle();
+    expect(find.text(l.stationLocal), findsOneWidget);
+    expect(find.text(l.vrn76RealtimePermissionNeeded), findsOneWidget);
+    expect(find.text(l.liveTranscript), findsNothing);
+  });
+
   testWidgets(
     'diagnostics open before connecting and copy a narrow-screen summary',
     (tester) async {
@@ -865,6 +924,14 @@ class _TestCapture extends QsoCaptureNotifier {
 
   void connection(LiveRecognitionStatus status) =>
       state = AsyncData(state.requireValue.copyWith(recognitionStatus: status));
+
+  void localWarning(String warning) => state = AsyncData(
+    QsoCaptureState(
+      currentDraft: draft,
+      recognitionStatus: LiveRecognitionStatus.local,
+      warningMessage: warning,
+    ),
+  );
 
   void freshSegment() => state = AsyncData(
     QsoCaptureState(

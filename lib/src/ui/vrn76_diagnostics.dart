@@ -64,6 +64,11 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
     final style = Theme.of(context).textTheme;
     final receiver = ref.watch(vrn76ReceiverProvider);
     final status = ref.watch(vrn76StatusProvider).value ?? receiver.status;
+    final configured = ref.watch(streamingConfiguredProvider).asData?.value;
+    final session = ref.watch(recordingSessionProvider);
+    final recognition = ref.watch(stationCaptureProvider) != null
+        ? ref.watch(stationLiveProvider)?.capture.recognitionStatus
+        : ref.watch(qsoCaptureProvider).value?.recognitionStatus;
     final platform = _platform;
     final times = receiver.readingTimes;
     final timeouts = receiver.readTimeouts;
@@ -174,7 +179,15 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
                   onPressed: () async {
                     await Clipboard.setData(
                       ClipboardData(
-                        text: receiver.connectionDiagnostics(_platform),
+                        text: receiver.connectionDiagnostics(
+                          _platform,
+                          realtimeConfigured: configured,
+                          activeMode: session.isRecording
+                              ? recognition == LiveRecognitionStatus.unavailable
+                                    ? TranscriptionMode.localAfterQso.name
+                                    : session.mode.name
+                              : null,
+                        ),
                       ),
                     );
                     if (context.mounted) showTopNotice(context, l.vrn76Copied);
@@ -243,6 +256,24 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
             item(l.vrn76DiagAudioLink, audio),
             item(l.vrn76DiagFrames, '${status.frames} / ${status.rejected}'),
             item(l.vrn76DiagLastAudio, recent(receiver.lastAudioAt)),
+            heading(l.vrn76DiagAsr),
+            item(
+              l.vrn76DiagAsrConfigured,
+              state(configured, l.vrn76DiagOn, l.vrn76DiagOff),
+            ),
+            item(
+              l.vrn76DiagAsrAuthorized,
+              state(
+                status.allowRealtime,
+                l.vrn76DiagAllowed,
+                l.vrn76DiagDenied,
+              ),
+            ),
+            item(l.vrn76DiagAsrFrames, '${receiver.asrFrames}'),
+            item(
+              l.vrn76DiagAsrResults,
+              '${receiver.asrPartialResults} / ${receiver.asrFinalResults}',
+            ),
           ],
         ),
       ),

@@ -103,6 +103,9 @@ class Vrn76Receiver {
   bool _disposed = false;
   int? _device;
   bool allowRealtime = false;
+  int asrFrames = 0;
+  int asrPartialResults = 0;
+  int asrFinalResults = 0;
   double _level = 0;
   Timer? _silence;
   final _sinceMeter = Stopwatch()..start();
@@ -189,7 +192,11 @@ class Vrn76Receiver {
     );
   }
 
-  String connectionDiagnostics(Vrn76Platform? platform) {
+  String connectionDiagnostics(
+    Vrn76Platform? platform, {
+    bool? realtimeConfigured,
+    String? activeMode,
+  }) {
     final current = status;
     final now = DateTime.now();
     final readings = readingTimes;
@@ -217,6 +224,12 @@ class Vrn76Receiver {
       'valid_sbc_frames=${current.frames}',
       'rejected_sbc_frames=${current.rejected}',
       'decoded_audio_ms=${current.audioMs}',
+      'realtime_authorized=${current.allowRealtime}',
+      'realtime_configured=${realtimeConfigured ?? 'unknown'}',
+      'active_mode=${activeMode ?? 'idle'}',
+      'asr_frames=$asrFrames',
+      'asr_partial_results=$asrPartialResults',
+      'asr_final_results=$asrFinalResults',
       'control_stage=${current.controlStage.name}',
       if (current.controlCode != null) 'control_code=${current.controlCode}',
       if (_controlConnectedMs != null)
@@ -379,7 +392,20 @@ class Vrn76Receiver {
 
   void beginRecording() {
     _interrupted = false;
+    asrFrames = 0;
+    asrPartialResults = 0;
+    asrFinalResults = 0;
     _publish();
+  }
+
+  void countAsrFrame() => asrFrames++;
+
+  void countAsrResult({required bool isFinal}) {
+    if (isFinal) {
+      asrFinalResults++;
+    } else {
+      asrPartialResults++;
+    }
   }
 
   void _receive(Object? event) {

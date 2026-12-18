@@ -479,7 +479,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vrn76AllowLive => '允许本次连接使用云端实时转写';
 
   @override
-  String get vrn76LiveHelp => '开启后，开始记录时可将接收音频发送给已配置的实时转写服务。';
+  String get vrn76LiveHelp => '选择实时转写并开始记录后，接收音频将发送给已配置的实时转写服务。每次连接都要重新授权。';
+
+  @override
+  String get vrn76RealtimeBeforeConnect =>
+      '当前开始只会本地录音。要实时转写，请先仅连接、允许本次连接并配置模型。';
+
+  @override
+  String get vrn76RealtimePermissionNeeded =>
+      '本次连接尚未授权实时转写。要实时转写，请在下一次开始记录前打开蓝牙面板授权。';
+
+  @override
+  String get vrn76RealtimeModelNeeded => '未配置可用的实时转写模型或凭据。请在 AI 模型设置中完成配置。';
+
+  @override
+  String get vrn76RealtimeFailed => '实时转写中断，录音仍在本地保存。请在下一段开始前重试。';
+
+  @override
+  String get vrn76SetRealtimeModel => '设置实时转写模型';
+
+  @override
+  String get vrn76StationCloudDisabled => '本场已选择本地录音。要实时转写，请在新场次中明确允许云端处理。';
+
+  @override
+  String get vrn76LocalModeSelected => '端侧录后模式在录音结束后转写。请在下一段开始前切换处理模式。';
+
+  @override
+  String get vrn76DiagAsr => '实时转写';
+
+  @override
+  String get vrn76DiagAsrConfigured => '实时转写配置';
+
+  @override
+  String get vrn76DiagAsrAuthorized => '本次连接已授权';
+
+  @override
+  String get vrn76DiagAsrFrames => '交给实时服务的 PCM 批次';
+
+  @override
+  String get vrn76DiagAsrResults => '临时 / 最终字幕事件';
 
   @override
   String get vrn76CaptureLocal => '本地录音 · 录后转写';
@@ -2868,6 +2906,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localAsrDownloadFailed => '模型下载失败。请检查网络或导入模型文件。';
+
+  @override
+  String get localAsrDownloadTimeout => '连接模型站点或传输超时。可重试，或从电脑保存模型文件后导入。';
+
+  @override
+  String get localAsrDownloadDns => '无法解析模型站点。请检查网络，或导入已下载的模型文件。';
+
+  @override
+  String get localAsrDownloadTls => '模型站点的安全连接失败。可导入已下载并校验的模型文件。';
+
+  @override
+  String get localAsrDownloadSource => '模型站点暂时无法提供文件。可重试，或导入已下载的模型文件。';
+
+  @override
+  String get localAsrCopyDiagnostics => '复制模型诊断';
+
+  @override
+  String get localAsrImportHelp =>
+      '手机无法下载时，可从电脑保存同名文件到手机的「下载」，再选择「导入模型文件」。应用会校验文件。';
 
   @override
   String get localAsrStorage => '无法打开或保存模型文件。请检查存储后重试。';

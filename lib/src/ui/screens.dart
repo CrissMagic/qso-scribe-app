@@ -600,7 +600,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       _tabController.index = _activeTabIndex;
       return;
     }
-    _activeTabIndex = _tabController.index;
+    setState(() => _activeTabIndex = _tabController.index);
     final mode = _modes[_activeTabIndex];
     if (ref.read(transcriptionModeProvider) != mode) {
       unawaited(
@@ -678,12 +678,15 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
         title: Text(l10n.appTitle),
         actions: [
           _Vrn76Action(
-            onRecord: () async {
+            realtimeRequested:
+                _modes[_activeTabIndex] == TranscriptionMode.streaming,
+            onRecord: (radioLocalOnly) async {
               await ref
                   .read(qsoCaptureProvider.notifier)
                   .startRecordingQso(
                     mode: _modes[_activeTabIndex],
-                    localOnly: _activeTabIndex == 0 && _localOnly,
+                    localOnly:
+                        radioLocalOnly || (_activeTabIndex == 0 && _localOnly),
                   );
             },
           ),
@@ -700,6 +703,14 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
                       .startRecordingQso(
                         mode: _modes[_activeTabIndex],
                         localOnly: _activeTabIndex == 0 && _localOnly,
+                      );
+                },
+                onLocalStart: () async {
+                  await ref
+                      .read(qsoCaptureProvider.notifier)
+                      .startRecordingQso(
+                        mode: TranscriptionMode.localAfterQso,
+                        localOnly: true,
                       );
                 },
                 onStop: () => _finalize(
@@ -741,6 +752,9 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       ),
       body: TabBarView(
         controller: _tabController,
+        physics: session.isRecording || session.isProcessing || _finalizing
+            ? const NeverScrollableScrollPhysics()
+            : null,
         children: [
           _AfterQsoTab(
             session: session,
@@ -904,13 +918,20 @@ class _StreamingTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final sessionQsos = ref.watch(qsoSessionProvider);
+    final radio = ref.watch(vrn76StatusProvider).value?.selected == true;
     return Scaffold(
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _StatusPanel(session: session, finalizing: finalizing),
+          _StatusPanel(
+            session: session,
+            finalizing: finalizing,
+            localFallback:
+                radio &&
+                capture.recognitionStatus == LiveRecognitionStatus.unavailable,
+          ),
           const _Vrn76Readings(),
-          if (session.isRecording) const _MicrophoneMeter(),
+          if (session.isRecording && !radio) const _MicrophoneMeter(),
           if (session.errorMessage != null) ...[
             const SizedBox(height: 8),
             _PlaceholderCard(
@@ -919,7 +940,9 @@ class _StreamingTab extends ConsumerWidget {
               icon: Icons.error_outline,
             ),
           ],
-          if (capture.warningMessage != null) ...[
+          if (radio)
+            _Vrn76RealtimeNotice(warning: capture.warningMessage)
+          else if (capture.warningMessage != null) ...[
             const SizedBox(height: 8),
             _PlaceholderCard(
               title: l10n.needsReview,
@@ -5511,10 +5534,15 @@ class _ChoiceCard<T> extends StatelessWidget {
 }
 
 class _StatusPanel extends StatelessWidget {
-  const _StatusPanel({required this.session, required this.finalizing});
+  const _StatusPanel({
+    required this.session,
+    required this.finalizing,
+    this.localFallback = false,
+  });
 
   final RecordingSessionState session;
   final bool finalizing;
+  final bool localFallback;
 
   @override
   Widget build(BuildContext context) {
@@ -5566,6 +5594,19 @@ class _StatusPanel extends StatelessWidget {
               '$minutes:$seconds',
               style: theme.textTheme.appDataDisplay.copyWith(color: foreground),
             ),
+            if (active)
+              Text(
+                switch (localFallback
+                    ? TranscriptionMode.localAfterQso
+                    : session.mode) {
+                  TranscriptionMode.streaming => l10n.realtimeTranscribe,
+                  TranscriptionMode.afterQso => l10n.afterTranscribe,
+                  TranscriptionMode.localAfterQso => l10n.stationLocal,
+                },
+                style: theme.textTheme.appSupporting.copyWith(
+                  color: foreground,
+                ),
+              ),
           ],
         ),
       ),
@@ -7490,6 +7531,9 @@ String _captureWarningLabel(BuildContext context, String warning) {
     'streaming_connection_failed' => l10n.streamingConnectionFailed,
     'no_streaming_transcript' => l10n.noStreamingTranscriptProduced,
     'recording_local_fallback' => l10n.recordingLocalFallback,
+    'vrn76_realtime_permission_needed' => l10n.vrn76RealtimePermissionNeeded,
+    'vrn76_station_cloud_disabled' => l10n.vrn76StationCloudDisabled,
+    'vrn76_local_mode_selected' => l10n.vrn76LocalModeSelected,
     _ => warning,
   };
 }
@@ -7575,6 +7619,11 @@ String _errorLabel(BuildContext context, String error) {
     'local_asr_busy' => l10n.localAsrBusy,
     'local_asr_space' => l10n.localAsrSpace,
     'local_asr_download_failed' => l10n.localAsrDownloadFailed,
+    'local_asr_download_timeout' => l10n.localAsrDownloadTimeout,
+    'local_asr_download_dns' => l10n.localAsrDownloadDns,
+    'local_asr_download_tls' => l10n.localAsrDownloadTls,
+    'local_asr_download_http' ||
+    'local_asr_download_redirect' => l10n.localAsrDownloadSource,
     'local_asr_storage' => l10n.localAsrStorage,
     'local_asr_cancelled' => l10n.localAsrCancelled,
     'local_asr_audio' => l10n.localAsrAudio,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,6 +12,7 @@ import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/service_contracts.dart';
 import 'package:qso_scribe_app/src/services/local_speech_service.dart';
+import 'package:qso_scribe_app/src/services/qwen_realtime_speech_provider.dart';
 import 'package:qso_scribe_app/src/services/record_audio_capture_service.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_audio.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
@@ -32,6 +34,180 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+
+  test(
+    'radio speech reaches loopback realtime only for a requested and authorized recording',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final received = Completer<Uint8List>();
+      final client = Completer<WebSocket>();
+      server.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        client.complete(socket);
+        socket.listen((raw) {
+          final message = jsonDecode(raw as String) as Map<String, dynamic>;
+          switch (message['type']) {
+            case 'session.update':
+              expect(message['session']['sample_rate'], 16000);
+              socket.add(jsonEncode({'type': 'session.updated'}));
+            case 'input_audio_buffer.append':
+              if (!received.isCompleted) {
+                received.complete(base64Decode(message['audio'] as String));
+              }
+            case 'session.finish':
+              socket.add(jsonEncode({'type': 'session.finished'}));
+          }
+        });
+      });
+
+      final folder = await Directory.systemTemp.createTemp('n76-realtime-');
+      addTearDown(() => folder.delete(recursive: true));
+      final database = AppDatabase(
+        databasePath: p.join(folder.path, 'capture.db'),
+      );
+      addTearDown(() async => (await database.instance).close());
+      final events = StreamController<Object?>.broadcast(sync: true);
+      addTearDown(events.close);
+      var generation = 0;
+      void audioEvent(String event, [Uint8List? bytes]) {
+        events.add({
+          'session': generation,
+          'lane': 'audio',
+          'event': event,
+          'bytes': ?bytes,
+          if (event == 'closed') 'code': 'link_lost',
+        });
+      }
+
+      messenger.setMockMethodCallHandler(_radio, (call) async {
+        if (call.method == 'connect') {
+          generation = (call.arguments as Map)['session'] as int;
+          audioEvent('connected');
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_radio, null));
+      final receiver = Vrn76Receiver(
+        methods: _radio,
+        events: events.stream,
+        supported: true,
+      );
+      addTearDown(receiver.dispose);
+      final recorder = RecordAudioCaptureService(
+        radio: receiver,
+        applicationDirectory: () async => folder,
+      );
+      addTearDown(recorder.dispose);
+      var resolved = 0;
+      final scope = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          vrn76ReceiverProvider.overrideWithValue(receiver),
+          audioCaptureServiceProvider.overrideWithValue(recorder),
+          streamingSpeechResolverProvider.overrideWithValue(() async {
+            resolved++;
+            return QwenRealtimeSpeechProvider(
+              apiKey: 'fixture',
+              modelName: 'fixture',
+              webSocketUrl: 'ws://127.0.0.1:${server.port}/realtime',
+              readyTimeout: const Duration(seconds: 2),
+            );
+          }),
+          qsoIntakeServiceProvider.overrideWith(
+            (_) => throw StateError('unexpected cloud structuring'),
+          ),
+        ],
+      );
+      addTearDown(scope.dispose);
+      final capture = scope.read(qsoCaptureProvider.notifier);
+      final pcmFixture = await File(
+        'test/fixtures/vrn76_speech.sbc',
+      ).readAsBytes();
+      final wire = aocFrame(3, pcmFixture);
+      expect(await receiver.connect(0), isTrue);
+      expect(
+        await capture.startRecordingQso(mode: TranscriptionMode.streaming),
+        isTrue,
+      );
+      expect(
+        scope.read(recordingSessionProvider).mode,
+        TranscriptionMode.localAfterQso,
+      );
+      expect(
+        (await capture.future).warningMessage,
+        'vrn76_realtime_permission_needed',
+      );
+      audioEvent('bytes', wire);
+      expect((await capture.finishRecordedQso())!.audioPath, isNotNull);
+
+      receiver.authorizeRealtime(true);
+      expect(
+        await capture.startRecordingQso(mode: TranscriptionMode.afterQso),
+        isTrue,
+      );
+      expect(
+        scope.read(recordingSessionProvider).mode,
+        TranscriptionMode.localAfterQso,
+      );
+      audioEvent('bytes', wire);
+      await capture.finishRecordedQso();
+      expect(resolved, 0);
+
+      expect(
+        await capture.startRecordingQso(mode: TranscriptionMode.streaming),
+        isTrue,
+      );
+      final socket = await client.future;
+      audioEvent('bytes', wire.sublist(0, 805));
+      audioEvent('bytes', wire.sublist(805));
+      final pcm = await received.future.timeout(const Duration(seconds: 2));
+      expect(pcm.length, greaterThan(32000));
+      expect(pcm.any((byte) => byte != 0), isTrue);
+      Future<void> subtitle(bool isFinal) async {
+        final shown = Completer<void>();
+        final listener = scope.listen(qsoCaptureProvider, (_, next) {
+          if (next.value?.transcriptSegments.any(
+                    (s) => s.text == 'Radio test' && s.isFinal == isFinal,
+                  ) ==
+                  true &&
+              !shown.isCompleted) {
+            shown.complete();
+          }
+        });
+        try {
+          socket.add(
+            jsonEncode({
+              'type':
+                  'conversation.item.input_audio_transcription.${isFinal ? 'completed' : 'text'}',
+              'item_id': 'fixture',
+              isFinal ? 'transcript' : 'text': 'Radio test',
+            }),
+          );
+          await shown.future.timeout(const Duration(seconds: 2));
+        } finally {
+          listener.close();
+        }
+      }
+
+      await subtitle(false);
+      await subtitle(true);
+      expect(receiver.asrFrames, 1);
+      expect(receiver.asrPartialResults, 1);
+      expect(receiver.asrFinalResults, 1);
+      final interrupted = recorder.interruptions.first;
+      audioEvent('closed');
+      await interrupted;
+      final draft = (await capture.finishRecordedQso(interrupted: true))!;
+      expect(draft.rawTranscript, contains('Radio test'));
+      expect(draft.transcriptSegments.single.text, 'Radio test');
+      expect(draft.recordingInterrupted, isTrue);
+      expect(await measuredWavDurationMs(draft.audioPath!), greaterThan(1000));
+      expect(await receiver.reconnect(), isTrue);
+      expect(receiver.allowRealtime, isFalse);
+      expect(resolved, 1);
+    },
+  );
 
   test(
     'quiet SPP readings survive audio failure and a control-only retry',

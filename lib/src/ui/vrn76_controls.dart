@@ -100,10 +100,13 @@ class Vrn76DisplayScreen extends ConsumerWidget {
   }
 }
 
-class _Vrn76Action extends ConsumerWidget {
-  const _Vrn76Action({this.onRecord});
+enum _Vrn76Start { selectedMode, localOnly }
 
-  final Future<void> Function()? onRecord;
+class _Vrn76Action extends ConsumerWidget {
+  const _Vrn76Action({this.onRecord, this.realtimeRequested = false});
+
+  final Future<void> Function(bool localOnly)? onRecord;
+  final bool realtimeRequested;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,19 +121,25 @@ class _Vrn76Action extends ConsumerWidget {
       tooltip: context.l10n.vrn76Title,
       icon: Icon(linked ? Icons.bluetooth_connected : Icons.bluetooth),
       onPressed: () async {
-        final record = await showDialog<bool>(
+        final record = await showDialog<_Vrn76Start>(
           context: context,
-          builder: (_) => _Vrn76Dialog(canRecord: onRecord != null),
+          builder: (_) => _Vrn76Dialog(
+            canRecord: onRecord != null,
+            realtimeRequested: realtimeRequested,
+          ),
         );
-        if (context.mounted && record == true) await onRecord?.call();
+        if (context.mounted && record != null) {
+          await onRecord?.call(record == _Vrn76Start.localOnly);
+        }
       },
     );
   }
 }
 
 class _Vrn76Dialog extends ConsumerStatefulWidget {
-  const _Vrn76Dialog({required this.canRecord});
+  const _Vrn76Dialog({required this.canRecord, this.realtimeRequested = false});
   final bool canRecord;
+  final bool realtimeRequested;
 
   @override
   ConsumerState<_Vrn76Dialog> createState() => _Vrn76DialogState();
@@ -191,7 +200,14 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     final connected = device == null
         ? await receiver.reconnect()
         : await receiver.connect(device);
-    if (mounted && connected && record) Navigator.pop(context, true);
+    if (mounted && connected && record) {
+      Navigator.pop(
+        context,
+        widget.realtimeRequested
+            ? _Vrn76Start.localOnly
+            : _Vrn76Start.selectedMode,
+      );
+    }
   });
 
   @override
@@ -207,6 +223,11 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     final canConnect =
         !_busy && !locked && (_device != null || receiver.canReconnect);
     final canRecord = widget.canRecord && !locked;
+    final configured = widget.realtimeRequested
+        ? ref.watch(streamingConfiguredProvider).asData?.value
+        : null;
+    final canStartRealtime =
+        linked && status.allowRealtime && configured == true;
     final controlActive =
         status.controlStage != Vrn76ControlStage.idle &&
         status.controlStage != Vrn76ControlStage.failed;
@@ -321,7 +342,11 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
               value: status.allowRealtime,
               onChanged: _busy || locked ? null : receiver.authorizeRealtime,
             ),
+            if (widget.realtimeRequested && !locked && configured == false)
+              _Vrn76ModelAction(),
           ],
+          if (widget.realtimeRequested && canRecord && !canStartRealtime)
+            Text(l10n.vrn76RealtimeBeforeConnect),
           TextButton(
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(builder: (_) => const _Vrn76Diagnostics()),
@@ -352,7 +377,14 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
                   ? l10n.startRecording
                   : l10n.vrn76ConnectRecord,
               onPrimary: linked
-                  ? (_busy ? null : () => Navigator.pop(context, true))
+                  ? (_busy
+                        ? null
+                        : () => Navigator.pop(
+                            context,
+                            widget.realtimeRequested && !canStartRealtime
+                                ? _Vrn76Start.localOnly
+                                : _Vrn76Start.selectedMode,
+                          ))
                   : (canConnect ? () => _connect(record: true) : null),
             )
           : null,
@@ -363,6 +395,75 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
           TextButton(onPressed: disconnect, child: Text(l10n.vrn76Disconnect)),
         if (!linked && !locked && !canRecord)
           FilledButton(onPressed: connectOnly, child: Text(connectLabel)),
+      ],
+    );
+  }
+}
+
+class _Vrn76ModelAction extends StatelessWidget {
+  const _Vrn76ModelAction();
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () => Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const AiModelSettingsScreen()),
+    ),
+    child: Text(context.l10n.vrn76SetRealtimeModel),
+  );
+}
+
+class _Vrn76RealtimeNotice extends ConsumerWidget {
+  const _Vrn76RealtimeNotice({this.warning});
+
+  final String? warning;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final radio = ref.watch(vrn76StatusProvider).value;
+    if (radio?.selected != true) return const SizedBox.shrink();
+    final session = ref.watch(recordingSessionProvider);
+    final locked = session.isProcessing || session.isRecording;
+    final l = context.l10n;
+    final link =
+        radio!.phase == Vrn76Phase.waiting ||
+        radio.phase == Vrn76Phase.receiving;
+    final config = ref.watch(streamingConfiguredProvider).asData?.value;
+    final reason =
+        warning ??
+        (locked
+            ? null
+            : !link
+            ? 'vrn76_not_connected'
+            : !radio.allowRealtime
+            ? 'vrn76_realtime_permission_needed'
+            : config == false
+            ? 'streaming_not_configured'
+            : null);
+    if (reason == null) return const SizedBox.shrink();
+    final needsSetup = reason == 'streaming_not_configured';
+    final needsBluetooth =
+        reason == 'vrn76_not_connected' ||
+        reason == 'vrn76_realtime_permission_needed' ||
+        reason == 'streaming_connection_failed';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(switch (reason) {
+          'streaming_not_configured' => l.vrn76RealtimeModelNeeded,
+          'streaming_connection_failed' => l.vrn76RealtimeFailed,
+          'vrn76_not_connected' => l.vrn76NotConnected,
+          _ => _captureWarningLabel(context, reason),
+        }),
+        if (needsSetup) const _Vrn76ModelAction(),
+        if (needsBluetooth && !locked)
+          TextButton(
+            onPressed: () => showDialog<_Vrn76Start>(
+              context: context,
+              builder: (_) =>
+                  const _Vrn76Dialog(canRecord: false, realtimeRequested: true),
+            ),
+            child: Text(l.vrn76Title),
+          ),
       ],
     );
   }

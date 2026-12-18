@@ -965,8 +965,80 @@ abstract class AppLocalizations {
   /// No description provided for @vrn76LiveHelp.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, starting recording can send received audio to your configured real-time provider.'**
+  /// **'Starting a recording in real-time mode sends received audio to the configured provider. Authorize each connection separately.'**
   String get vrn76LiveHelp;
+
+  /// No description provided for @vrn76RealtimeBeforeConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.'**
+  String get vrn76RealtimeBeforeConnect;
+
+  /// No description provided for @vrn76RealtimePermissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.'**
+  String get vrn76RealtimePermissionNeeded;
+
+  /// No description provided for @vrn76RealtimeModelNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'A real-time model or its credentials are missing. Finish setup in AI models.'**
+  String get vrn76RealtimeModelNeeded;
+
+  /// No description provided for @vrn76RealtimeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription stopped. Audio is still saved locally. Retry before the next recording.'**
+  String get vrn76RealtimeFailed;
+
+  /// No description provided for @vrn76SetRealtimeModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up real-time transcription'**
+  String get vrn76SetRealtimeModel;
+
+  /// No description provided for @vrn76StationCloudDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This station session is local. To transcribe in real time, allow cloud processing when starting a new session.'**
+  String get vrn76StationCloudDisabled;
+
+  /// No description provided for @vrn76LocalModeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription runs after recording. Change the processing mode before the next segment.'**
+  String get vrn76LocalModeSelected;
+
+  /// No description provided for @vrn76DiagAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription'**
+  String get vrn76DiagAsr;
+
+  /// No description provided for @vrn76DiagAsrConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription setup'**
+  String get vrn76DiagAsrConfigured;
+
+  /// No description provided for @vrn76DiagAsrAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorized for this connection'**
+  String get vrn76DiagAsrAuthorized;
+
+  /// No description provided for @vrn76DiagAsrFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'PCM batches passed to the live service'**
+  String get vrn76DiagAsrFrames;
+
+  /// No description provided for @vrn76DiagAsrResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial / final subtitle events'**
+  String get vrn76DiagAsrResults;
 
   /// No description provided for @vrn76CaptureLocal.
   ///
@@ -5531,6 +5603,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model download failed. Check the connection or import the model file.'**
   String get localAsrDownloadFailed;
+
+  /// No description provided for @localAsrDownloadTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The model connection or transfer timed out. Retry, or save the file from a computer and import it.'**
+  String get localAsrDownloadTimeout;
+
+  /// No description provided for @localAsrDownloadDns.
+  ///
+  /// In en, this message translates to:
+  /// **'The model host could not be resolved. Check your network or import the downloaded file.'**
+  String get localAsrDownloadDns;
+
+  /// No description provided for @localAsrDownloadTls.
+  ///
+  /// In en, this message translates to:
+  /// **'A secure connection to the model host failed. You can import a verified model file.'**
+  String get localAsrDownloadTls;
+
+  /// No description provided for @localAsrDownloadSource.
+  ///
+  /// In en, this message translates to:
+  /// **'The model host could not serve the file. Retry or import the downloaded file.'**
+  String get localAsrDownloadSource;
+
+  /// No description provided for @localAsrCopyDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy model diagnostics'**
+  String get localAsrCopyDiagnostics;
+
+  /// No description provided for @localAsrImportHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'If the phone cannot download the file, save the same file to Downloads from a computer and choose Import model file. The app verifies the file.'**
+  String get localAsrImportHelp;
 
   /// No description provided for @localAsrStorage.
   ///

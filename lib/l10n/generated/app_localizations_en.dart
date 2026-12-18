@@ -521,7 +521,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vrn76LiveHelp =>
-      'When enabled, starting recording can send received audio to your configured real-time provider.';
+      'Starting a recording in real-time mode sends received audio to the configured provider. Authorize each connection separately.';
+
+  @override
+  String get vrn76RealtimeBeforeConnect =>
+      'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.';
+
+  @override
+  String get vrn76RealtimePermissionNeeded =>
+      'Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.';
+
+  @override
+  String get vrn76RealtimeModelNeeded =>
+      'A real-time model or its credentials are missing. Finish setup in AI models.';
+
+  @override
+  String get vrn76RealtimeFailed =>
+      'Real-time transcription stopped. Audio is still saved locally. Retry before the next recording.';
+
+  @override
+  String get vrn76SetRealtimeModel => 'Set up real-time transcription';
+
+  @override
+  String get vrn76StationCloudDisabled =>
+      'This station session is local. To transcribe in real time, allow cloud processing when starting a new session.';
+
+  @override
+  String get vrn76LocalModeSelected =>
+      'On-device transcription runs after recording. Change the processing mode before the next segment.';
+
+  @override
+  String get vrn76DiagAsr => 'Real-time transcription';
+
+  @override
+  String get vrn76DiagAsrConfigured => 'Real-time transcription setup';
+
+  @override
+  String get vrn76DiagAsrAuthorized => 'Authorized for this connection';
+
+  @override
+  String get vrn76DiagAsrFrames => 'PCM batches passed to the live service';
+
+  @override
+  String get vrn76DiagAsrResults => 'Partial / final subtitle events';
 
   @override
   String get vrn76CaptureLocal => 'Record locally · transcribe after recording';
@@ -3073,6 +3115,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get localAsrDownloadFailed =>
       'Model download failed. Check the connection or import the model file.';
+
+  @override
+  String get localAsrDownloadTimeout =>
+      'The model connection or transfer timed out. Retry, or save the file from a computer and import it.';
+
+  @override
+  String get localAsrDownloadDns =>
+      'The model host could not be resolved. Check your network or import the downloaded file.';
+
+  @override
+  String get localAsrDownloadTls =>
+      'A secure connection to the model host failed. You can import a verified model file.';
+
+  @override
+  String get localAsrDownloadSource =>
+      'The model host could not serve the file. Retry or import the downloaded file.';
+
+  @override
+  String get localAsrCopyDiagnostics => 'Copy model diagnostics';
+
+  @override
+  String get localAsrImportHelp =>
+      'If the phone cannot download the file, save the same file to Downloads from a computer and choose Import model file. The app verifies the file.';
 
   @override
   String get localAsrStorage =>
