@@ -3341,14 +3341,194 @@ abstract class AppLocalizations {
   /// No description provided for @qrzUploadPendingUnknown.
   ///
   /// In en, this message translates to:
-  /// **'The previous upload result is unknown. Check QRZ before retrying.'**
+  /// **'Upload result unknown. Check the entry on QRZ.'**
   String get qrzUploadPendingUnknown;
 
-  /// No description provided for @qrzConfirmPendingRetry.
+  /// No description provided for @qrzBatchTitle.
   ///
   /// In en, this message translates to:
-  /// **'Checked QRZ, retry upload'**
-  String get qrzConfirmPendingRetry;
+  /// **'Upload to QRZ'**
+  String get qrzBatchTitle;
+
+  /// No description provided for @qrzBatchSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select logs'**
+  String get qrzBatchSelect;
+
+  /// No description provided for @qrzBatchSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String qrzBatchSelected(int count);
+
+  /// No description provided for @qrzBatchSelectEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all eligible logs'**
+  String get qrzBatchSelectEligible;
+
+  /// No description provided for @qrzBatchNoRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'No logs are available in this selection.'**
+  String get qrzBatchNoRecords;
+
+  /// No description provided for @qrzBatchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload unavailable'**
+  String get qrzBatchUnavailable;
+
+  /// No description provided for @qrzBatchPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview upload'**
+  String get qrzBatchPreview;
+
+  /// No description provided for @qrzBatchConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {count} selected logs to the configured QRZ logbook. Expand any log to review the exact ADIF data that will be sent.'**
+  String qrzBatchConsent(int count);
+
+  /// No description provided for @qrzBatchViewAdif.
+  ///
+  /// In en, this message translates to:
+  /// **'View ADIF data'**
+  String get qrzBatchViewAdif;
+
+  /// No description provided for @qrzBatchConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and upload'**
+  String get qrzBatchConfirm;
+
+  /// No description provided for @qrzBatchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload results'**
+  String get qrzBatchResults;
+
+  /// No description provided for @qrzBatchProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} processed'**
+  String qrzBatchProgress(int done, int total);
+
+  /// No description provided for @qrzBatchRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview failed logs for retry'**
+  String get qrzBatchRetry;
+
+  /// No description provided for @qrzBatchStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop after current log'**
+  String get qrzBatchStop;
+
+  /// No description provided for @qrzBatchStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping after current log…'**
+  String get qrzBatchStopping;
+
+  /// No description provided for @qrzBatchSelectMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Select logs again'**
+  String get qrzBatchSelectMore;
+
+  /// No description provided for @qrzBatchQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to send'**
+  String get qrzBatchQueued;
+
+  /// No description provided for @qrzBatchSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading…'**
+  String get qrzBatchSending;
+
+  /// No description provided for @qrzBatchNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped before sending'**
+  String get qrzBatchNotSent;
+
+  /// No description provided for @qrzBatchLocalError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start the upload locally. Reopen the selection to check its status.'**
+  String get qrzBatchLocalError;
+
+  /// No description provided for @qrzBatchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'QRZ rejected the upload. You can retry.'**
+  String get qrzBatchFailed;
+
+  /// No description provided for @qrzBatchReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to upload'**
+  String get qrzBatchReady;
+
+  /// No description provided for @qrzBatchFmo.
+  ///
+  /// In en, this message translates to:
+  /// **'FMO logs cannot be uploaded to QRZ.'**
+  String get qrzBatchFmo;
+
+  /// No description provided for @qrzBatchUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload result unknown'**
+  String get qrzBatchUnknown;
+
+  /// No description provided for @qrzBatchChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The log or its upload status changed. Select it again to review the current data.'**
+  String get qrzBatchChanged;
+
+  /// No description provided for @qrzBatchRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The log has been removed.'**
+  String get qrzBatchRemoved;
+
+  /// No description provided for @qrzBatchLastAttempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last attempt · {time}'**
+  String qrzBatchLastAttempt(String time);
+
+  /// No description provided for @qrzBatchLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync · {time}'**
+  String qrzBatchLastSync(String time);
+
+  /// No description provided for @qrzBatchSaveEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and confirm the edits before uploading.'**
+  String get qrzBatchSaveEdits;
+
+  /// No description provided for @qrzBatchKeyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a QRZ API key under Logbook uploads in Settings, then reopen this preview.'**
+  String get qrzBatchKeyMissing;
+
+  /// No description provided for @qrzBatchLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the QRZ upload data.'**
+  String get qrzBatchLoadError;
 
   /// No description provided for @qrzUploadSucceeded.
   ///

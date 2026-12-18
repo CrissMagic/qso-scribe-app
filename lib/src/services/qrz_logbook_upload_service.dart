@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../data/adif_codec.dart';
 import '../domain/app_models.dart';
+import '../domain/qrz_upload.dart';
 
 enum QrzUploadFailureReason {
   missingApiKey,
@@ -15,14 +16,12 @@ enum QrzUploadFailureReason {
 }
 
 class QrzUploadException implements Exception {
-  const QrzUploadException(this.reason, {this.statusCode, this.message});
+  const QrzUploadException(this.reason);
 
   final QrzUploadFailureReason reason;
-  final int? statusCode;
-  final String? message;
 
   @override
-  String toString() => message ?? reason.name;
+  String toString() => reason.name;
 }
 
 class QrzUploadResult {
@@ -32,12 +31,17 @@ class QrzUploadResult {
 }
 
 class QrzLogbookUploadService {
-  QrzLogbookUploadService({http.Client? httpClient, Uri? endpoint})
-    : _httpClient = httpClient ?? http.Client(),
-      _endpoint = endpoint ?? Uri.parse('https://logbook.qrz.com/api');
+  QrzLogbookUploadService({
+    http.Client? httpClient,
+    Uri? endpoint,
+    Duration timeout = const Duration(seconds: 30),
+  }) : _httpClient = httpClient ?? http.Client(),
+       _endpoint = endpoint ?? Uri.parse('https://logbook.qrz.com/api'),
+       _timeout = timeout;
 
   final http.Client _httpClient;
   final Uri _endpoint;
+  final Duration _timeout;
 
   Future<QrzUploadResult> upload({
     required String apiKey,
@@ -46,62 +50,51 @@ class QrzLogbookUploadService {
     if (apiKey.trim().isEmpty) {
       throw const QrzUploadException(QrzUploadFailureReason.missingApiKey);
     }
-    if (qso.isFmo || !qso.hasRequiredFields) {
+    if (qrzFieldBlock(qso) != null) {
       throw const QrzUploadException(
         QrzUploadFailureReason.requiredFieldsMissing,
       );
     }
 
-    http.Response response;
+    final request = http.Request('POST', _endpoint)
+      ..followRedirects = false
+      ..headers['User-Agent'] = 'qso-scribe-app'
+      ..bodyFields = {
+        'KEY': apiKey.trim(),
+        'ACTION': 'INSERT',
+        'ADIF': toAdifRecord(qso),
+      };
+    final http.Response response;
     try {
       response = await _httpClient
-          .post(
-            _endpoint,
-            headers: const {
-              'User-Agent': 'qso-scribe-app',
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: {
-              'KEY': apiKey.trim(),
-              'ACTION': 'INSERT',
-              'ADIF': toAdifRecord(qso),
-            },
-          )
-          .timeout(const Duration(seconds: 30));
-    } on TimeoutException {
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(_timeout);
+    } catch (_) {
       throw const QrzUploadException(QrzUploadFailureReason.networkError);
-    } on http.ClientException catch (error) {
-      throw QrzUploadException(
-        QrzUploadFailureReason.networkError,
-        message: error.message,
-      );
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw QrzUploadException(
-        QrzUploadFailureReason.httpError,
-        statusCode: response.statusCode,
-      );
+      throw const QrzUploadException(QrzUploadFailureReason.httpError);
     }
 
     final fields = parseQrzUploadResponse(response.body);
     final result = fields['RESULT']?.toUpperCase();
-    if (result == 'OK') {
-      final logIds = fields['LOGIDS'];
-      return QrzUploadResult(
-        remoteId: fields['LOGID'] ?? logIds?.split(',').first.trim(),
-      );
+    final count = fields['COUNT'];
+    final logId = fields['LOGID'] ?? fields['LOGIDS'];
+    if (result == 'OK' &&
+        count == '1' &&
+        logId != null &&
+        RegExp(r'^[1-9][0-9]*$').hasMatch(logId)) {
+      return QrzUploadResult(remoteId: logId);
     }
-    if (result == 'FAIL') {
-      throw QrzUploadException(
-        QrzUploadFailureReason.rejected,
-        message: fields['REASON'] ?? response.body.trim(),
-      );
+    if ((result == 'FAIL' || result == 'AUTH') &&
+        (count == null || count == '0') &&
+        logId == null &&
+        !isQrzDuplicateRejection(fields['REASON'] ?? '')) {
+      throw const QrzUploadException(QrzUploadFailureReason.rejected);
     }
-    throw QrzUploadException(
-      QrzUploadFailureReason.badResponse,
-      message: response.body.trim(),
-    );
+    throw const QrzUploadException(QrzUploadFailureReason.badResponse);
   }
 
   void close() => _httpClient.close();
@@ -114,9 +107,9 @@ Map<String, String> parseQrzUploadResponse(String body) {
     if (index <= 0) {
       continue;
     }
-    result[part.substring(0, index).trim().toUpperCase()] = part
-        .substring(index + 1)
-        .trim();
+    final key = part.substring(0, index).trim().toUpperCase();
+    if (result.containsKey(key)) return const {};
+    result[key] = part.substring(index + 1).trim();
   }
   return result;
 }

@@ -1766,10 +1766,114 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get qrzUploadPendingUnknown =>
-      'The previous upload result is unknown. Check QRZ before retrying.';
+      'Upload result unknown. Check the entry on QRZ.';
 
   @override
-  String get qrzConfirmPendingRetry => 'Checked QRZ, retry upload';
+  String get qrzBatchTitle => 'Upload to QRZ';
+
+  @override
+  String get qrzBatchSelect => 'Select logs';
+
+  @override
+  String qrzBatchSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get qrzBatchSelectEligible => 'Select all eligible logs';
+
+  @override
+  String get qrzBatchNoRecords => 'No logs are available in this selection.';
+
+  @override
+  String get qrzBatchUnavailable => 'Upload unavailable';
+
+  @override
+  String get qrzBatchPreview => 'Preview upload';
+
+  @override
+  String qrzBatchConsent(int count) {
+    return 'Send $count selected logs to the configured QRZ logbook. Expand any log to review the exact ADIF data that will be sent.';
+  }
+
+  @override
+  String get qrzBatchViewAdif => 'View ADIF data';
+
+  @override
+  String get qrzBatchConfirm => 'Confirm and upload';
+
+  @override
+  String get qrzBatchResults => 'Upload results';
+
+  @override
+  String qrzBatchProgress(int done, int total) {
+    return '$done of $total processed';
+  }
+
+  @override
+  String get qrzBatchRetry => 'Preview failed logs for retry';
+
+  @override
+  String get qrzBatchStop => 'Stop after current log';
+
+  @override
+  String get qrzBatchStopping => 'Stopping after current log…';
+
+  @override
+  String get qrzBatchSelectMore => 'Select logs again';
+
+  @override
+  String get qrzBatchQueued => 'Waiting to send';
+
+  @override
+  String get qrzBatchSending => 'Uploading…';
+
+  @override
+  String get qrzBatchNotSent => 'Stopped before sending';
+
+  @override
+  String get qrzBatchLocalError =>
+      'Could not start the upload locally. Reopen the selection to check its status.';
+
+  @override
+  String get qrzBatchFailed => 'QRZ rejected the upload. You can retry.';
+
+  @override
+  String get qrzBatchReady => 'Ready to upload';
+
+  @override
+  String get qrzBatchFmo => 'FMO logs cannot be uploaded to QRZ.';
+
+  @override
+  String get qrzBatchUnknown => 'Upload result unknown';
+
+  @override
+  String get qrzBatchChanged =>
+      'The log or its upload status changed. Select it again to review the current data.';
+
+  @override
+  String get qrzBatchRemoved => 'The log has been removed.';
+
+  @override
+  String qrzBatchLastAttempt(String time) {
+    return 'Last attempt · $time';
+  }
+
+  @override
+  String qrzBatchLastSync(String time) {
+    return 'Last sync · $time';
+  }
+
+  @override
+  String get qrzBatchSaveEdits =>
+      'Save and confirm the edits before uploading.';
+
+  @override
+  String get qrzBatchKeyMissing =>
+      'Add a QRZ API key under Logbook uploads in Settings, then reopen this preview.';
+
+  @override
+  String get qrzBatchLoadError => 'Could not load the QRZ upload data.';
 
   @override
   String get qrzUploadSucceeded => 'Uploaded to QRZ';
