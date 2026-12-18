@@ -336,7 +336,7 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
         ],
       ),
       actionPair: canRecord
-          ? _DialogActionPair(
+          ? AppActionPair(
               secondaryLabel: linked ? l10n.vrn76Disconnect : connectLabel,
               onSecondary: linked ? disconnect : connectOnly,
               outlineSecondary: !linked,

@@ -10,6 +10,7 @@ import 'package:qso_scribe_app/src/data/local_backup_service.dart';
 import 'package:qso_scribe_app/src/data/logbook_upload_repository.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/domain/qrz_upload.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 List<AdifRecord> _parse(String text) => decodeAdif(utf8.encode(text));
@@ -187,12 +188,14 @@ void main() {
           notes: const QsoField(value: 'Existing note'),
         );
         await logs.saveQso(original);
-        await LogbookUploadRepository(database).saveUpload(
-          qsoId: 'existing',
-          logbook: ExternalLogbook.qrz,
-          status: LogbookUploadStatus.succeeded,
-          remoteId: 'synthetic-id',
-          uploadedQso: original,
+        final uploads = LogbookUploadRepository(database);
+        final upload = await uploads.claimQrz(
+          QrzUploadCandidate((await logs.findQso('existing'))!, null),
+        );
+        await uploads.finishQrz(
+          upload.attempt!,
+          accepted: true,
+          remoteId: '42',
         );
         final originalRow = (await db.query('qso_logs')).single;
         final originalUpload = (await db.query('logbook_uploads')).single;

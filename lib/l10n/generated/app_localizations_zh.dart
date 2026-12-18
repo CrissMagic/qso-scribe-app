@@ -1710,10 +1710,110 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logbookUploadStale => '本地记录已修改，QRZ 中仍为旧版本';
 
   @override
-  String get qrzUploadPendingUnknown => '上次上传结果未知，请先在 QRZ 中核对后再重试。';
+  String get qrzUploadPendingUnknown => '上传结果未知。请前往 QRZ 核对这条日志。';
 
   @override
-  String get qrzConfirmPendingRetry => '已核对 QRZ，重新上传';
+  String get qrzBatchTitle => '上传到 QRZ';
+
+  @override
+  String get qrzBatchSelect => '选择日志';
+
+  @override
+  String qrzBatchSelected(int count) {
+    return '已选 $count 条';
+  }
+
+  @override
+  String get qrzBatchSelectEligible => '选择所有可上传日志';
+
+  @override
+  String get qrzBatchNoRecords => '当前列表没有日志。';
+
+  @override
+  String get qrzBatchUnavailable => '暂不可上传';
+
+  @override
+  String get qrzBatchPreview => '预览上传';
+
+  @override
+  String qrzBatchConsent(int count) {
+    return '将所选的 $count 条日志发送到已配置的 QRZ 日志簿。展开条目可核对将发送的 ADIF 数据。';
+  }
+
+  @override
+  String get qrzBatchViewAdif => '查看 ADIF 数据';
+
+  @override
+  String get qrzBatchConfirm => '确认并上传';
+
+  @override
+  String get qrzBatchResults => '上传结果';
+
+  @override
+  String qrzBatchProgress(int done, int total) {
+    return '已处理 $done / $total 条';
+  }
+
+  @override
+  String get qrzBatchRetry => '预览并重试失败项';
+
+  @override
+  String get qrzBatchStop => '发送完当前条目后停止';
+
+  @override
+  String get qrzBatchStopping => '正在等待当前条目结束…';
+
+  @override
+  String get qrzBatchSelectMore => '重新选择日志';
+
+  @override
+  String get qrzBatchQueued => '等待发送';
+
+  @override
+  String get qrzBatchSending => '正在上传…';
+
+  @override
+  String get qrzBatchNotSent => '已停止，未发送';
+
+  @override
+  String get qrzBatchLocalError => '无法在本地启动上传。请重新打开选择页查看状态。';
+
+  @override
+  String get qrzBatchFailed => 'QRZ 拒绝了上传，可以重试。';
+
+  @override
+  String get qrzBatchReady => '可上传';
+
+  @override
+  String get qrzBatchFmo => 'FMO 日志不适用于 QRZ 上传。';
+
+  @override
+  String get qrzBatchUnknown => '上传结果未知';
+
+  @override
+  String get qrzBatchChanged => '日志内容或上传状态已变化。请重新选择并核对当前数据。';
+
+  @override
+  String get qrzBatchRemoved => '这条日志已被移除。';
+
+  @override
+  String qrzBatchLastAttempt(String time) {
+    return '上次尝试 · $time';
+  }
+
+  @override
+  String qrzBatchLastSync(String time) {
+    return '上次同步 · $time';
+  }
+
+  @override
+  String get qrzBatchSaveEdits => '请先确认并保存修改，再上传。';
+
+  @override
+  String get qrzBatchKeyMissing => '请在设置的「日志网站上传」中填写 QRZ API Key，再打开预览。';
+
+  @override
+  String get qrzBatchLoadError => '无法读取 QRZ 上传数据。';
 
   @override
   String get qrzUploadSucceeded => '已上传到 QRZ';

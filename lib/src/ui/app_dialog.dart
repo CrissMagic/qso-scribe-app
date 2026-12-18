@@ -13,7 +13,7 @@ class _AppDialog extends StatelessWidget {
   final Widget title;
   final Widget content;
   final List<Widget> actions;
-  final _DialogActionPair? actionPair;
+  final AppActionPair? actionPair;
   final bool showClose;
   final VoidCallback? onClose;
 
@@ -127,68 +127,6 @@ class _AppDialog extends StatelessWidget {
         );
       },
     );
-  }
-}
-
-class _DialogActionPair {
-  const _DialogActionPair({
-    required this.secondaryLabel,
-    required this.onSecondary,
-    required this.primaryLabel,
-    required this.onPrimary,
-    this.outlineSecondary = true,
-  });
-
-  final String secondaryLabel;
-  final VoidCallback? onSecondary;
-  final String primaryLabel;
-  final VoidCallback? onPrimary;
-  final bool outlineSecondary;
-
-  List<Widget> build(BuildContext context, double availableWidth) {
-    const padding = EdgeInsets.symmetric(horizontal: AppLayout.gutter);
-    const style = ButtonStyle(padding: WidgetStatePropertyAll(padding));
-    final textStyle = Theme.of(context).textTheme.appControlLabel;
-    double buttonWidth(String label) {
-      final labelWidth = TextPainter.computeWidth(
-        text: TextSpan(text: label, style: textStyle),
-        textDirection: Directionality.of(context),
-        locale: Localizations.localeOf(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      );
-      return (labelWidth + padding.horizontal)
-          .clamp(AppLayout.controlHeight, double.infinity)
-          .ceilToDouble();
-    }
-
-    final secondary = Text(secondaryLabel, textAlign: TextAlign.center);
-    final buttons = [
-      if (outlineSecondary)
-        OutlinedButton(onPressed: onSecondary, style: style, child: secondary)
-      else
-        TextButton(onPressed: onSecondary, style: style, child: secondary),
-      FilledButton(
-        onPressed: onPrimary,
-        style: style,
-        child: Text(primaryLabel, textAlign: TextAlign.center),
-      ),
-    ];
-    final rowWidth =
-        buttonWidth(secondaryLabel) +
-        AppLayout.smallGap +
-        buttonWidth(primaryLabel);
-    if (rowWidth <= availableWidth) return buttons;
-    return [
-      SizedBox(
-        width: double.infinity,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppLayout.smallGap,
-          children: buttons,
-        ),
-      ),
-    ];
   }
 }
 

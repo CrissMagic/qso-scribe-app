@@ -7,11 +7,23 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../domain/qrz_upload.dart';
 import '../services/qso_artifact_service.dart';
 import 'app_database.dart';
 import 'qso_repository.dart';
 
 typedef _Row = Map<String, Object?>;
+
+_Row _sanitizeUpload(_Row row) {
+  final reason = row['error_message'];
+  if (row['logbook'] == ExternalLogbook.qrz.name &&
+      row['status'] == LogbookUploadStatus.failed.name &&
+      reason is String &&
+      isQrzDuplicateRejection(reason)) {
+    row['status'] = LogbookUploadStatus.pending.name;
+  }
+  return row..['error_message'] = null;
+}
 
 class BackupPreview {
   const BackupPreview._(
@@ -105,7 +117,7 @@ class LocalBackupService {
       (row) => !qsoIds.contains(row['qso_id']),
     );
     for (final row in rows['logbook_uploads']!) {
-      row['error_message'] = null;
+      _sanitizeUpload(row);
     }
     for (final row in rows['import_jobs']!) {
       row['error_message'] = null;
@@ -558,7 +570,7 @@ class LocalBackupService {
         final uploads = await existing('logbook_uploads');
         for (final row in fresh._rows['logbook_uploads']!) {
           if (added.contains(row['qso_id']) && !uploads.contains(row['id'])) {
-            await txn.insert('logbook_uploads', row);
+            await txn.insert('logbook_uploads', _sanitizeUpload({...row}));
           }
         }
         if (restoreSettings) {
