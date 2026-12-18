@@ -5453,6 +5453,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other station power'**
   String get segmentOtherPower;
+
+  /// No description provided for @fieldTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Field activity template'**
+  String get fieldTemplate;
+
+  /// No description provided for @fieldOrdinary.
+  ///
+  /// In en, this message translates to:
+  /// **'General QSO'**
+  String get fieldOrdinary;
+
+  /// No description provided for @fieldStartSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Start field session'**
+  String get fieldStartSession;
+
+  /// No description provided for @fieldQsoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Field activity'**
+  String get fieldQsoActivity;
+
+  /// No description provided for @fieldEditActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit activity details'**
+  String get fieldEditActivity;
+
+  /// No description provided for @fieldActivationNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Activation ID'**
+  String get fieldActivationNumber;
+
+  /// No description provided for @fieldActivationNumberHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional identifier for this activation.'**
+  String get fieldActivationNumberHelp;
+
+  /// No description provided for @fieldHunterHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank when only the other station is activating.'**
+  String get fieldHunterHelp;
+
+  /// No description provided for @fieldOwnReference.
+  ///
+  /// In en, this message translates to:
+  /// **'My {program} reference'**
+  String fieldOwnReference(String program);
+
+  /// No description provided for @fieldContactReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact’s {program} reference'**
+  String fieldContactReference(String program);
+
+  /// No description provided for @fieldInvalidReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a {program} reference like {example}.'**
+  String fieldInvalidReference(String program, String example);
+
+  /// No description provided for @fieldSavedCallsign.
+  ///
+  /// In en, this message translates to:
+  /// **'Callsign saved with this activity session.'**
+  String get fieldSavedCallsign;
+
+  /// No description provided for @fieldContactChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The current contact has changed. Reopen activity details to edit it.'**
+  String get fieldContactChanged;
+
+  /// No description provided for @fieldExportSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Export this session'**
+  String get fieldExportSession;
+
+  /// No description provided for @fieldExportReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed and exported'**
+  String get fieldExportReviewed;
 }
 
 class _AppLocalizationsDelegate

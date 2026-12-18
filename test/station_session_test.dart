@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/local_backup_service.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/domain/qso_activation.dart';
 import 'package:qso_scribe_app/src/domain/service_contracts.dart';
 import 'package:qso_scribe_app/src/services/cloud_network.dart';
 import 'package:qso_scribe_app/src/services/qso_artifact_service.dart';
@@ -96,12 +97,33 @@ void main() {
 
       final stations = container.read(stationRepositoryProvider);
       final station = await stations.start(
-        const StationParameters(frequency: '14.250', mode: 'USB'),
+        const StationParameters(
+          frequency: '14.250',
+          mode: 'USB',
+          activation: StationActivation(
+            FieldProgram.pota,
+            reference: 'US-0005',
+            number: 'FIELD-01',
+          ),
+        ),
         allowCloud: true,
       );
       final store = container.read(qsoRepositoryProvider);
       final capture = container.read(stationCaptureProvider.notifier);
       await capture.start(station, realtime: true);
+      final first = container.read(stationLiveProvider)!.capture.currentDraft;
+      final activity = first.mapDetails.withFieldActivity(
+        pota: first.mapDetails.pota,
+        sota: null,
+        contactPota: 'CA-0008',
+        contactSota: null,
+        activationNumber: 'FIELD-01',
+      );
+      expect(await capture.updateActivity(first.id!, activity), isTrue);
+      expect(
+        (await store.findQso(first.id!))!.mapDetails.contactPota,
+        'CA-0008',
+      );
       for (var i = 1; i <= 10; i++) {
         await _until(() => providers.length >= i);
         final provider = providers[i - 1];
@@ -112,6 +134,11 @@ void main() {
         final snapshot = container.read(stationLiveProvider)!;
         expect(snapshot.segmentNumber, i);
         final live = snapshot.capture;
+        expect(live.currentDraft.mapDetails.pota, 'US-0005');
+        expect(
+          live.currentDraft.mapDetails.contactPota,
+          i == 1 ? 'CA-0008' : null,
+        );
         expect(live.transcriptSegments.single.isFinal, isFalse);
         expect(live.currentDraft.callsign.value, isEmpty);
         expect(live.currentDraft.sentRst.value, isEmpty);
@@ -131,6 +158,7 @@ void main() {
           await capture.end(station);
         }
         if (i == 1) {
+          expect(await capture.updateActivity(first.id!, activity), isFalse);
           expect(
             container.read(recordingSessionProvider).startedAt,
             origin.add(const Duration(seconds: 42)),
@@ -174,6 +202,11 @@ void main() {
       final rows = await store.stationRecordings(station.id);
       expect(structured, List.generate(10, (i) => 'K1LIVE${i + 1}'));
       expect(rows.first.callsign.value, 'K1EDIT');
+      expect(rows.first.mapDetails.contactPota, 'CA-0008');
+      expect(
+        rows.skip(1).map((row) => row.mapDetails.contactPota),
+        everyElement(isNull),
+      );
       expect(rows.map((row) => row.audioPath).toSet(), hasLength(10));
       for (final (index, row) in rows.indexed) {
         expect(

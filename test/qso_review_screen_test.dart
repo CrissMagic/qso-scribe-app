@@ -6,11 +6,117 @@ import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/domain/qso_activation.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets('field references validate and cancel independently at 320 dp', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 720);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _CapturingQsoRepository();
+    final station = StationSession(
+      id: 'synthetic-station',
+      startedAt: DateTime.utc(2026, 12, 14),
+      allowCloud: false,
+      parameters: const StationParameters(
+        activation: StationActivation(
+          FieldProgram.pota,
+          reference: 'US-0005',
+          number: 'A-01',
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appSettingsProvider.overrideWith(_TestAppSettingsNotifier.new),
+          stationEquipmentProvider.overrideWith(
+            _EmptyStationEquipmentNotifier.new,
+          ),
+          qsoRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          theme: buildAppTheme(Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => QsoReviewScreen(
+                      draft: station.newContact(
+                        station.startedAt,
+                        manual: true,
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Fixture'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Fixture'));
+    await tester.pumpAndSettle();
+    final contact = find.widgetWithText(
+      TextFormField,
+      'Contact’s POTA reference',
+    );
+    await tester.ensureVisible(contact);
+    await tester.enterText(contact, 'wrong');
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a POTA reference like US-0005.'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Keep pending review'),
+          )
+          .onPressed,
+      isNull,
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -1300));
+    await tester.pumpAndSettle();
+    expect(contact, findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    expect(find.text('wrong'), findsOneWidget);
+    await tester.enterText(contact, ' ca-0008 ');
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.drag(find.byType(ListView), const Offset(0, -120));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit activity details'));
+    await tester.pumpAndSettle();
+    final own = find.widgetWithText(TextFormField, 'My POTA reference');
+    await tester.enterText(own, 'US-1234');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep pending review'));
+    await tester.pumpAndSettle();
+    expect(repository.saved!.mapDetails.pota, 'US-0005');
+    expect(repository.saved!.mapDetails.contactPota, 'CA-0008');
+    expect(repository.saved!.mapDetails.activationNumber, 'A-01');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'first run permits manual QSO and retains validation in a narrow dark form',
     (tester) async {

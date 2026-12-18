@@ -207,6 +207,9 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         !_busy &&
         !recorder.isProcessing &&
         (!widget.stationMode || stations != null);
+    final canRecord =
+        canAct &&
+        (active != null || widget.stationParameters.activation == null);
     Future<void> recordAction() async {
       if (stationCapture == null) {
         await (recorder.isRecording ? widget.onStop : widget.onStart)?.call();
@@ -453,6 +456,21 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                               ),
                             ),
                           if (recorder.isRecording && active != null) ...[
+                            if (draft != null &&
+                                active.parameters.activation != null)
+                              IconButton(
+                                tooltip: l10n.fieldEditActivity,
+                                onPressed: canAct
+                                    ? () => _run(
+                                        () => _editCurrentFieldActivity(
+                                          context,
+                                          stationCapture!,
+                                          draft,
+                                        ),
+                                      )
+                                    : null,
+                                icon: const Icon(Icons.landscape_outlined),
+                              ),
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: canAct
@@ -486,7 +504,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                                     ? Theme.of(context).colorScheme.onError
                                     : null,
                               ),
-                              onPressed: !canAct
+                              onPressed: !canRecord
                                   ? null
                                   : () => _run(recordAction),
                               icon: Icon(
@@ -527,6 +545,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                                             children: [
                                               _StationProgress(
                                                 session: station,
+                                                review: true,
                                               ),
                                             ],
                                           ),

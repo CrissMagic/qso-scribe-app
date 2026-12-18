@@ -2827,4 +2827,55 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get segmentOtherPower => '对方功率';
+
+  @override
+  String get fieldTemplate => '野外活动模板';
+
+  @override
+  String get fieldOrdinary => '普通通联';
+
+  @override
+  String get fieldStartSession => '开始活动场次';
+
+  @override
+  String get fieldQsoActivity => '野外活动';
+
+  @override
+  String get fieldEditActivity => '编辑活动信息';
+
+  @override
+  String get fieldActivationNumber => '活动编号';
+
+  @override
+  String get fieldActivationNumberHelp => '选填，用于标记本次活动。';
+
+  @override
+  String get fieldHunterHelp => '仅联络对方活动台时可留空。';
+
+  @override
+  String fieldOwnReference(String program) {
+    return '我方 $program 参考编号';
+  }
+
+  @override
+  String fieldContactReference(String program) {
+    return '对方 $program 参考编号';
+  }
+
+  @override
+  String fieldInvalidReference(String program, String example) {
+    return '请输入类似 $example 的 $program 参考编号。';
+  }
+
+  @override
+  String get fieldSavedCallsign => '此呼号来自该活动场次的记录。';
+
+  @override
+  String get fieldContactChanged => '当前通联已切换。请重新打开活动信息进行编辑。';
+
+  @override
+  String get fieldExportSession => '导出本场通联';
+
+  @override
+  String get fieldExportReviewed => '已确认和已导出';
 }

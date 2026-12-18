@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'qso_activation.dart';
+
 enum QsoLocationSource { log, adif, station }
 
 class GeoPoint {
@@ -131,7 +133,26 @@ class QsoMapDetails {
     this.activity,
     this.pota,
     this.sota,
+    this.contactPota,
+    this.contactSota,
+    this.fieldProgram,
+    this.activationNumber,
+    this.stationCallsign,
+    this.fieldActivityEdited = false,
   });
+
+  factory QsoMapDetails.forActivation(StationActivation? activation) =>
+      QsoMapDetails(
+        pota: activation?.program == FieldProgram.pota
+            ? activation!.reference
+            : null,
+        sota: activation?.program == FieldProgram.sota
+            ? activation!.reference
+            : null,
+        fieldProgram: activation?.program,
+        activationNumber: activation?.number,
+        stationCallsign: activation?.callsign,
+      );
 
   final QsoMapLocation? contact;
   final QsoMapLocation? origin;
@@ -139,14 +160,57 @@ class QsoMapDetails {
   final String? activity;
   final String? pota;
   final String? sota;
+  final String? contactPota;
+  final String? contactSota;
+  final FieldProgram? fieldProgram;
+  final String? activationNumber;
+  final String? stationCallsign;
+  final bool fieldActivityEdited;
+
+  bool get hasPota => pota != null || contactPota != null;
+  bool get hasSota => sota != null || contactSota != null;
+
+  QsoMapDetails withFieldActivity({
+    required String? pota,
+    required String? sota,
+    required String? contactPota,
+    required String? contactSota,
+    required String? activationNumber,
+  }) => QsoMapDetails(
+    contact: contact,
+    origin: origin,
+    dxcc: dxcc,
+    activity: activity,
+    pota: pota,
+    sota: sota,
+    contactPota: contactPota,
+    contactSota: contactSota,
+    fieldProgram: fieldProgram,
+    activationNumber: activationNumber,
+    stationCallsign: stationCallsign,
+    fieldActivityEdited: true,
+  );
+
+  QsoMapDetails forOtherContact() => QsoMapDetails(
+    origin: origin,
+    pota: pota,
+    sota: sota,
+    fieldProgram: fieldProgram,
+    activationNumber: activationNumber,
+    stationCallsign: stationCallsign,
+  );
 
   bool get isEmpty =>
       contact == null &&
       origin == null &&
       dxcc == null &&
       activity == null &&
-      pota == null &&
-      sota == null;
+      !hasPota &&
+      !hasSota &&
+      fieldProgram == null &&
+      activationNumber == null &&
+      stationCallsign == null &&
+      !fieldActivityEdited;
 
   Map<String, Object?> toJson() => {
     if (contact != null) 'contact': contact!.toJson(),
@@ -155,6 +219,12 @@ class QsoMapDetails {
     if (activity != null) 'activity': activity,
     if (pota != null) 'pota': pota,
     if (sota != null) 'sota': sota,
+    if (contactPota != null) 'contactPota': contactPota,
+    if (contactSota != null) 'contactSota': contactSota,
+    if (fieldProgram != null) 'fieldProgram': fieldProgram!.name,
+    if (activationNumber != null) 'activationNumber': activationNumber,
+    if (stationCallsign != null) 'stationCallsign': stationCallsign,
+    if (fieldActivityEdited) 'fieldActivityEdited': true,
   };
 
   static QsoMapDetails fromJson(Object? value) => value is! Map
@@ -166,6 +236,12 @@ class QsoMapDetails {
           activity: value['activity'] as String?,
           pota: value['pota'] as String?,
           sota: value['sota'] as String?,
+          contactPota: value['contactPota'] as String?,
+          contactSota: value['contactSota'] as String?,
+          fieldProgram: FieldProgram.values.asNameMap()[value['fieldProgram']],
+          activationNumber: value['activationNumber'] as String?,
+          stationCallsign: value['stationCallsign'] as String?,
+          fieldActivityEdited: value['fieldActivityEdited'] == true,
         );
 }
 

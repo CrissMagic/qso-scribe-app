@@ -130,7 +130,10 @@ class _QslComposer extends ConsumerStatefulWidget {
 
 class _QslComposerState extends ConsumerState<_QslComposer> {
   late final _localCall = TextEditingController(
-    text: widget.log.adifDetails?.stationCallsign ?? ref.read(callsignProvider),
+    text:
+        widget.log.mapDetails.stationCallsign ??
+        widget.log.adifDetails?.stationCallsign ??
+        ref.read(callsignProvider),
   );
   QslTemplate? _template;
   ui.Image? _photo;
@@ -186,7 +189,9 @@ class _QslComposerState extends ConsumerState<_QslComposer> {
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             labelText: l10n.qslLocalCall,
-            helperText: log.adifDetails?.stationCallsign == null
+            helperText: log.mapDetails.stationCallsign != null
+                ? l10n.fieldSavedCallsign
+                : log.adifDetails?.stationCallsign == null
                 ? l10n.qslVerifyLocalCall
                 : l10n.qslAdifLocalCall,
             helperMaxLines: 3,

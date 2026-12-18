@@ -130,6 +130,8 @@ class ExportService {
       to: filter.to,
       band: filter.band,
       mode: filter.mode,
+      stationSessionId: filter.stationSessionId,
+      includeExported: filter.includeExported,
     );
   }
 

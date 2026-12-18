@@ -911,5 +911,44 @@
   "segmentOtherQth": "对方 QTH",
   "segmentOtherRig": "对方电台",
   "segmentOtherAntenna": "对方天线",
-  "segmentOtherPower": "对方功率"
+  "segmentOtherPower": "对方功率",
+  "fieldTemplate": "野外活动模板",
+  "fieldOrdinary": "普通通联",
+  "fieldStartSession": "开始活动场次",
+  "fieldQsoActivity": "野外活动",
+  "fieldEditActivity": "编辑活动信息",
+  "fieldActivationNumber": "活动编号",
+  "fieldActivationNumberHelp": "选填，用于标记本次活动。",
+  "fieldHunterHelp": "仅联络对方活动台时可留空。",
+  "fieldOwnReference": "我方 {program} 参考编号",
+  "fieldContactReference": "对方 {program} 参考编号",
+  "fieldInvalidReference": "请输入类似 {example} 的 {program} 参考编号。",
+  "fieldSavedCallsign": "此呼号来自该活动场次的记录。",
+  "@fieldOwnReference": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "@fieldContactReference": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "@fieldInvalidReference": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldContactChanged": "当前通联已切换。请重新打开活动信息进行编辑。",
+  "fieldExportSession": "导出本场通联",
+  "fieldExportReviewed": "已确认和已导出"
 }

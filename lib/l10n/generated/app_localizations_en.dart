@@ -3029,4 +3029,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get segmentOtherPower => 'Other station power';
+
+  @override
+  String get fieldTemplate => 'Field activity template';
+
+  @override
+  String get fieldOrdinary => 'General QSO';
+
+  @override
+  String get fieldStartSession => 'Start field session';
+
+  @override
+  String get fieldQsoActivity => 'Field activity';
+
+  @override
+  String get fieldEditActivity => 'Edit activity details';
+
+  @override
+  String get fieldActivationNumber => 'Activation ID';
+
+  @override
+  String get fieldActivationNumberHelp =>
+      'Optional identifier for this activation.';
+
+  @override
+  String get fieldHunterHelp =>
+      'Leave blank when only the other station is activating.';
+
+  @override
+  String fieldOwnReference(String program) {
+    return 'My $program reference';
+  }
+
+  @override
+  String fieldContactReference(String program) {
+    return 'Contact’s $program reference';
+  }
+
+  @override
+  String fieldInvalidReference(String program, String example) {
+    return 'Enter a $program reference like $example.';
+  }
+
+  @override
+  String get fieldSavedCallsign => 'Callsign saved with this activity session.';
+
+  @override
+  String get fieldContactChanged =>
+      'The current contact has changed. Reopen activity details to edit it.';
+
+  @override
+  String get fieldExportSession => 'Export this session';
+
+  @override
+  String get fieldExportReviewed => 'Confirmed and exported';
 }

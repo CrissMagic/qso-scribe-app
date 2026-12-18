@@ -55,12 +55,12 @@ class MapContact {
       .toUpperCase();
   late final String device = log.rig?.value.trim() ?? '';
   late final Set<String> activities = {
-    if (log.mapDetails.pota != null) 'POTA',
-    if (log.mapDetails.sota != null) 'SOTA',
+    if (log.mapDetails.hasPota) 'POTA',
+    if (log.mapDetails.hasSota) 'SOTA',
     ?log.mapDetails.activity,
     if (log.mapDetails.activity == null &&
-        log.mapDetails.pota == null &&
-        log.mapDetails.sota == null)
+        !log.mapDetails.hasPota &&
+        !log.mapDetails.hasSota)
       '',
   };
   QsoMapLocation? get contact => log.mapDetails.contact;

@@ -173,7 +173,7 @@ void main() {
   );
 
   test(
-    'ADIF preserves explicit map metadata without changing duplicate or QRZ payloads',
+    'ADIF preserves explicit map metadata and distinguishes references while retaining the QRZ payload',
     () {
       final row = mapFixture().first;
       final base = toAdifRecord(row);
@@ -201,7 +201,15 @@ void main() {
       );
       expect(
         adifFingerprint(parsed),
-        adifFingerprint(decodeAdif(utf8.encode(base)).single.qso!),
+        isNot(adifFingerprint(decodeAdif(utf8.encode(base)).single.qso!)),
+      );
+      expect(
+        adifFingerprint(parsed),
+        adifFingerprint(
+          decodeAdif(
+            utf8.encode(enriched.replaceFirst('N035 41.370', 'N036 41.370')),
+          ).single.qso!,
+        ),
       );
       final roundTrip = decodeAdif(
         utf8.encode(toAdifRecord(parsed, includeMapDetails: true)),
