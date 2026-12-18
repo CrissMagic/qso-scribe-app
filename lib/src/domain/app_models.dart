@@ -194,6 +194,20 @@ class QsoField<T> {
   }
 }
 
+class AdifDetails {
+  const AdifDetails({
+    required this.sourceFingerprint,
+    this.minutePrecision = false,
+    this.submode,
+    this.contactRig,
+  });
+
+  final String sourceFingerprint;
+  final bool minutePrecision;
+  final String? submode;
+  final String? contactRig;
+}
+
 class QsoDraft {
   const QsoDraft({
     this.id,
@@ -226,6 +240,7 @@ class QsoDraft {
     this.stationSessionId,
     this.stationLocation,
     this.recordedAt,
+    this.adifDetails,
   });
 
   final String? id;
@@ -257,6 +272,7 @@ class QsoDraft {
   final String? stationSessionId;
   final String? stationLocation;
   final DateTime? recordedAt;
+  final AdifDetails? adifDetails;
 
   bool get isFmo => fmoRelayUid != null;
 
@@ -364,6 +380,7 @@ class QsoDraft {
     bool clearRig = false,
     bool clearAntenna = false,
     bool clearPower = false,
+    AdifDetails? adifDetails,
   }) {
     final resolvedAudioPath = clearAudioPath
         ? null
@@ -417,6 +434,7 @@ class QsoDraft {
       stationSessionId: stationSessionId,
       stationLocation: stationLocation,
       recordedAt: recordedAt,
+      adifDetails: adifDetails ?? this.adifDetails,
     );
   }
 

@@ -284,6 +284,176 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitleZh => 'Tonglian Notes';
 
   @override
+  String get adifImport => 'Import ADIF logs';
+
+  @override
+  String get adifImportDesc => 'Preview an ADI file and add contacts locally.';
+
+  @override
+  String get adifPreview => 'Preview ADIF import';
+
+  @override
+  String get adifPreviewDesc =>
+      'Uncheck rows to skip them. Open a possible duplicate to compare contacts and choose whether to keep both.';
+
+  @override
+  String adifNewCount(int count) {
+    return 'New ($count)';
+  }
+
+  @override
+  String adifDuplicateCount(int count) {
+    return 'Possible duplicates ($count)';
+  }
+
+  @override
+  String adifInvalidCount(int count) {
+    return 'Invalid ($count)';
+  }
+
+  @override
+  String adifRow(int number, String callsign) {
+    return 'Row $number · $callsign';
+  }
+
+  @override
+  String adifConfirm(int count) {
+    return 'Import $count';
+  }
+
+  @override
+  String adifImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Imported $count contacts into the local log.',
+      one: 'Imported 1 contact into the local log.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adifKeepSeparate => 'Import as a separate contact';
+
+  @override
+  String get adifExactMatch =>
+      'An identical contact already exists in the log or file. This row will be skipped.';
+
+  @override
+  String get adifPossibleMatch =>
+      'The callsign, time and radio fields overlap. This row is skipped unless selected.';
+
+  @override
+  String get adifIncoming => 'From this file';
+
+  @override
+  String get adifExisting => 'Existing local contact';
+
+  @override
+  String get adifReady => 'No matching contact found.';
+
+  @override
+  String get adifNeedsReview =>
+      'Missing sent or received RST. This contact will need review.';
+
+  @override
+  String get adifPreviewChanged =>
+      'The local log changed. Review this updated preview before importing.';
+
+  @override
+  String get adifSaveFailed =>
+      'Import failed. No contacts from this attempt were saved. Try again.';
+
+  @override
+  String get adifNoRecords =>
+      'No contacts found. Choose an ADI file (.adi or .adif).';
+
+  @override
+  String get adifInvalidEncoding =>
+      'The file is unreadable as UTF-8. Export an ADI file using UTF-8 and try again.';
+
+  @override
+  String get adifReadFailed =>
+      'Couldn\'t preview the ADIF file. Check the file and try again.';
+
+  @override
+  String get adifMalformedField => 'A field tag or length is invalid.';
+
+  @override
+  String get adifRepeatedField => 'A field appears more than once.';
+
+  @override
+  String get adifMissingEndOfRecord =>
+      'The record is missing its <EOR> end tag.';
+
+  @override
+  String get adifInvalidCallsign => 'CALL is missing or invalid.';
+
+  @override
+  String get adifInvalidDate =>
+      'QSO_DATE must be a valid UTC date in YYYYMMDD format.';
+
+  @override
+  String get adifInvalidTime =>
+      'TIME_ON must be a valid UTC time in HHMM or HHMMSS format.';
+
+  @override
+  String get adifInvalidBand => 'BAND has an invalid format.';
+
+  @override
+  String get adifInvalidFrequency => 'FREQ must be a positive number in MHz.';
+
+  @override
+  String get adifBandFrequencyMismatch =>
+      'BAND and FREQ indicate different bands.';
+
+  @override
+  String get adifMissingBandOrFrequency => 'BAND and FREQ are both missing.';
+
+  @override
+  String get adifInvalidMode => 'MODE is missing or MODE/SUBMODE is invalid.';
+
+  @override
+  String adifMinutePrecision(String time) {
+    return '$time (minute precision)';
+  }
+
+  @override
+  String adifDetail(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String get adifMyRig => 'My rig';
+
+  @override
+  String get adifContactRig => 'Other station\'s rig';
+
+  @override
+  String get callsignHistory => 'Local callsign history';
+
+  @override
+  String get callsignHistoryDesc =>
+      'History comes from confirmed contacts on this device. The current contact stays in the review form.';
+
+  @override
+  String callsignHistoryLast(String time) {
+    return 'Last contact: $time';
+  }
+
+  @override
+  String callsignHistoryBands(String bands) {
+    return 'Past bands: $bands';
+  }
+
+  @override
+  String get callsignHistoryEmpty =>
+      'No past confirmed contacts for this callsign.';
+
+  @override
+  String get callsignHistoryFailed => 'Couldn\'t load local callsign history.';
+
+  @override
   String get firstRunTitle => 'Initial Setup';
 
   @override
