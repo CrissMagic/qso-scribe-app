@@ -7,6 +7,12 @@
 - SBC 解码使用 HTCommander `d01d238` 的六个 Apache-2.0 Dart 解码和数据表文件，保留原版权头及 Android 包内的许可证。应用只写 16 kHz 单声道 PCM WAV，32 kHz 单声道 SBC 解码后按相邻样本平均降为 16 kHz。保留音频可独立回放。benlink 为 Apache-2.0，用于交叉核对帧与字段，没有引入 Python 依赖。 [HTCommander 解码器](https://github.com/Ylianst/HTCommander/tree/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/src/lib/sbc) · [HTCommander 许可](https://github.com/Ylianst/HTCommander/blob/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/LICENSE) · [benlink 许可](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/LICENSE)
 - 独立 SPP 控制套接字通过 GAIA 基础组读设备能力、设置、信道、状态、频率模式与电量。连接内订阅手台状态、信道、设置和频率模式通知。Android 只接受这些固定请求。接收端把 `READ_RF_CH` 的低 30 位 RX Hz 转为 MHz，编号依据 `GET_DEV_INFO` 的记忆信道数量。双守候用状态的选中侧、接收标志和可唯一归属的信道 ID 判定当前接收侧。VFO 保留频率而无需记忆信道号。电量先读取类型 4 的百分比，失败时按类型 1 的手台档位读数。实时信号取扩展 HT 状态中 4 位 RF RSSI，以 0–15 的相对值呈现。发射、空闲、过期和短状态没有有效信号读数。电量查询周期为一分钟，调谐以通知为主，约两秒轮询兜底。 [HTCommander 命令参考](https://ylianst.github.io/HTCommanderSite/blogs/radio-command-protocol.html) · [benlink 手台状态](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/protocol/command/status.py) · [benlink 电量](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/protocol/command/power_status.py)
 
+## 横屏与必要操作
+
+- 在驾驶舱内，首次已配对但尚未连接时，点蓝牙、展开设备列表、选自己的设备、点「连接并记录」，共 4 次，系统首次附近设备授权另计。已连接时点开始 1 次，正常通联中 0 次，普通记录点结束 1 次。电台模式结束整场另有确认。断线需主动重连，切段、监听和查看历史均可选。
+- 默认只录音。实时文字需事先配置可用的流式识别服务和网络，在蓝牙面板先单独连接，再为此次连接授权实时转写，最后点开始。端侧模型需先下载或导入，供录后复核使用。
+- 在 844×360、844×390 和 Android 横屏下检查顶栏整场用时、已完成、待确认、失败均完整，已有记录时历史图标可打开最近三段。左栏显示录音、音频电平、射频信号与电量、调谐及更新时间，长按图标行查看完整内容。中栏保留原文跟随，右栏核对对方六项及最后一行发送报告。切换明暗和大字，底部操作应完整，极大字或告警占位时栏内可滚动。
+
 ## 真机最短路径
 
 1. 安装本地标有「通联随记 · N76 测试版」的 APK。在 Android 系统设置配对自己的 VR-N76，允许测试版访问附近设备。系统麦克风开关关闭，并撤销测试版的麦克风应用权限。

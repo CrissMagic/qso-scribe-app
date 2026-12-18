@@ -344,16 +344,29 @@ class _Vrn76Connection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.vrn76Source,
-          style: Theme.of(context).textTheme.appCompactTitle,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            l10n.vrn76Source,
+            style: Theme.of(
+              context,
+            ).textTheme.appCompactTitle.copyWith(height: 1.2),
+          ),
         ),
-        Text(switch (status.phase) {
-          Vrn76Phase.connecting => l10n.vrn76Connecting,
-          Vrn76Phase.waiting => l10n.vrn76Waiting,
-          Vrn76Phase.receiving => l10n.vrn76Receiving,
-          _ => l10n.vrn76Disconnected,
-        }),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            switch (status.phase) {
+              Vrn76Phase.connecting => l10n.vrn76Connecting,
+              Vrn76Phase.waiting => l10n.vrn76Waiting,
+              Vrn76Phase.receiving => l10n.vrn76Receiving,
+              _ => l10n.vrn76Disconnected,
+            },
+            style: Theme.of(
+              context,
+            ).textTheme.appSupporting.copyWith(height: 1.2),
+          ),
+        ),
         if (status.phase == Vrn76Phase.waiting ||
             status.phase == Vrn76Phase.receiving)
           LinearProgressIndicator(
@@ -424,6 +437,46 @@ class _Vrn76Readings extends ConsumerWidget {
           ? null
           : DateFormat.Hms().format(tuning.time.toLocal()),
     };
+    Widget reading(String key, IconData icon) {
+      final label = labels[key]!;
+      final value = values[key] ?? l10n.vrn76NoReading;
+      final text = Text(
+        value,
+        maxLines: key == 'frequency' && alternate ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        style:
+            (key == 'frequency' || key == 'signal' || key == 'battery'
+                    ? Theme.of(context).textTheme.appCompactTitle
+                    : Theme.of(context).textTheme.appSupporting)
+                .appTabular
+                .copyWith(height: 1.2),
+      );
+      return Tooltip(
+        message: '$label · $value',
+        excludeFromSemantics: true,
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              semanticLabel: label,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: key == 'name'
+                  ? text
+                  : FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: text,
+                    ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -444,16 +497,27 @@ class _Vrn76Readings extends ConsumerWidget {
                 ? l10n.vrn76ControlWaiting
                 : l10n.vrn76ControlUnavailable,
           ),
-        for (final entry in values.entries)
-          if (!hidden.contains(entry.key) &&
-              (tuning != null ||
-                  entry.key == 'battery' ||
-                  entry.key == 'signal'))
-            _Vrn76Value(
-              label: labels[entry.key]!,
-              value: entry.value ?? l10n.vrn76NoReading,
-              prominent: entry.key == 'frequency',
+        if (!hidden.contains('signal') || !hidden.contains('battery'))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                if (!hidden.contains('signal'))
+                  Expanded(child: reading('signal', Icons.signal_cellular_alt)),
+                if (!hidden.contains('battery'))
+                  Expanded(child: reading('battery', Icons.battery_std)),
+              ],
             ),
+          ),
+        if (tuning != null)
+          for (final entry in const {
+            'frequency': Icons.radio,
+            'number': Icons.numbers,
+            'name': Icons.label_outline,
+            'side': Icons.swap_vert,
+            'updated': Icons.schedule,
+          }.entries)
+            if (!hidden.contains(entry.key)) reading(entry.key, entry.value),
       ],
     );
   }
@@ -496,12 +560,10 @@ class _Vrn76Peer extends ConsumerWidget {
                 value: entry.value?.value.isNotEmpty == true
                     ? entry.value!.value
                     : '—',
-                prominent: true,
                 conflict:
                     (entry.value?.confidence ?? 1) < 0.5 &&
                     entry.value?.sourceText != null,
               ),
-        const SizedBox(height: AppLayout.smallGap),
       ],
     );
   }
@@ -511,13 +573,11 @@ class _Vrn76Value extends StatelessWidget {
   const _Vrn76Value({
     required this.label,
     required this.value,
-    this.prominent = false,
     this.conflict = false,
   });
 
   final String label;
   final String value;
-  final bool prominent;
   final bool conflict;
 
   @override
@@ -525,16 +585,23 @@ class _Vrn76Value extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: Wrap(
+      child: Row(
         spacing: 5,
-        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(label, style: theme.textTheme.appSupporting),
-          Text(
-            value,
-            style: prominent
-                ? theme.textTheme.appCompactTitle.appTabular
-                : null,
+          Expanded(
+            flex: 2,
+            child: FittedBox(
+              alignment: AlignmentDirectional.centerStart,
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: theme.textTheme.appSupporting),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              style: theme.textTheme.appCompactTitle.appTabular,
+            ),
           ),
           if (conflict)
             Tooltip(

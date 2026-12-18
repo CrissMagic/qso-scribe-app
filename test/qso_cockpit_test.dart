@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,7 +26,9 @@ void main() {
       final settings = _DisplaySettings();
       final radio = Vrn76Receiver(supported: true);
       addTearDown(radio.dispose);
-      final selected = (
+      final statuses = StreamController<Vrn76Status>();
+      addTearDown(statuses.close);
+      Vrn76Status selected({bool interrupted = false}) => (
         selected: true,
         listening: false,
         allowRealtime: true,
@@ -35,7 +39,7 @@ void main() {
         rejected: 0,
         audioMs: 64,
         level: 0.3,
-        interrupted: true,
+        interrupted: interrupted,
         tuning: (
           selected: const Vrn76Channel(145512500, 5, 'Local'),
           receiving: const Vrn76Channel(438512500, 8, 'Repeater'),
@@ -61,9 +65,7 @@ void main() {
           recordingSessionProvider.overrideWith(() => recorder),
           qsoCaptureProvider.overrideWith(() => live),
           vrn76ReceiverProvider.overrideWithValue(radio),
-          vrn76StatusProvider.overrideWith(
-            (_) => Stream<Vrn76Status>.value(selected),
-          ),
+          vrn76StatusProvider.overrideWith((_) => statuses.stream),
         ],
       );
       addTearDown(scope.dispose);
@@ -76,6 +78,15 @@ void main() {
           locale: Locale(language),
         ),
       );
+      statuses.add(selected());
+      scope
+          .read(qsoSessionProvider.notifier)
+          .record(
+            _draft(started).copyWith(
+              id: 'previous',
+              callsign: const QsoField(value: 'K1OLD'),
+            ),
+          );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       final l10n = AppLocalizations.of(tester.element(find.byType(QsoCockpit)));
@@ -84,6 +95,39 @@ void main() {
       expect(find.text('0/15'), findsOneWidget);
       expect(find.text('FT-65').hitTestable(), findsOneWidget);
       expect(find.text('深圳南山').hitTestable(), findsOneWidget);
+      for (final height in [360.0, 390.0]) {
+        tester.view.physicalSize = Size(844, height);
+        await tester.pumpAndSettle();
+        for (final field in [
+          find.text('${l10n.stationCompleted} 1'),
+          find.text('${l10n.needsReview} 1', findRichText: true),
+          find.text('${l10n.failed} 0', findRichText: true),
+          find.text('0%'),
+          find.text('0/15'),
+          find.byIcon(Icons.schedule),
+          find.text('59'),
+          find.text('57'),
+          find.text(l10n.endRecording),
+        ]) {
+          expect(
+            field.hitTestable(at: const Alignment(0, .95)),
+            findsOneWidget,
+          );
+          expect(
+            field.hitTestable(at: const Alignment(0, -.95)),
+            findsOneWidget,
+          );
+        }
+      }
+      await tester.tap(find.byTooltip(l10n.cockpitRecent));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('K1OLD'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.cockpitArchive), findsOneWidget);
+      Navigator.of(tester.element(find.text(l10n.cockpitArchive))).pop();
+      await tester.pumpAndSettle();
+      statuses.add(selected(interrupted: true));
+      await tester.pumpAndSettle();
       expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
       live.history(3);
       await tester.pumpAndSettle();
@@ -129,6 +173,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(844, 360);
+      statuses.add(selected(interrupted: true));
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.textContaining('438.5125 MHz'), findsNothing);
