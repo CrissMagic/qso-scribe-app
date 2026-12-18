@@ -2963,9 +2963,11 @@ String? _parsePowerWatts(String value, {bool allowUnit = false}) {
   return fraction.isEmpty ? integer : '$integer.$fraction';
 }
 
-String _powerOptionLabel(String value) {
+String _powerOptionLabel(String value, {bool keepUnitTogether = false}) {
   final watts = _parsePowerWatts(value, allowUnit: true);
-  return watts == null ? value : '$watts W';
+  if (watts == null) return value;
+  final separator = keepUnitTogether ? '\u00a0' : ' ';
+  return '$watts${separator}W';
 }
 
 class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
@@ -3313,7 +3315,9 @@ class _EquipmentTile extends StatelessWidget {
     final l10n = context.l10n;
     final powerText = equipment.powerOptions.isEmpty
         ? '-'
-        : equipment.powerOptions.map(_powerOptionLabel).join(', ');
+        : equipment.powerOptions
+              .map((value) => _powerOptionLabel(value, keepUnitTogether: true))
+              .join(', ');
     return ListTile(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(6),

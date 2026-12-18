@@ -65,7 +65,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-          '0.5 W, 0.5 W, 5 W, 10 W, 200mW, 1 kW, LOW / field',
+          '0.5\u00a0W, 0.5\u00a0W, 5\u00a0W, 10\u00a0W, 200mW, 1 kW, LOW / field',
         ),
         findsOneWidget,
       );
