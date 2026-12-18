@@ -1,0 +1,91 @@
+{
+  "provenance": "Paired synthetic Microsoft Zira Desktop speech. Same utterance and RNG seed 7; the second WAV applies FFmpeg afftdn. Transcript turns captured from app-local Whisper tiny Q5_1 on Android 16 x86_64.",
+  "cases": [
+    {
+      "id": "synthetic-additive-noise-pair",
+      "layer": "weak",
+      "own": "K9ZZZ",
+      "history": [],
+      "inputs": {
+        "baseline": {
+          "durationMs": 16843,
+          "turns": [
+            {
+              "text": "I worked Bravo Victor, two Alpha Bravo Charming.",
+              "startMs": 0,
+              "endMs": 4000
+            },
+            {
+              "text": "I spent five nights.",
+              "startMs": 4000,
+              "endMs": 7000
+            },
+            {
+              "text": "This is Bravo Victor, two Alpha Bravo Charming.",
+              "startMs": 7000,
+              "endMs": 11000
+            },
+            {
+              "text": "You are five seven.",
+              "startMs": 11000,
+              "endMs": 13000
+            },
+            {
+              "text": "My two two eights are tight hands.",
+              "startMs": 13000,
+              "endMs": 16000
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "BV2ABC",
+              "sentRst": "59",
+              "receivedRst": "57",
+              "qth": "Taipei"
+            }
+          ]
+        },
+        "denoised": {
+          "durationMs": 16813,
+          "turns": [
+            {
+              "text": "I worked Bravo Victor, two Alpha Bravo Charming.",
+              "startMs": 0,
+              "endMs": 4000
+            },
+            {
+              "text": "I spent five nights.",
+              "startMs": 4000,
+              "endMs": 7000
+            },
+            {
+              "text": "This is Bravo Victor, two Alpha Bravo Charming.",
+              "startMs": 7000,
+              "endMs": 11000
+            },
+            {
+              "text": "You are five seven.",
+              "startMs": 11000,
+              "endMs": 13000
+            },
+            {
+              "text": "My two two eights are tight hands.",
+              "startMs": 13000,
+              "endMs": 16000
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "BV2ABC",
+              "sentRst": "59",
+              "receivedRst": "57",
+              "qth": "Taipei"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
