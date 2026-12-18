@@ -119,6 +119,21 @@ void main() {
           );
         }
       }
+      expect(find.textContaining(l10n.cockpitUnknownSpeaker), findsNothing);
+      expect(find.textContaining(l10n.cockpitStable), findsNothing);
+      recorder.setSession(
+        RecordingSessionState(
+          isRecording: true,
+          startedAt: started,
+          elapsed: const Duration(seconds: 42),
+          mode: TranscriptionMode.localAfterQso,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('FT-65'), findsNothing);
+      expect(find.text(l10n.stationLocal), findsOneWidget);
+      recorder.buildForTest(scope, started);
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.cockpitRecent));
       await tester.pumpAndSettle();
       await tester.tap(find.text('K1OLD'));
@@ -152,6 +167,60 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(await settings.loadVrn76HiddenFields(), {'frequency'});
+      Future<void> toggle(String label) async {
+        await tester.tap(find.widgetWithText(SwitchListTile, label));
+        await tester.pumpAndSettle();
+      }
+
+      Future<double> checkWidth() async {
+        Navigator.of(tester.element(find.byType(Vrn76DisplayScreen))).pop();
+        await tester.pumpAndSettle();
+        tester.view.physicalSize = const Size(844, 360);
+        statuses.add(selected());
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.text('JA1ABC').hitTestable(), findsOneWidget);
+        expect(find.text('438.5125 MHz').hitTestable(), findsOneWidget);
+        expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
+        final width = tester
+            .getSize(
+              find.ancestor(
+                of: find.text(l10n.liveTranscript),
+                matching: find.byType(Card),
+              ),
+            )
+            .width;
+        await tester.tap(find.byTooltip(l10n.cockpitExit));
+        await tester.pumpAndSettle();
+        tester.view.physicalSize = const Size(844, 1600);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Radio display'));
+        await tester.pumpAndSettle();
+        return width;
+      }
+
+      for (final label in [
+        l10n.vrn76Frequency,
+        l10n.vrn76Number,
+        l10n.vrn76Name,
+        l10n.vrn76Updated,
+      ]) {
+        await toggle(label);
+      }
+      final normalWidth = await checkWidth();
+      await toggle(l10n.vrn76Signal);
+      final lessWidth = await checkWidth();
+      expect(lessWidth, greaterThan(normalWidth));
+      for (final label in [
+        l10n.vrn76Battery,
+        l10n.vrn76Side,
+        l10n.rig,
+        l10n.qth,
+        l10n.antenna,
+      ]) {
+        await toggle(label);
+      }
+      expect(await checkWidth(), greaterThan(lessWidth));
       final tiles = tester.widgetList<SwitchListTile>(
         find.byType(SwitchListTile),
       );
@@ -173,12 +242,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(844, 360);
-      statuses.add(selected(interrupted: true));
+      statuses.add(selected());
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.textContaining('438.5125 MHz'), findsNothing);
       expect(find.text('FT-65'), findsNothing);
-      expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
+      expect(find.byType(Card), findsOneWidget);
+      expect(find.text(l10n.endRecording).hitTestable(), findsOneWidget);
+      statuses.add(selected(interrupted: true));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.vrn76LinkGap).hitTestable(), findsOneWidget);
       expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
     });
   }

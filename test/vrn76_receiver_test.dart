@@ -217,6 +217,13 @@ void main() {
       expect(operations, ['connect', 'connect']);
 
       final settings = SettingsRepository(database);
+      expect(await settings.loadVrn76HiddenFields(), {
+        'number',
+        'name',
+        'updated',
+      });
+      await settings.setVrn76FieldVisible('number', true);
+      await settings.setVrn76FieldVisible('updated', true);
       await settings.setVrn76FieldVisible('signal', false);
       await settings.setVrn76FieldVisible('name', false);
       await settings.setVrn76FieldVisible('signal', true);

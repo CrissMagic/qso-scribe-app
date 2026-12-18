@@ -121,11 +121,17 @@ class SettingsRepository {
   Future<void> saveCockpitDaylight(bool enabled) =>
       _saveSetting('cockpitDaylight', enabled.toString());
 
-  Future<Set<String>> loadVrn76HiddenFields() async => {
-    for (final entry in (await _loadSettingsMap()).entries)
-      if (entry.key.startsWith('vrn76Display.') && entry.value == 'false')
-        entry.key.substring('vrn76Display.'.length),
-  };
+  Future<Set<String>> loadVrn76HiddenFields() async {
+    final values = await _loadSettingsMap();
+    const prefix = 'vrn76Display.';
+    return {
+      for (final field in const ['number', 'name', 'updated'])
+        if (!values.containsKey('$prefix$field')) field,
+      for (final entry in values.entries)
+        if (entry.key.startsWith(prefix) && entry.value == 'false')
+          entry.key.substring(prefix.length),
+    };
+  }
 
   Future<void> setVrn76FieldVisible(String field, bool visible) =>
       _saveSetting('vrn76Display.$field', visible.toString());

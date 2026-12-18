@@ -409,9 +409,6 @@ class _Vrn76Readings extends ConsumerWidget {
     ];
     final battery = status.battery;
     final values = <String, String?>{
-      'frequency': primary == null
-          ? null
-          : '${primary.mhz} MHz${alternate ? '\n${l10n.vrn76Selected} ${selected.mhz} MHz' : ''}',
       'number': primary == null
           ? null
           : '${channelNumber(primary)}${alternate ? ' · ${l10n.vrn76Selected} ${channelNumber(selected)}' : ''}',
@@ -442,10 +439,10 @@ class _Vrn76Readings extends ConsumerWidget {
       final value = values[key] ?? l10n.vrn76NoReading;
       final text = Text(
         value,
-        maxLines: key == 'frequency' && alternate ? 2 : 1,
+        maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style:
-            (key == 'frequency' || key == 'signal' || key == 'battery'
+            (key == 'signal' || key == 'battery'
                     ? Theme.of(context).textTheme.appCompactTitle
                     : Theme.of(context).textTheme.appSupporting)
                 .appTabular
@@ -478,11 +475,13 @@ class _Vrn76Readings extends ConsumerWidget {
     }
 
     return Column(
+      spacing: hidden.containsAll({'name', 'number', 'updated'}) ? 6 : 2,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (status.interrupted) _CockpitWarning(l10n.vrn76LinkGap),
         if (status.rejected > 0) _CockpitWarning(l10n.vrn76DecodedGap),
-        if (!hidden.contains('connection')) _Vrn76Connection(status: status),
+        if (status.audioCode case final code? when code != 'link_lost')
+          _CockpitWarning(_vrn76Error(l10n, code)),
         if (!hidden.containsAll(const {
               'frequency',
               'number',
@@ -497,6 +496,27 @@ class _Vrn76Readings extends ConsumerWidget {
                 ? l10n.vrn76ControlWaiting
                 : l10n.vrn76ControlUnavailable,
           ),
+        if (tuning != null && !hidden.contains('frequency')) ...[
+          Text(
+            l10n.vrn76Frequency,
+            style: Theme.of(context).textTheme.appSupporting,
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              primary == null ? l10n.vrn76NoReading : '${primary.mhz} MHz',
+              style: Theme.of(context).textTheme.appMetricValue.appTabular,
+            ),
+          ),
+          if (alternate)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${l10n.vrn76Selected} ${selected.mhz} MHz',
+                style: Theme.of(context).textTheme.appSupporting.appTabular,
+              ),
+            ),
+        ],
         if (!hidden.contains('signal') || !hidden.contains('battery'))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
@@ -511,7 +531,6 @@ class _Vrn76Readings extends ConsumerWidget {
           ),
         if (tuning != null)
           for (final entry in const {
-            'frequency': Icons.radio,
             'number': Icons.numbers,
             'name': Icons.label_outline,
             'side': Icons.swap_vert,
@@ -523,93 +542,214 @@ class _Vrn76Readings extends ConsumerWidget {
   }
 }
 
-class _Vrn76Peer extends ConsumerWidget {
-  const _Vrn76Peer({required this.draft, required this.mode});
-
-  final QsoDraft? draft;
-  final TranscriptionMode mode;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
-    final fields = {
-      'callsign': draft?.callsign,
-      'qth': draft?.qth,
-      'rig': draft?.rig,
-      'antenna': draft?.antenna,
-      'received': draft?.receivedRst,
-      'sent': draft?.sentRst,
-    };
-    final labels = _vrn76PeerLabels(l10n);
-    if (hidden.containsAll(labels.keys)) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.vrn76Counterparty,
-          style: Theme.of(context).textTheme.appCompactTitle,
-        ),
-        if (mode != TranscriptionMode.streaming && draft?.rawTranscript == null)
-          Text(l10n.vrn76CounterpartyLocal)
-        else
-          for (final entry in fields.entries)
-            if (!hidden.contains(entry.key))
-              _Vrn76Value(
-                label: labels[entry.key]!,
-                value: entry.value?.value.isNotEmpty == true
-                    ? entry.value!.value
-                    : '—',
-                conflict:
-                    (entry.value?.confidence ?? 1) < 0.5 &&
-                    entry.value?.sourceText != null,
-              ),
-      ],
-    );
-  }
-}
-
-class _Vrn76Value extends StatelessWidget {
-  const _Vrn76Value({
+class _Vrn76Bar extends StatelessWidget {
+  const _Vrn76Bar({
+    required this.status,
+    required this.showConnection,
+    required this.recording,
     required this.label,
-    required this.value,
-    this.conflict = false,
+    required this.elapsed,
   });
-
+  final Vrn76Status status;
+  final bool showConnection;
+  final bool recording;
   final String label;
-  final String value;
-  final bool conflict;
+  final Duration elapsed;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final linked =
+        status.phase == Vrn76Phase.receiving ||
+        status.phase == Vrn76Phase.waiting;
     return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        spacing: 5,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Row(
+          spacing: 8,
+          children: [
+            if (recording)
+              Icon(
+                Icons.fiber_manual_record,
+                color: theme.colorScheme.error,
+                size: 12,
+              ),
+            Text(label, style: theme.textTheme.appCompactTitle),
+            if (recording)
+              Text(
+                _cockpitTime(elapsed),
+                style: theme.textTheme.appMetricValue.appTabular,
+              ),
+            if (showConnection || status.interrupted) ...[
+              Icon(
+                linked ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
+                semanticLabel: l10n.vrn76Source,
+              ),
+              Text(switch (status.phase) {
+                Vrn76Phase.receiving => 'VR-N76 · RX',
+                Vrn76Phase.waiting => l10n.vrn76Waiting,
+                Vrn76Phase.connecting => l10n.vrn76Connecting,
+                _ => l10n.vrn76Disconnected,
+              }),
+              if (linked)
+                SizedBox(
+                  width: 64,
+                  child: LinearProgressIndicator(
+                    value: status.level,
+                    semanticsLabel: l10n.vrn76Connection,
+                    minHeight: 5,
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Vrn76Sentence extends StatelessWidget {
+  const _Vrn76Sentence({required this.segment, required this.latest});
+  final TranscriptSegment segment;
+  final bool latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final meta = [
+      if (segment.speechStartOffset case final offset?) _cockpitTime(offset),
+      if (segment.speaker == TranscriptSpeaker.self) l10n.cockpitSelf,
+      if (segment.speaker == TranscriptSpeaker.other) l10n.cockpitOther,
+      if (!segment.isFinal) l10n.cockpitPartial,
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 2,
-            child: FittedBox(
-              alignment: AlignmentDirectional.centerStart,
-              fit: BoxFit.scaleDown,
-              child: Text(label, style: theme.textTheme.appSupporting),
+          if (meta.isNotEmpty)
+            Text(
+              meta.join(' · '),
+              style: theme.textTheme.appSupporting.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
+          Text(
+            segment.text,
+            style: latest
+                ? theme.textTheme.appItemTitle
+                : theme.textTheme.appBody.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
           ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              value,
-              style: theme.textTheme.appCompactTitle.appTabular,
-            ),
-          ),
-          if (conflict)
-            Tooltip(
-              message: context.l10n.vrn76Conflict,
-              child: const Icon(Icons.help_outline, size: 16),
-            ),
         ],
       ),
+    );
+  }
+}
+
+Map<String, QsoField<String>?> _vrn76PeerFields(QsoDraft? draft) => {
+  'callsign': draft?.callsign,
+  'qth': draft?.qth,
+  'rig': draft?.rig,
+  'antenna': draft?.antenna,
+  'received': draft?.receivedRst,
+  'sent': draft?.sentRst,
+};
+
+class _Vrn76Peer extends ConsumerWidget {
+  const _Vrn76Peer({required this.draft});
+  final QsoDraft? draft;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
+    final labels = _vrn76PeerLabels(l10n);
+    final fields = _vrn76PeerFields(draft);
+    Widget field(String key, {IconData? icon, bool report = false}) {
+      final field = fields[key];
+      final label = labels[key]!;
+      final value = field?.value.isNotEmpty == true ? field!.value : '—';
+      final conflict =
+          (field?.confidence ?? 1) < 0.5 && field?.sourceText != null;
+      return Tooltip(
+        message: '$label · $value',
+        excludeFromSemantics: true,
+        child: Row(
+          spacing: 5,
+          children: [
+            if (icon != null)
+              Icon(
+                icon,
+                semanticLabel: label,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            Expanded(
+              child: FittedBox(
+                alignment: AlignmentDirectional.centerStart,
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  spacing: 5,
+                  children: [
+                    if (report)
+                      Text(label, style: theme.textTheme.appSupporting),
+                    Text(
+                      value,
+                      style: key == 'callsign'
+                          ? theme.textTheme.appPageTitle.appMonospace
+                          : report
+                          ? theme.textTheme.appMetricValue.appTabular
+                          : theme.textTheme.appCompactTitle,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (conflict)
+              Tooltip(
+                message: l10n.vrn76Conflict,
+                child: Icon(
+                  Icons.help_outline,
+                  size: 18,
+                  color: theme.colorScheme.error,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      spacing: 6,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.vrn76Counterparty, style: theme.textTheme.appSupporting),
+        if (!hidden.contains('callsign')) field('callsign'),
+        if (!hidden.containsAll({'received', 'sent'}))
+          Row(
+            spacing: 8,
+            children: [
+              for (final key in ['received', 'sent'])
+                if (!hidden.contains(key))
+                  Expanded(child: field(key, report: true)),
+            ],
+          ),
+        for (final entry in const {
+          'qth': Icons.place_outlined,
+          'rig': Icons.radio,
+          'antenna': Icons.cell_tower,
+        }.entries)
+          if (!hidden.contains(entry.key) &&
+              fields[entry.key]?.value.isNotEmpty == true)
+            field(entry.key, icon: entry.value),
+      ],
     );
   }
 }
