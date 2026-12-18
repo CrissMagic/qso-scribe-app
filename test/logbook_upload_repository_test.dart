@@ -54,11 +54,12 @@ void main() {
     MockClient client, {
     bool Function()? shouldStop,
     void Function(QrzBatchRow)? onProgress,
+    Duration timeout = const Duration(seconds: 5),
   }) async {
     final service = QrzLogbookUploadService(
       httpClient: client,
       endpoint: Uri.parse('http://127.0.0.1/qrz-fixture'),
-      timeout: const Duration(milliseconds: 80),
+      timeout: timeout,
     );
     addTearDown(service.close);
     final rows = <int, QrzBatchRow>{};
@@ -106,7 +107,11 @@ void main() {
         return http.Response('RESULT=OK&COUNT=1&LOGIDS=101', 200);
       });
 
-      final results = await send(preview, client);
+      final results = await send(
+        preview,
+        client,
+        timeout: const Duration(milliseconds: 80),
+      );
       expect(results.map((item) => item.candidate.sync?.status), [
         LogbookUploadStatus.succeeded,
         LogbookUploadStatus.failed,
