@@ -653,13 +653,140 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vrn76Updated => 'Last tuning update';
 
   @override
-  String get vrn76NoReading => 'Unavailable';
+  String get vrn76NoReading => '—';
 
   @override
-  String get vrn76ControlWaiting => 'Waiting for tuning data';
+  String get vrn76ControlWaiting => 'Reading radio…';
 
   @override
-  String get vrn76ControlUnavailable => 'Radio readings unavailable';
+  String get vrn76ControlUnavailable => 'Radio readings disconnected.';
+
+  @override
+  String get vrn76ControlPartial =>
+      'Some readings are missing. Retry in the Bluetooth panel.';
+
+  @override
+  String get vrn76ControlFailed =>
+      'Radio readings could not connect. If HT is connected, disconnect it and retry.';
+
+  @override
+  String get vrn76ControlUnrecognized =>
+      'Radio not recognized. Check the paired device in the Bluetooth panel.';
+
+  @override
+  String get vrn76ControlReady => 'Radio readings connected';
+
+  @override
+  String get vrn76RetryControl => 'Retry readings';
+
+  @override
+  String get vrn76DiagnosticTitle => 'Bluetooth connection diagnostics';
+
+  @override
+  String get vrn76DiagRefresh => 'Refresh checks';
+
+  @override
+  String get vrn76DiagSystem => 'System Bluetooth';
+
+  @override
+  String get vrn76DiagPermission => 'Nearby devices permission';
+
+  @override
+  String get vrn76DiagBluetooth => 'Bluetooth adapter';
+
+  @override
+  String get vrn76DiagAllowed => 'Allowed';
+
+  @override
+  String get vrn76DiagDenied => 'Denied';
+
+  @override
+  String get vrn76DiagOn => 'On';
+
+  @override
+  String get vrn76DiagOff => 'Off';
+
+  @override
+  String get vrn76DiagUnknown => 'Unknown';
+
+  @override
+  String get vrn76DiagNotConnected => 'Disconnected';
+
+  @override
+  String vrn76DiagPaired(int count) {
+    return '$count paired';
+  }
+
+  @override
+  String get vrn76DiagSelectedPaired => 'Selected device is still paired';
+
+  @override
+  String get vrn76DiagOpeningControl => 'Opening the readings connection…';
+
+  @override
+  String get vrn76DiagIdentifying =>
+      'Readings connection open. Identifying the radio…';
+
+  @override
+  String get vrn76DiagPartial => 'Radio identified. Some readings are missing.';
+
+  @override
+  String get vrn76DiagCheckFailed =>
+      'Couldn\'t check system Bluetooth. Refresh to try again.';
+
+  @override
+  String get vrn76DiagChooseDevice =>
+      'Return to the Bluetooth panel, select your paired radio, and connect.';
+
+  @override
+  String get vrn76DiagRetryHelp =>
+      'Retry readings independently to keep any recording running.';
+
+  @override
+  String get vrn76DiagControl => 'Readings connection and handshake';
+
+  @override
+  String get vrn76DiagFirmware => 'Radio firmware (protocol value)';
+
+  @override
+  String get vrn76DiagIdentity => 'Device info reply';
+
+  @override
+  String get vrn76DiagReplyFormat => 'Device info format';
+
+  @override
+  String get vrn76DiagStatus => 'Radio status reply';
+
+  @override
+  String get vrn76DiagAudio => 'Bluetooth audio';
+
+  @override
+  String get vrn76DiagAudioLink => 'Audio connection';
+
+  @override
+  String get vrn76DiagFrames => 'Valid / rejected frames';
+
+  @override
+  String get vrn76DiagLastAudio => 'Last valid audio';
+
+  @override
+  String get vrn76DiagNoReply => 'No valid data yet';
+
+  @override
+  String vrn76DiagAge(int seconds) {
+    return 'Valid data received ${seconds}s ago';
+  }
+
+  @override
+  String vrn76DiagTimeouts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count timeouts',
+      one: '1 timeout',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get vrn76Vfo => 'VFO';

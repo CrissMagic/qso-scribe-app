@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+// Both public Benshi product codes identify a VR-N76-compatible radio.
+// A name or a shared RFCOMM service alone cannot establish that identity.
+const _n76ProductCodes = {0x0002, 0x0103};
+
 class Vrn76Channel {
   const Vrn76Channel(this.frequencyHz, this.number, this.name);
 
@@ -31,10 +35,8 @@ enum RadioTemplate {
         info[8] & 6 != 2) {
       return null;
     }
-    return switch ((info[2] << 8) | info[3]) {
-      2 => RadioTemplate.n76,
-      _ => null,
-    };
+    final product = (info[2] << 8) | info[3];
+    return _n76ProductCodes.contains(product) ? RadioTemplate.n76 : null;
   }
 }
 
@@ -50,6 +52,15 @@ typedef Vrn76Tuning = ({
 });
 
 typedef Vrn76Battery = ({int? percent, int? level});
+
+enum Vrn76Reading { identity, status, channel, frequency, battery, signal }
+
+typedef Vrn76IdentityReply = ({
+  int length,
+  int status,
+  int? product,
+  int? channelCount,
+});
 
 typedef _Status = ({
   int? channel,
@@ -79,6 +90,7 @@ class Vrn76Control {
   final void Function(String code) failure;
   final DateTime Function() _clock;
   final _buffer = <int>[];
+  final _lateReplies = <int, bool Function(List<int>)>{};
   ({int opcode, bool Function(List<int>) matches, Completer<List<int>> result})?
   _pending;
   Timer? _poll;
@@ -93,12 +105,29 @@ class Vrn76Control {
   DateTime? _signalAt;
   DateTime? _batteryAt;
   int? _vfoHz;
+  bool _leftVfo = false;
   bool _batteryPercentSupported = true;
   bool _batteryLevelSupported = true;
   bool _vfoSupported = true;
+  bool identified = false;
+  bool refreshed = false;
+  int frames = 0;
+  int parseErrors = 0;
+  int? firmware;
+  Vrn76IdentityReply? identityReply;
+  final validAt = <Vrn76Reading, DateTime>{};
+  final timeouts = <String, int>{};
 
   Vrn76Tuning? tuning;
-  Vrn76Battery? battery;
+  Vrn76Battery? _battery;
+  bool get hasStatus => _status != null;
+  Vrn76Battery? get battery {
+    final at = _batteryAt;
+    return at != null && _clock().difference(at) <= const Duration(minutes: 2)
+        ? _battery
+        : null;
+  }
+
   int? get signal {
     final at = _signalAt;
     final status = _status;
@@ -118,21 +147,44 @@ class Vrn76Control {
     try {
       final info = await _read('info', 4);
       if (_closed) return;
-      if (info == null ||
-          info.length < 10 ||
-          info[0] != 0 ||
-          info[2] != 0 ||
-          info[3] != 2 ||
-          info[9] == 0) {
+      if (info == null) {
+        failure('control_handshake_timeout');
+        close();
+        return;
+      }
+      final identity = identityReply = (
+        length: info.length,
+        status: info.first,
+        product: info.first == 0 && info.length >= 4
+            ? (info[2] << 8) | info[3]
+            : null,
+        channelCount: info.first == 0 && info.length >= 10 ? info[9] : null,
+      );
+      if (info.length < 11 ||
+          identity.status != 0 ||
+          !_n76ProductCodes.contains(identity.product) ||
+          identity.channelCount == 0) {
         failure('control_model_or_protocol');
         close();
         return;
       }
       _template = RadioTemplate.fromInfo(info);
-      _channelCount = info[9];
-      await query('subscribe', null).timeout(const Duration(seconds: 2));
+      _channelCount = identity.channelCount;
+      firmware = (info[5] << 8) | info[6];
+      validAt[Vrn76Reading.identity] = _clock();
+      identified = true;
+      changed();
+      // Notifications are opportunistic. REGISTER_NOTIFICATION has no
+      // required reply and GET reads also work when a radio never pushes.
+      for (final event in [1, 5, 6, 14]) {
+        if (_closed) return;
+        await query('subscribe', event).timeout(const Duration(seconds: 2));
+      }
       if (_closed) return;
-      _poll = Timer.periodic(const Duration(seconds: 2), (_) => refresh());
+      _poll = Timer.periodic(const Duration(seconds: 2), (_) {
+        changed();
+        unawaited(refresh());
+      });
       await refresh();
     } catch (_) {
       if (!_closed) failure('control_failed');
@@ -147,7 +199,9 @@ class Vrn76Control {
       _again = true;
       return current;
     }
-    return _refreshing = _refreshLoop().whenComplete(() => _refreshing = null);
+    return _refreshing = Future.microtask(
+      _refreshLoop,
+    ).whenComplete(() => _refreshing = null);
   }
 
   Future<void> _refreshLoop() async {
@@ -156,12 +210,15 @@ class Vrn76Control {
         _again = false;
         await _refreshTuning();
         final lastBattery = _batteryAt;
-        if (!_again &&
-            !_closed &&
+        if (!_closed &&
             (lastBattery == null ||
                 _clock().difference(lastBattery) >=
                     const Duration(minutes: 1))) {
           await _refreshBattery();
+        }
+        if (!_closed) {
+          refreshed = true;
+          changed();
         }
       } while (_again && !_closed);
     } catch (_) {
@@ -175,49 +232,42 @@ class Vrn76Control {
     final statusRevision = _statusRevision;
     final rawStatus = await _read('status', 20);
     if (_closed) return;
-    if (rawStatus == null) {
-      failure('control_timeout');
-      close();
-      return;
-    }
     if (statusRevision == _statusRevision) {
-      final parsed = rawStatus.first == 0
+      final parsed = rawStatus != null && rawStatus.first == 0
           ? _parseStatus(rawStatus.skip(1).toList())
           : null;
+      if (rawStatus?.first == 0 && parsed == null) parseErrors++;
       if (_route(_status) != _route(parsed)) tuning = null;
       _setStatus(parsed);
-      _signalAt = _clock();
       changed();
     }
     if (_closed || revision != _routeRevision) return;
     final status = _status;
     final settings = await _read('settings', 10);
     if (_closed) return;
-    if (settings == null) {
-      failure('control_timeout');
-      close();
-      return;
-    }
     if (revision != _routeRevision) return;
-    if (status == null ||
-        !status.powered ||
-        status.broadcast ||
+    if (settings == null ||
         settings.length < 11 ||
-        settings.first != 0) {
+        settings.first != 0 ||
+        status?.powered == false ||
+        status?.broadcast == true) {
+      if (settings?.first == 0 && settings!.length < 11) parseErrors++;
       tuning = null;
       changed();
       return;
     }
     final a = (settings[1] >> 4) | (settings[10] & 0xf0);
     final b = (settings[1] & 15) | ((settings[10] & 15) << 4);
-    final dual = (settings[2] & 0x30) != 0;
-    final side = switch (status.side) {
+    final selection = (settings[2] >> 4) & 3;
+    final dual = selection != 0;
+    final side = switch (status?.side ?? selection) {
       0 when !dual => 'A',
       1 => 'A',
       2 => 'B',
       _ => null,
     };
-    final reported = status.channel;
+    final reported = status?.channel;
+    final receivingNow = status?.rx == true && status?.tx == false;
     final selectedId = side == 'A'
         ? a
         : side == 'B'
@@ -225,18 +275,18 @@ class Vrn76Control {
         : null;
     // A unique memory ID while the receiver is active identifies the reported
     // side. Identical A/B IDs or special VFO slots cannot identify a side.
-    final receivingSide = status.rx && !status.tx && reported != null && a != b
+    final receivingSide = receivingNow && reported != null && a != b
         ? (reported == a
               ? 'A'
               : reported == b && dual
               ? 'B'
               : null)
         : null;
-    final receivingId =
-        status.rx && !status.tx && (!dual || receivingSide != null)
+    final receivingId = receivingNow && (!dual || receivingSide != null)
         ? reported
         : null;
-    final specialMode = reported != null && reported >= 254 && !dual;
+    final specialMode =
+        reported != null && reported >= 254 && !dual && !_leftVfo;
     final resolved = <int, Vrn76Channel?>{};
     final otherId = dual && side != null ? (side == 'A' ? b : a) : null;
     final channelIds = {
@@ -258,7 +308,7 @@ class Vrn76Control {
       template: _template,
       other: vfoChannel == null ? resolved[otherId] : null,
       selected: vfoChannel ?? (specialMode ? null : resolved[selectedId]),
-      receiving: !status.rx || status.tx || (vfoChannel != null && dual)
+      receiving: !receivingNow || (vfoChannel != null && dual)
           ? null
           : vfoChannel ?? resolved[receivingId],
       selectedSide: side,
@@ -266,6 +316,11 @@ class Vrn76Control {
       dualWatch: dual,
       time: _clock(),
     );
+    final primary = tuning?.receiving ?? tuning?.selected;
+    if (primary != null) {
+      validAt[Vrn76Reading.frequency] = _clock();
+      if (primary.number != null) validAt[Vrn76Reading.channel] = _clock();
+    }
     changed();
   }
 
@@ -273,7 +328,7 @@ class Vrn76Control {
     if (id >= 254) {
       if (!reported || !_vfoSupported) return null;
       final reply = await _read('vfo', 36);
-      if (reply == null || reply.first != 0) _vfoSupported = false;
+      if (reply != null && reply.first != 0) _vfoSupported = false;
       // The four-byte legacy response does not distinguish WX from VFO.
       final hz =
           reply != null &&
@@ -290,17 +345,16 @@ class Vrn76Control {
       channel: id,
       matches: (body) => body.first != 0 || (body.length > 1 && body[1] == id),
     );
-    if (reply == null) {
-      if (!_closed) failure('control_timeout');
-      close();
+    if (reply == null || reply.first != 0) return null;
+    if (reply.length < 26) {
+      parseErrors++;
       return null;
     }
-    if (reply.length < 10 || reply.first != 0) return null;
     final hz = _frequency(reply, 6);
     if (hz == null) return null;
     final memory = id < _channelCount!;
     String? name;
-    if (memory && reply.length >= 26) {
+    if (memory) {
       final bytes = Uint8List.fromList(
         reply.skip(16).take(10).takeWhile((b) => b != 0).toList(),
       );
@@ -324,7 +378,7 @@ class Vrn76Control {
       final value = await _power('batteryPercent', 4);
       if (value != null && value <= 100) {
         next = (percent: value, level: null);
-      } else {
+      } else if (!_lateReplies.containsKey(5)) {
         _batteryPercentSupported = false;
       }
     }
@@ -332,12 +386,13 @@ class Vrn76Control {
       final value = await _power('batteryLevel', 1);
       if (value != null && value != 255) {
         next = (percent: null, level: value);
-      } else {
+      } else if (!_lateReplies.containsKey(5)) {
         _batteryLevelSupported = false;
       }
     }
     if (_closed) return;
-    battery = next;
+    _battery = next;
+    if (next != null) validAt[Vrn76Reading.battery] = _clock();
     changed();
   }
 
@@ -360,17 +415,20 @@ class Vrn76Control {
     int? channel,
     bool Function(List<int>)? matches,
   }) async {
-    if (_closed) return null;
+    if (_closed || _lateReplies.containsKey(opcode)) return null;
     final result = Completer<List<int>>();
-    _pending = (
-      opcode: opcode,
-      matches: matches ?? (_) => true,
-      result: result,
-    );
+    final validate = matches ?? (_) => true;
+    _pending = (opcode: opcode, matches: validate, result: result);
     try {
       await query(operation, channel).timeout(const Duration(seconds: 2));
-      return await result.future.timeout(const Duration(milliseconds: 900));
+      return await result.future.timeout(const Duration(milliseconds: 1200));
     } on TimeoutException {
+      // GAIA has no transaction ID. Drain the outstanding reply before
+      // issuing this opcode again, while other read types remain usable.
+      if (!result.isCompleted) {
+        _lateReplies[opcode] = validate;
+        timeouts.update(operation, (count) => count + 1, ifAbsent: () => 1);
+      }
       return null;
     } finally {
       _pending = null;
@@ -382,6 +440,7 @@ class Vrn76Control {
     _buffer.addAll(input);
     while (_buffer.length >= 4 && !_closed) {
       if (_buffer[0] != 0xff || _buffer[1] != 1 || _buffer[2] > 1) {
+        parseErrors++;
         _buffer.removeAt(0);
         continue;
       }
@@ -390,14 +449,23 @@ class Vrn76Control {
       final frame = _buffer.sublist(0, length);
       _buffer.removeRange(0, length);
       if (frame[2] == 1 && frame.fold<int>(0, (xor, b) => xor ^ b) != 0) {
+        parseErrors++;
         continue;
       }
-      if (frame[4] != 0 || frame[5] != 2 || frame[3] == 0) continue;
+      if (frame[4] != 0 || frame[5] != 2) continue;
+      frames++;
+      if (frame[3] == 0) {
+        parseErrors++;
+        continue;
+      }
       final opcode = (frame[6] << 8) | frame[7];
       final body = frame.sublist(8, 8 + frame[3]);
       final pending = _pending;
       if (opcode == 9) {
         _notification(body);
+      } else if ((opcode & 0x8000) != 0 &&
+          _lateReplies[opcode & 0x7fff]?.call(body) == true) {
+        _lateReplies.remove(opcode & 0x7fff);
       } else if (pending != null &&
           opcode == (0x8000 | pending.opcode) &&
           !pending.result.isCompleted &&
@@ -411,11 +479,13 @@ class Vrn76Control {
     switch (body.first) {
       case 1:
         final status = _parseStatus(body.skip(1).toList());
-        if (status == null) return;
+        if (status == null) {
+          parseErrors++;
+          return;
+        }
         final routeChanged = _route(_status) != _route(status);
         _setStatus(status);
         _statusRevision++;
-        _signalAt = _clock();
         if (routeChanged) {
           _invalidateRoute();
         } else {
@@ -427,7 +497,15 @@ class Vrn76Control {
         _statusRevision++;
         _invalidateRoute();
       case 14:
-        if (body.length < 15) return;
+        if (body.length < 15) {
+          parseErrors++;
+          return;
+        }
+        _leftVfo =
+            body[14] == 0 &&
+            (_leftVfo ||
+                _vfoHz != null ||
+                (tuning?.selected != null && tuning?.selected?.number == null));
         _vfoHz = body[14] == 0 ? null : _frequency(body, 1);
         _signalAt = null;
         _statusRevision++;
@@ -444,12 +522,16 @@ class Vrn76Control {
 
   void _setStatus(_Status? status) {
     final channel = status?.channel;
+    if (channel != null && channel < 254) _leftVfo = false;
     if (channel != null &&
         channel != _status?.channel &&
         channel < (_channelCount ?? 0)) {
       _vfoHz = null;
     }
     _status = status;
+    _signalAt = status == null ? null : _clock();
+    if (status != null) validAt[Vrn76Reading.status] = _clock();
+    if (signal != null) validAt[Vrn76Reading.signal] = _clock();
   }
 
   Object? _route(_Status? status) => status == null
@@ -501,5 +583,6 @@ class Vrn76Control {
       pending.result.complete(const [255]);
     }
     _buffer.clear();
+    _lateReplies.clear();
   }
 }

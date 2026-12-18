@@ -1205,20 +1205,236 @@ abstract class AppLocalizations {
   /// No description provided for @vrn76NoReading.
   ///
   /// In en, this message translates to:
-  /// **'Unavailable'**
+  /// **'—'**
   String get vrn76NoReading;
 
   /// No description provided for @vrn76ControlWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for tuning data'**
+  /// **'Reading radio…'**
   String get vrn76ControlWaiting;
 
   /// No description provided for @vrn76ControlUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Radio readings unavailable'**
+  /// **'Radio readings disconnected.'**
   String get vrn76ControlUnavailable;
+
+  /// No description provided for @vrn76ControlPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some readings are missing. Retry in the Bluetooth panel.'**
+  String get vrn76ControlPartial;
+
+  /// No description provided for @vrn76ControlFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings could not connect. If HT is connected, disconnect it and retry.'**
+  String get vrn76ControlFailed;
+
+  /// No description provided for @vrn76ControlUnrecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio not recognized. Check the paired device in the Bluetooth panel.'**
+  String get vrn76ControlUnrecognized;
+
+  /// No description provided for @vrn76ControlReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings connected'**
+  String get vrn76ControlReady;
+
+  /// No description provided for @vrn76RetryControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry readings'**
+  String get vrn76RetryControl;
+
+  /// No description provided for @vrn76DiagnosticTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connection diagnostics'**
+  String get vrn76DiagnosticTitle;
+
+  /// No description provided for @vrn76DiagRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh checks'**
+  String get vrn76DiagRefresh;
+
+  /// No description provided for @vrn76DiagSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System Bluetooth'**
+  String get vrn76DiagSystem;
+
+  /// No description provided for @vrn76DiagPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby devices permission'**
+  String get vrn76DiagPermission;
+
+  /// No description provided for @vrn76DiagBluetooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth adapter'**
+  String get vrn76DiagBluetooth;
+
+  /// No description provided for @vrn76DiagAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get vrn76DiagAllowed;
+
+  /// No description provided for @vrn76DiagDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get vrn76DiagDenied;
+
+  /// No description provided for @vrn76DiagOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get vrn76DiagOn;
+
+  /// No description provided for @vrn76DiagOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get vrn76DiagOff;
+
+  /// No description provided for @vrn76DiagUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get vrn76DiagUnknown;
+
+  /// No description provided for @vrn76DiagNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get vrn76DiagNotConnected;
+
+  /// No description provided for @vrn76DiagPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} paired'**
+  String vrn76DiagPaired(int count);
+
+  /// No description provided for @vrn76DiagSelectedPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected device is still paired'**
+  String get vrn76DiagSelectedPaired;
+
+  /// No description provided for @vrn76DiagOpeningControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the readings connection…'**
+  String get vrn76DiagOpeningControl;
+
+  /// No description provided for @vrn76DiagIdentifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings connection open. Identifying the radio…'**
+  String get vrn76DiagIdentifying;
+
+  /// No description provided for @vrn76DiagPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio identified. Some readings are missing.'**
+  String get vrn76DiagPartial;
+
+  /// No description provided for @vrn76DiagCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check system Bluetooth. Refresh to try again.'**
+  String get vrn76DiagCheckFailed;
+
+  /// No description provided for @vrn76DiagChooseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the Bluetooth panel, select your paired radio, and connect.'**
+  String get vrn76DiagChooseDevice;
+
+  /// No description provided for @vrn76DiagRetryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry readings independently to keep any recording running.'**
+  String get vrn76DiagRetryHelp;
+
+  /// No description provided for @vrn76DiagControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings connection and handshake'**
+  String get vrn76DiagControl;
+
+  /// No description provided for @vrn76DiagFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio firmware (protocol value)'**
+  String get vrn76DiagFirmware;
+
+  /// No description provided for @vrn76DiagIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info reply'**
+  String get vrn76DiagIdentity;
+
+  /// No description provided for @vrn76DiagReplyFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info format'**
+  String get vrn76DiagReplyFormat;
+
+  /// No description provided for @vrn76DiagStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio status reply'**
+  String get vrn76DiagStatus;
+
+  /// No description provided for @vrn76DiagAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth audio'**
+  String get vrn76DiagAudio;
+
+  /// No description provided for @vrn76DiagAudioLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio connection'**
+  String get vrn76DiagAudioLink;
+
+  /// No description provided for @vrn76DiagFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid / rejected frames'**
+  String get vrn76DiagFrames;
+
+  /// No description provided for @vrn76DiagLastAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Last valid audio'**
+  String get vrn76DiagLastAudio;
+
+  /// No description provided for @vrn76DiagNoReply.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid data yet'**
+  String get vrn76DiagNoReply;
+
+  /// No description provided for @vrn76DiagAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid data received {seconds}s ago'**
+  String vrn76DiagAge(int seconds);
+
+  /// No description provided for @vrn76DiagTimeouts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 timeout} other{{count} timeouts}}'**
+  String vrn76DiagTimeouts(int count);
 
   /// No description provided for @vrn76Vfo.
   ///

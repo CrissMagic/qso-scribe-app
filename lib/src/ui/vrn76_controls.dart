@@ -201,11 +201,15 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     final status = ref.watch(vrn76StatusProvider).value ?? receiver.status;
     final recording = ref.watch(recordingSessionProvider);
     final locked = recording.isRecording || recording.isProcessing;
+    final controlMessage = _vrn76ControlMessage(l10n, status);
     final linked = receiver.connected;
     final devices = _devices;
     final canConnect =
         !_busy && !locked && (_device != null || receiver.canReconnect);
     final canRecord = widget.canRecord && !locked;
+    final controlActive =
+        status.controlStage != Vrn76ControlStage.idle &&
+        status.controlStage != Vrn76ControlStage.failed;
     final reconnect = _device == null && receiver.canReconnect;
     final connectLabel = reconnect
         ? (canRecord ? l10n.vrn76ReconnectOnly : l10n.vrn76Reconnect)
@@ -224,6 +228,25 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
         spacing: AppLayout.groupGap,
         children: [
           if (status.selected) _Vrn76Connection(status: status),
+          if (status.selected && controlMessage != null) Text(controlMessage),
+          if (status.controlStage == Vrn76ControlStage.ready)
+            Text(l10n.vrn76ControlReady),
+          if (_vrn76CanRetryReadings(status))
+            TextButton(
+              onPressed: _busy ? null : () => _run(receiver.retryControl),
+              child: Text(l10n.vrn76RetryControl),
+            ),
+          if (status.phase == Vrn76Phase.connecting)
+            TextButton(
+              onPressed: () async {
+                try {
+                  await receiver.disconnect();
+                } on PlatformException catch (error) {
+                  if (mounted) setState(() => _error = error.code);
+                }
+              },
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
           if (_error case final code?)
             Text(
               _vrn76Error(l10n, code),
@@ -299,29 +322,14 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
               onChanged: _busy || locked ? null : receiver.authorizeRealtime,
             ),
           ],
+          TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const _Vrn76Diagnostics()),
+            ),
+            child: Text(l10n.vrn76DiagnosticTitle),
+          ),
           if (status.selected) ...[
             Text(l10n.vrn76CaptureNote),
-            TextButton(
-              onPressed: () async {
-                await Clipboard.setData(
-                  ClipboardData(
-                    text: [
-                      'VR-N76',
-                      'audio_stage=${status.phase.name}',
-                      if (status.audioCode != null)
-                        'audio_code=${status.audioCode}',
-                      if (status.controlCode != null)
-                        'control_code=${status.controlCode}',
-                      'valid_sbc_frames=${status.frames}',
-                      'rejected_sbc_frames=${status.rejected}',
-                      'decoded_audio_ms=${status.audioMs}',
-                    ].join('\n'),
-                  ),
-                );
-                if (context.mounted) showTopNotice(context, l10n.vrn76Copied);
-              },
-              child: Text(l10n.vrn76Diagnostic),
-            ),
             if (!locked)
               TextButton(
                 onPressed: _busy
@@ -349,6 +357,8 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
             )
           : null,
       actions: [
+        if (!linked && controlActive)
+          TextButton(onPressed: disconnect, child: Text(l10n.vrn76Disconnect)),
         if (linked && !locked && !canRecord)
           TextButton(onPressed: disconnect, child: Text(l10n.vrn76Disconnect)),
         if (!linked && !locked && !canRecord)
@@ -357,6 +367,29 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     );
   }
 }
+
+bool _vrn76CanRetryReadings(Vrn76Status status) =>
+    status.controlStage == Vrn76ControlStage.partial ||
+    (status.controlStage == Vrn76ControlStage.failed &&
+        status.controlCode != 'control_model_or_protocol');
+
+String? _vrn76ControlMessage(AppLocalizations l10n, Vrn76Status status) =>
+    switch (status.controlStage) {
+      Vrn76ControlStage.idle => l10n.vrn76ControlUnavailable,
+      Vrn76ControlStage.connecting ||
+      Vrn76ControlStage.identifying ||
+      Vrn76ControlStage.reading => l10n.vrn76ControlWaiting,
+      Vrn76ControlStage.partial => l10n.vrn76ControlPartial,
+      Vrn76ControlStage.ready => null,
+      Vrn76ControlStage.failed => switch (status.controlCode) {
+        'control_model_or_protocol' => l10n.vrn76ControlUnrecognized,
+        'permission_denied' ||
+        'bluetooth_unavailable' ||
+        'bluetooth_off' ||
+        'device_not_paired' => _vrn76Error(l10n, status.controlCode!),
+        _ => l10n.vrn76ControlFailed,
+      },
+    };
 
 String _vrn76Error(AppLocalizations l10n, String code) => switch (code) {
   'bluetooth_unavailable' => l10n.vrn76Unsupported,
@@ -427,6 +460,7 @@ class _Vrn76Readings extends ConsumerWidget {
     final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
     final labels = _vrn76ReadingLabels(l10n);
     final tuning = status.tuning;
+    final controlMessage = _vrn76ControlMessage(l10n, status);
     final receiving = tuning?.receiving;
     final selected = tuning?.selected;
     final primary = receiving ?? selected;
@@ -523,15 +557,12 @@ class _Vrn76Readings extends ConsumerWidget {
               'name',
               'side',
               'updated',
+              'signal',
+              'battery',
             }) &&
-            tuning == null)
-          Text(
-            status.controlCode == null ||
-                    status.controlCode == 'control_connecting'
-                ? l10n.vrn76ControlWaiting
-                : l10n.vrn76ControlUnavailable,
-          ),
-        if (tuning != null && !hidden.contains('frequency')) ...[
+            controlMessage != null)
+          Text(controlMessage),
+        if (primary != null && !hidden.contains('frequency')) ...[
           Text(
             l10n.vrn76Frequency,
             style: Theme.of(context).textTheme.appSupporting,
@@ -539,7 +570,7 @@ class _Vrn76Readings extends ConsumerWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              primary == null ? l10n.vrn76NoReading : '${primary.mhz} MHz',
+              '${primary.mhz} MHz',
               style: Theme.of(context).textTheme.appMetricValue.appTabular,
             ),
           ),

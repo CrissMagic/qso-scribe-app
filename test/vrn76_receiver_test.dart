@@ -20,6 +20,7 @@ import 'package:qso_scribe_app/src/state/station_session_state.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fixtures/vrn76_audio.dart';
+import 'fixtures/vrn76_control.dart';
 
 const _radio = MethodChannel('qso_scribe/vrn76');
 const _mic = MethodChannel('com.llfbandit.record/messages');
@@ -31,6 +32,113 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+
+  test(
+    'quiet SPP readings survive audio failure and a control-only retry',
+    () async {
+      final events = StreamController<Object?>.broadcast(sync: true);
+      final receiver = Vrn76Receiver(
+        methods: _radio,
+        events: events.stream,
+        supported: true,
+      );
+      addTearDown(events.close);
+      addTearDown(receiver.dispose);
+      var session = 0;
+      final operations = <String>[];
+      void control(
+        String event, {
+        int attempt = 1,
+        Object? bytes,
+        String? code,
+      }) {
+        events.add({
+          'session': session,
+          'lane': 'control',
+          'attempt': attempt,
+          'event': event,
+          'bytes': bytes,
+          'code': code,
+        });
+      }
+
+      messenger.setMockMethodCallHandler(_radio, (call) async {
+        if (call.method == 'decodeName') {
+          return String.fromCharCodes(call.arguments as Uint8List);
+        }
+        final args = call.arguments as Map;
+        switch (call.method) {
+          case 'connect':
+            session = args['session'] as int;
+            control('connected');
+            events.add({
+              'session': session,
+              'lane': 'audio',
+              'event': 'closed',
+              'code': 'sdp_failed',
+            });
+          case 'retryControl':
+            control('connected', attempt: args['attempt'] as int);
+          case 'query':
+            final attempt = args['attempt'] as int;
+            final operation = args['operation'] as String;
+            operations.add(operation);
+            if (operation == 'channel') expect(args['channel'], 19);
+            final wire = vrn76QuietReplies[operation];
+            if (wire != null) {
+              await Future<void>.value();
+              final bytes = vrn76Wire(wire);
+              control('bytes', attempt: attempt, bytes: bytes.sublist(0, 3));
+              control('bytes', attempt: attempt, bytes: bytes.sublist(3));
+            }
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_radio, null));
+
+      final ready = receiver.changes.firstWhere(
+        (s) => const {
+          Vrn76ControlStage.ready,
+          Vrn76ControlStage.partial,
+          Vrn76ControlStage.failed,
+        }.contains(s.controlStage),
+      );
+      expect(await receiver.connect(0), isFalse);
+      final initial = await ready;
+      expect(
+        initial.controlStage,
+        Vrn76ControlStage.ready,
+        reason: receiver.connectionDiagnostics(null),
+      );
+      expect(initial.phase, Vrn76Phase.closed);
+      expect(initial.tuning?.selected?.frequencyHz, 438512500);
+      expect(initial.tuning?.selected?.number, 20);
+      expect(initial.tuning?.selected?.name, 'Fixture');
+      expect(initial.tuning?.template?.name, 'n76');
+      expect(initial.battery?.percent, 0);
+      expect(initial.signal, isNull);
+      expect(initial.frames, 0);
+      expect(initial.allowRealtime, isFalse);
+      expect(receiver.firmware, '0x0930');
+
+      control('closed', code: 'link_lost');
+      expect(receiver.status.controlStage, Vrn76ControlStage.failed);
+      expect(receiver.status.tuning, isNull);
+      final retried = receiver.changes.firstWhere(
+        (s) => s.controlStage == Vrn76ControlStage.ready,
+      );
+      await receiver.retryControl();
+      control('closed', code: 'link_lost');
+      expect((await retried).tuning?.selected?.number, 20);
+      expect(operations.where((op) => op == 'info'), hasLength(2));
+      final diagnostics = receiver.connectionDiagnostics(null);
+      expect(diagnostics, contains('control_attempts=2'));
+      expect(diagnostics, contains('audio_stage=closed'));
+      expect(diagnostics, contains('valid_sbc_frames=0'));
+      expect(diagnostics, isNot(contains('438512500')));
+      expect(diagnostics, isNot(contains('Fixture')));
+    },
+  );
 
   test(
     'SBC replay decodes a 1 kHz tone across escaped and fragmented input',
@@ -157,6 +265,16 @@ void main() {
 
       expect(await receiver.connect(0), isTrue);
       expect(receiver.status.phase, Vrn76Phase.waiting);
+      events.add({
+        'session': session,
+        'lane': 'control',
+        'attempt': 1,
+        'event': 'closed',
+        'code': 'link_lost',
+      });
+      expect(receiver.status.controlStage, Vrn76ControlStage.failed);
+      expect(receiver.status.phase, Vrn76Phase.waiting);
+      expect(receiver.status.tuning, isNull);
       final station = await scope
           .read(stationRepositoryProvider)
           .start(

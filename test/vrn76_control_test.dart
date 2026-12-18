@@ -5,6 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
 
 void main() {
+  test(
+    'a missing tuning response does not prevent a battery reading',
+    () async {
+      final radio = _RadioReplay()..ignoreStatus = true;
+      addTearDown(radio.control.close);
+      await radio.control.start();
+
+      expect(radio.control.battery, (percent: 0, level: null));
+      expect(radio.control.tuning?.selected?.number, 5);
+    },
+  );
+
   test('template rejects unknown, malformed or incompatible information', () {
     for (final info in [
       [0, 1, 0, 2],
@@ -37,6 +49,9 @@ void main() {
       expect(radio.control.battery, (percent: 0, level: null));
       expect(radio.sent, [
         'info',
+        'subscribe',
+        'subscribe',
+        'subscribe',
         'subscribe',
         'status',
         'settings',
@@ -110,13 +125,15 @@ void main() {
     },
   );
 
-  test('unsupported device never subscribes', () async {
-    final radio = _RadioReplay()..product = 1;
-    addTearDown(radio.control.close);
-    await radio.control.start();
-    expect(radio.sent, ['info']);
-    expect(radio.failure, 'control_model_or_protocol');
-    expect(radio.control.tuning, isNull);
+  test('unrecognized product codes never subscribe', () async {
+    for (final product in [1, 3, 0x0203]) {
+      final radio = _RadioReplay()..product = product;
+      addTearDown(radio.control.close);
+      await radio.control.start();
+      expect(radio.sent, ['info']);
+      expect(radio.failure, 'control_model_or_protocol');
+      expect(radio.control.tuning, isNull);
+    }
   });
 
   test(
@@ -170,17 +187,21 @@ class _RadioReplay {
   String nameB = '';
   bool legacy = false;
   bool dualWatch = true;
+  bool ignoreStatus = false;
 
   Future<void> _answer(String operation, int? channel) async {
     sent.add(operation);
     switch (operation) {
       case 'info':
-        feed(_reply(4, [0, 1, 0, product, 1, 0, 0, 0, 2, 32, 0]));
+        feed(
+          _reply(4, [0, 1, product >> 8, product & 0xff, 1, 0, 0, 0, 2, 32, 0]),
+        );
       case 'subscribe':
         break;
       case 'settings':
         feed(_reply(10, _settings(a: a, b: b, dualWatch: dualWatch)));
       case 'status':
+        if (ignoreStatus) return;
         feed(
           _reply(20, [
             0,

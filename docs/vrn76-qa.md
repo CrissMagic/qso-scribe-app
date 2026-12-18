@@ -5,7 +5,8 @@
 - 威诺产品页确认 VR-N76 支持 Bluetooth、App 编程和蓝牙 APRS。HTCommander 的蓝牙音频功能页另行明确 Android 支持经蓝牙接收、监听并保存 WAV。产品页没有公布音频线协议或手机固件兼容列表。 [威诺产品页](https://www.verotelecom.com/Products/VR-N76-Dual-Band-Handheld-Radio-p2511333.html) · [HTCommander 蓝牙音频](https://ylianst.github.io/HTCommanderSite/features/bluetooth-audio.html)
 - 音频走经典蓝牙 RFCOMM 的 BS AOC 服务 `39144315-32fa-40db-85ed-fbfeba2d86e6`。应用在已配对设备上调用 Android 公共 SDP 连接 API。音频套接字仅取输入流，接收 `0x7e` 定界的帧，`0x7d` 后一个字节异或 `0x20`。仅解码接收类型 `00` 和 `03`，`01` 结束一段接收，`02` 和 `09` 分别是 ACK 和发射回送。RFCOMM 提供有序字节流。应用可以重组碎片、拒绝坏帧并在下一定界符恢复，线格式没有序号可供检测或重排完整数据包。 [Android API](https://developer.android.com/reference/android/bluetooth/BluetoothDevice#createInsecureRfcommSocketToServiceRecord(java.util.UUID)) · [HTCommander Android 实现](https://github.com/Ylianst/HTCommander/blob/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/src/android/app/src/main/kotlin/com/meshcentral/htcommander/BluetoothClassicPlugin.kt) · [接收类型](https://github.com/Ylianst/HTCommander/blob/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/src/lib/radio/audio_engine.dart) · [benlink 帧](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/protocol/audio.py)
 - SBC 解码使用 HTCommander `d01d238` 的六个 Apache-2.0 Dart 解码和数据表文件，保留原版权头及 Android 包内的许可证。应用只写 16 kHz 单声道 PCM WAV，32 kHz 单声道 SBC 解码后按相邻样本平均降为 16 kHz。保留音频可独立回放。benlink 为 Apache-2.0，用于交叉核对帧与字段，没有引入 Python 依赖。 [HTCommander 解码器](https://github.com/Ylianst/HTCommander/tree/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/src/lib/sbc) · [HTCommander 许可](https://github.com/Ylianst/HTCommander/blob/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/LICENSE) · [benlink 许可](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/LICENSE)
-- 独立 SPP 控制套接字通过 GAIA 基础组读设备能力、设置、信道、状态、频率模式与电量。连接内订阅手台状态、信道、设置和频率模式通知。Android 只接受这些固定请求。接收端把 `READ_RF_CH` 的低 30 位 RX Hz 转为 MHz，编号依据 `GET_DEV_INFO` 的记忆信道数量。双守候用状态的选中侧、接收标志和可唯一归属的信道 ID 判定当前接收侧。VFO 保留频率而无需记忆信道号。电量先读取类型 4 的百分比，失败时按类型 1 的手台档位读数。实时信号取扩展 HT 状态中 4 位 RF RSSI，以 0–15 的相对值呈现。发射、空闲、过期和短状态没有有效信号读数。电量查询周期为一分钟，调谐以通知为主，约两秒轮询兜底。 [HTCommander 命令参考](https://ylianst.github.io/HTCommanderSite/blogs/radio-command-protocol.html) · [benlink 手台状态](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/protocol/command/status.py) · [benlink 电量](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/protocol/command/power_status.py)
+- 控制走经典蓝牙 SPP 服务 `00001101-0000-1000-8000-00805f9b34fb`。Android 先尝试打开 SPP，套接字成功或失败后均尝试打开 BS AOC。两路各自判断连接，读数无需音频、录音或实时转写。应用通过 GAIA 基础组读取设备信息并验证机型，再分别订阅状态、信道、设置和频率模式通知。通知无需应答，有定时查询兜底。Android 的控制输出限于固定白名单。 [HTCommander Android 实现](https://github.com/Ylianst/HTCommander/blob/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/src/android/app/src/main/kotlin/com/meshcentral/htcommander/BluetoothClassicPlugin.kt) · [benlink 控制传输](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/link.py)
+- `READ_RF_CH` 的低 30 位 RX Hz 转为 MHz，编号依据设备信息的记忆信道数量。双守候用状态的选中侧、接收标志和可唯一归属的信道 ID 判定当前接收侧。VFO 可显示无记忆信道号的频率。电量先读取类型 4 的百分比，明确收到不支持时按类型 1 读档位。扩展 HT 状态中的 4 位 RF RSSI 显示为 0–15 的相对值。发射、空闲、过期和短状态显示未知。电量约一分钟查询一次，调谐约两秒查询一次。无事务 ID 的超时请求在该套接字上等待旧回包，避免让迟到回复覆盖新的读数，其余命令继续。 [HTCommander 命令参考](https://ylianst.github.io/HTCommanderSite/blogs/radio-command-protocol.html) · [benlink 手台状态](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/protocol/command/status.py) · [benlink 电量](https://github.com/khusmann/benlink/blob/c4b9d22112402ea193d376f412bc028d1778fdb4/src/benlink/protocol/command/power_status.py)
 
 ## 横屏与必要操作
 
@@ -18,12 +19,13 @@
 ## 显示样式与转写回看
 
 - 设置 → 驾驶舱 → 手台显示样式。看板为默认。模拟手台默认通用屏，可选按连接型号匹配。切回看板再重启，回到模拟手台应保留上次勾选。未连接、读数过期或未匹配时仍用通用屏。有记录频率时标注来源，手工值保持不变。显示选项不扩展设备接入范围。
-- [VR-N76 说明书 §5.3–5.5](https://www.wimo.com/media/akeneo_connector/media_files/V/R/VR_N76_Manual_EN_c9ac.pdf) 说明分屏、主副切换及 VFO。模板按 A/B 排列，选中与 RX 分标，射频格按相对值 0–15 分五档。只渲染数据，无法判定接收侧时不标 RX。[协议 GET_DEV_INFO](https://ylianst.github.io/HTCommanderSite/blogs/radio-command-protocol.html) 对应大端产品号 0x0002。沿用原控制白名单，并检查设备信息长度、厂商字段、硬件版本、信道数量及 VFO／GMRS 标志。N76 表示兼容布局，同协议贴牌不能据此鉴定零售品牌。未按蓝牙名称推断，不发额外型号探测。双守候时复用只读信道请求取得另一侧记忆信道。
+- [VR-N76 说明书 §5.3–5.5](https://www.wimo.com/media/akeneo_connector/media_files/V/R/VR_N76_Manual_EN_c9ac.pdf) 说明分屏、主副切换及 VFO。模板按 A/B 排列，选中与 RX 分标，射频格按相对值 0–15 分五档。只渲染数据，无法判定接收侧时不标 RX。读数握手接受已公开的两个 N76 产品代码 `0x0002` 和 `0x0103`，要求设备信息回复成功、长度足够且信道数量有效。匹配模拟屏时另验厂商字段、硬件版本及 VFO／GMRS 标志。N76 表示兼容布局，同协议贴牌不能据此鉴定零售品牌。未按蓝牙名称推断，不发额外型号探测。双守候时复用只读信道请求取得另一侧记忆信道。 [HTCommander 设备信息格式](https://github.com/Ylianst/HTCommander/blob/d01d238dcc478a9700b6d369ca9bdbc4ebbdb0c2/src/lib/radio/radio_models.dart) · [Navi VR-N76 互操作范围](https://github.com/Supermagnum/Navi#cat-radio-plugin)
 - 同段录入多句后滑动中栏或点「到最早」。追加三句，再修订末句，确认置底角标仍为 3，阅读位置保持。读到每句末尾消减，超过 99 显示 99+。点「回最新」或手动滑到底应清零并恢复跟随。标识缺失时按段内顺序识别，切段重置。旧段从历史入口查看。切换显示、日夜、开关不应让录音或识别重启。
 
 ## 真机最短路径
 
 1. 安装本地标有「通联随记 · N76 测试版」的 APK。在 Android 系统设置配对自己的 VR-N76，允许测试版访问附近设备。系统麦克风开关关闭，并撤销测试版的麦克风应用权限。
+   静默复测时从记录页或驾驶舱打开蓝牙面板，选择自己的已配对手台并点「仅连接」。对照频率、信道和电量，确认音频可显示「已连接 · 等待接收音频」。信道号默认隐藏，可在设置的「驾驶舱」中打开。静默时 RSSI 可以为空。
 2. 打开记录页右上角驾驶舱，点蓝牙图标，选 VR-N76 后点「连接并记录」。首次需选择设备并授权。连接已建立后，驾驶舱的开始按钮一步启动。记录期间观察计时、连接、音频电平。让另一台电台发一段经授权的明语；连接等待和收到音频应明确区分。打开监听开关复听蓝牙直收。确认麦克风权限仍关闭。
 3. 正常通联期间必需点击数为 **0**。连续收听数轮话音，保留同一段和记录状态。需要实时文字时，在记录前通过蓝牙面板为此次连接打开云端实时转写授权，并使用已有模型配置。可用时核对第三栏的呼号、QTH、设备、天线和报告，第二栏可查看原文。示例「我在深圳南山，用 FT-65，原装短天线，给你五九」应显示 FT-65、原装短天线和收到的 59；再补报、更正或插入第二个呼号，核对证据与存疑标识。仅录音时可在收台后用端侧转写。
 4. 对照手台的 A/B、记忆信道或 VFO、异频中继 RX、原始名称、电量和接收相对强度。调台和切 A/B，检查 App 随当前读数更新。双守候在另一侧收到话音时核对选中侧和接收侧。试同信道双守候、未命名信道、台内静噪关闭后的空闲状态。手改日志频率，再调手台，手工和已保存字段应保持。切换驾驶舱明暗、语言和大字，检查每个显示开关、全关和重开。紧急告警应一直可见。
@@ -37,7 +39,9 @@
 
 ### 固件差异与最小反馈
 
-公开实现还记录过 SDK 所读 SDP 服务地址无法打开的组合。此版本按服务 UUID 走公开 Android API，若 App 报 `sdp_failed` 或 `sdp_timeout`，请记录 Android 版本、手台固件、系统是否已经配对、HT 是否能独立收到音频，以及应用内复制的连接诊断。控制失败时音频可继续，音频服务连接成功却没有有效帧时，可用同次测试中 HT 的听音结果定位。App 不需要设备地址、原始录音、呼号或日志。特殊 254/255 状态的短读数无法区分天气和 VFO。同号双守候、短 HT 状态包和未上报名称的固件可能缺少接收侧、RSSI 或名称。界面在缺值时明确标示。
+记录页或驾驶舱顶部蓝牙 →「VR-N76 蓝牙直收」→「蓝牙连接诊断」。先查看页面提示。出现读数失败或部分缺值时，可以点「重试读取」。这会重新打开读数通道，已打开的音频通道和正在进行的录音继续。仍有问题时点「复制连接诊断」，只发送该脱敏摘要。摘要包含版本、系统蓝牙状态、通道阶段、尝试次数、帧计数、各类回包时间和超时。复制由操作者发起，应用在本机显示信息。
+
+公开实现记录过 Android 通过 SDP 无法打开 SPP 的设备组合。本应用限制在已配对且被选择的设备，使用公开 API 按对应 UUID 打开服务。默认对瞬时 SDP 或识别超时自动重试一次。若 HT 正占用对应通道，可释放后重试。静默时零音频帧是正常等待。特殊 254/255 状态的短读数无法区分天气和 VFO。同号双守候、短状态包和未上报名称的固件可能缺少接收侧、RSSI 或名称。
 
 ## 可复现验证
 
@@ -48,4 +52,4 @@ ffmpeg -f lavfi -i "sine=frequency=1000:sample_rate=32000:duration=0.064" -c:a s
 flutter test --no-pub test/vrn76_receiver_test.dart test/vrn76_control_test.dart test/vrn76_counterparty_test.dart test/qso_cockpit_test.dart
 ```
 
-测试把 SBC 包装成真实 BS AOC 外层后送入正式接收解码器，覆盖转义边界、分片顺序、CRC、发射回送过滤、断线、重新连接和实际 PCM 电平。WAV 检验并运行段切换、录后复核入口。控制回放断言实际发出的读请求和通知订阅、迟到回复、切换、缺值和有效零值。真机兼容表单独填写实测结果。
+测试把 SBC 包装成真实 BS AOC 外层后送入正式接收解码器，覆盖转义边界、分片顺序、CRC、发射回送过滤、断线、重新连接和实际 PCM 电平。WAV 检验并运行段切换、录后复核入口。控制回放使用 benlink 的 GAIA 与回复模型独立序列化的静默读数夹具，以及切台、迟到回复、缺值和有效零值的补充夹具。窄屏测试覆盖连接前打开诊断和复制脱敏摘要。真机兼容表单独填写实测结果。

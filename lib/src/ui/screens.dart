@@ -42,7 +42,8 @@ import '../services/qso_transcript_evidence.dart';
 import '../services/release_info_service.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/wav_audio.dart';
-import '../services/vrn76/vrn76_control.dart' show Vrn76Channel, RadioTemplate;
+import '../services/vrn76/vrn76_control.dart'
+    show Vrn76Channel, RadioTemplate, Vrn76Reading;
 import '../services/vrn76/vrn76_receiver.dart';
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
@@ -66,6 +67,7 @@ part 'station_session_screen.dart';
 part 'field_activity_dialog.dart';
 part 'qso_cockpit.dart';
 part 'vrn76_controls.dart';
+part 'vrn76_diagnostics.dart';
 part 'radio_display.dart';
 part 'qso_map_screen.dart';
 part 'qso_map_canvas.dart';

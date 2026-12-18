@@ -601,13 +601,127 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vrn76Updated => '调谐读数更新时间';
 
   @override
-  String get vrn76NoReading => '不可用';
+  String get vrn76NoReading => '—';
 
   @override
-  String get vrn76ControlWaiting => '等待手台调谐读数';
+  String get vrn76ControlWaiting => '正在读取手台…';
 
   @override
-  String get vrn76ControlUnavailable => '手台读数不可用';
+  String get vrn76ControlUnavailable => '手台读数未连接。';
+
+  @override
+  String get vrn76ControlPartial => '部分读数未收到。可在蓝牙面板重试读取。';
+
+  @override
+  String get vrn76ControlFailed => '手台读数连接失败。若 HT 已连接手台，请断开 HT 后重试读取。';
+
+  @override
+  String get vrn76ControlUnrecognized => '未识别到兼容的手台。请在蓝牙面板核对已配对设备。';
+
+  @override
+  String get vrn76ControlReady => '手台读数已连接';
+
+  @override
+  String get vrn76RetryControl => '重试读取';
+
+  @override
+  String get vrn76DiagnosticTitle => '蓝牙连接诊断';
+
+  @override
+  String get vrn76DiagRefresh => '刷新检查';
+
+  @override
+  String get vrn76DiagSystem => '系统蓝牙';
+
+  @override
+  String get vrn76DiagPermission => '附近设备权限';
+
+  @override
+  String get vrn76DiagBluetooth => '蓝牙开关';
+
+  @override
+  String get vrn76DiagAllowed => '已允许';
+
+  @override
+  String get vrn76DiagDenied => '未允许';
+
+  @override
+  String get vrn76DiagOn => '已开启';
+
+  @override
+  String get vrn76DiagOff => '已关闭';
+
+  @override
+  String get vrn76DiagUnknown => '未知';
+
+  @override
+  String get vrn76DiagNotConnected => '未连接';
+
+  @override
+  String vrn76DiagPaired(int count) {
+    return '已配对 $count 台';
+  }
+
+  @override
+  String get vrn76DiagSelectedPaired => '已选设备仍已配对';
+
+  @override
+  String get vrn76DiagOpeningControl => '正在打开读数通道…';
+
+  @override
+  String get vrn76DiagIdentifying => '读数通道已打开，正在识别手台…';
+
+  @override
+  String get vrn76DiagPartial => '已识别手台，部分读数未收到。';
+
+  @override
+  String get vrn76DiagCheckFailed => '无法读取系统蓝牙状态。可刷新检查。';
+
+  @override
+  String get vrn76DiagChooseDevice => '返回蓝牙面板，选择已配对的手台并连接。';
+
+  @override
+  String get vrn76DiagRetryHelp => '可单独重试读数，当前录音会继续。';
+
+  @override
+  String get vrn76DiagControl => '读数通道与握手';
+
+  @override
+  String get vrn76DiagFirmware => '手台固件版本（协议值）';
+
+  @override
+  String get vrn76DiagIdentity => '设备信息回包';
+
+  @override
+  String get vrn76DiagReplyFormat => '设备信息格式';
+
+  @override
+  String get vrn76DiagStatus => '手台状态回包';
+
+  @override
+  String get vrn76DiagAudio => '蓝牙音频';
+
+  @override
+  String get vrn76DiagAudioLink => '音频通道';
+
+  @override
+  String get vrn76DiagFrames => '有效帧数 / 无效帧数';
+
+  @override
+  String get vrn76DiagLastAudio => '最近有效音频';
+
+  @override
+  String get vrn76DiagNoReply => '尚无有效数据';
+
+  @override
+  String vrn76DiagAge(int seconds) {
+    return '$seconds 秒前收到有效数据';
+  }
+
+  @override
+  String vrn76DiagTimeouts(int count) {
+    return '超时 $count 次';
+  }
 
   @override
   String get vrn76Vfo => '频率模式';
