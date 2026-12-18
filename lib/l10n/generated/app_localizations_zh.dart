@@ -1858,4 +1858,59 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localAsrFailed => '端侧转写失败。录音已保留，可以重试。';
+
+  @override
+  String get segmentReviewTitle => '复核录音分段';
+
+  @override
+  String get segmentReviewHelp => '复听转写片段。勾选边界可拆分，取消勾选可合并。调整仅用于这份录音。';
+
+  @override
+  String get segmentReviewProtected => '已确认的信息或表单编辑保护了这些边界。你仍可核对转写证据。';
+
+  @override
+  String get segmentReviewUntimed => '调整边界需要有效的转写时间。你可以在这里核对文字，并回到草稿复听录音。';
+
+  @override
+  String get segmentReviewLoadError => '未能载入这份录音。如果记录已变更，请重新打开当前草稿。';
+
+  @override
+  String get segmentReviewSaveError => '未能保存分段边界。请重试，如果草稿已变更，请重新打开录音。';
+
+  @override
+  String get segmentUseSuggestions => '选中建议边界';
+
+  @override
+  String segmentPartCount(int count) {
+    return '这份录音将生成 $count 条草稿';
+  }
+
+  @override
+  String get segmentUseEvidence => '将证据带回复核草稿';
+
+  @override
+  String get segmentFieldEvidence => '这条草稿的字段证据';
+
+  @override
+  String get segmentSplitHere => '从这里开始下一条通联';
+
+  @override
+  String segmentSuggestedCall(String callsign) {
+    return '建议下一条通联：$callsign';
+  }
+
+  @override
+  String get segmentApplyBoundaries => '保存录音分段';
+
+  @override
+  String get segmentOtherQth => '对方 QTH';
+
+  @override
+  String get segmentOtherRig => '对方电台';
+
+  @override
+  String get segmentOtherAntenna => '对方天线';
+
+  @override
+  String get segmentOtherPower => '对方功率';
 }

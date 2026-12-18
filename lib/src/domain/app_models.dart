@@ -194,6 +194,8 @@ class QsoField<T> {
   }
 }
 
+typedef RecordingRange = ({int startMs, int endMs, int durationMs});
+
 class QsoDraft {
   const QsoDraft({
     this.id,
@@ -226,6 +228,7 @@ class QsoDraft {
     this.stationSessionId,
     this.stationLocation,
     this.recordedAt,
+    this.recordingRange,
   });
 
   final String? id;
@@ -258,11 +261,15 @@ class QsoDraft {
   final String? stationLocation;
   final DateTime? recordedAt;
 
+  /// A window into a shared original recording, in original audio coordinates.
+  final RecordingRange? recordingRange;
+
   bool get isFmo => fmoRelayUid != null;
 
   bool get canJoinStationAudio =>
       stationSessionId != null &&
       audioPath != null &&
+      recordingRange == null &&
       status != LogStatus.confirmed &&
       status != LogStatus.exported &&
       recordingStatus != RecordingStatus.capturing &&
@@ -364,6 +371,9 @@ class QsoDraft {
     bool clearRig = false,
     bool clearAntenna = false,
     bool clearPower = false,
+    DateTime? recordedAt,
+    RecordingRange? recordingRange,
+    bool clearRecordingRange = false,
   }) {
     final resolvedAudioPath = clearAudioPath
         ? null
@@ -416,7 +426,10 @@ class QsoDraft {
       manualEntry: manualEntry,
       stationSessionId: stationSessionId,
       stationLocation: stationLocation,
-      recordedAt: recordedAt,
+      recordedAt: recordedAt ?? this.recordedAt,
+      recordingRange: clearRecordingRange
+          ? null
+          : recordingRange ?? this.recordingRange,
     );
   }
 

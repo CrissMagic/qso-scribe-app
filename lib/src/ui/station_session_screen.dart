@@ -438,6 +438,7 @@ class _StationProgress extends ConsumerWidget {
                               RecordingStatus.processingCloud &&
                           draft.recordingStatus !=
                               RecordingStatus.finishingRealtime &&
+                          draft.recordingRange == null &&
                           ![
                             LogStatus.confirmed,
                             LogStatus.exported,

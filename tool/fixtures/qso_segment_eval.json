@@ -1,0 +1,374 @@
+{
+  "provenance": "Hand-authored synthetic dialogue with labeled contacts and timing. No on-air samples.",
+  "cases": [
+    {
+      "id": "clear-two-stations",
+      "layer": "clear",
+      "own": "K9ZZZ",
+      "history": [],
+      "inputs": {
+        "baseline": {
+          "durationMs": 7350,
+          "turns": [
+            {
+              "text": "Worked BV2ABC, I sent 59",
+              "startMs": 200,
+              "endMs": 1200
+            },
+            {
+              "text": "This is BV2ABC, you are 57, my QTH is Taipei, my rig is IC-7300",
+              "startMs": 1550,
+              "endMs": 2550
+            },
+            {
+              "text": "QSL, 73",
+              "startMs": 2900,
+              "endMs": 3900
+            },
+            {
+              "text": "Next station W1XYZ, I sent 56",
+              "startMs": 4250,
+              "endMs": 5250
+            },
+            {
+              "text": "This is W1XYZ, your report is five by eight, my antenna is a dipole, my power is 50 watts",
+              "startMs": 5600,
+              "endMs": 6600
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "BV2ABC",
+              "sentRst": "59",
+              "receivedRst": "57",
+              "qth": "Taipei",
+              "rig": "IC-7300"
+            },
+            {
+              "turn": 3,
+              "callsign": "W1XYZ",
+              "sentRst": "56",
+              "receivedRst": "58",
+              "antenna": "a dipole",
+              "power": "50 watts"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-cq-and-repeats",
+      "layer": "clear",
+      "own": "K9ZZZ",
+      "history": [],
+      "inputs": {
+        "baseline": {
+          "durationMs": 6000,
+          "turns": [
+            {
+              "text": "CQ CQ this is K9ZZZ",
+              "startMs": 200,
+              "endMs": 1200
+            },
+            {
+              "text": "N1XYZ this is K9ZZZ, you are 58",
+              "startMs": 1550,
+              "endMs": 2550
+            },
+            {
+              "text": "This is N1XYZ, you are 56",
+              "startMs": 2900,
+              "endMs": 3900
+            },
+            {
+              "text": "This is N1XYZ, QSL",
+              "startMs": 4250,
+              "endMs": 5250
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "N1XYZ",
+              "sentRst": "58",
+              "receivedRst": "56"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weak-repeat-and-stale-history",
+      "layer": "weak",
+      "own": "K9ZZZ",
+      "history": [
+        "BV2ABD"
+      ],
+      "inputs": {
+        "baseline": {
+          "durationMs": 4650,
+          "turns": [
+            {
+              "text": "Worked BV2ABC or BV2ABD, TX 59",
+              "startMs": 200,
+              "endMs": 1200
+            },
+            {
+              "text": "通联 BV2ABC",
+              "startMs": 1550,
+              "endMs": 2550
+            },
+            {
+              "text": "我是 BV2ABC，your report 55",
+              "startMs": 2900,
+              "endMs": 3900
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "BV2ABC",
+              "sentRst": "59",
+              "receivedRst": "55"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weak-missed-and-untimed",
+      "layer": "weak",
+      "own": "K9ZZZ",
+      "history": [
+        "BV2ABC"
+      ],
+      "inputs": {
+        "baseline": {
+          "durationMs": 3300,
+          "turns": [
+            {
+              "text": "Worked Bravo Victor ... over"
+            },
+            {
+              "text": "your report five seven"
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "BV2ABC",
+              "receivedRst": "57"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weak-no-contact",
+      "layer": "weak",
+      "own": "K9ZZZ",
+      "history": [
+        "W1XYZ"
+      ],
+      "inputs": {
+        "baseline": {
+          "durationMs": 3300,
+          "turns": [
+            {
+              "text": "CQ CQ this is K9ZZZ",
+              "startMs": 200,
+              "endMs": 1200
+            },
+            {
+              "text": "Third station W1XYZ, my QTH is Boston",
+              "startMs": 1550,
+              "endMs": 2550
+            }
+          ],
+          "contacts": []
+        }
+      }
+    },
+    {
+      "id": "overlap-unsafe-cut",
+      "layer": "overlap",
+      "own": "K9ZZZ",
+      "history": [],
+      "inputs": {
+        "baseline": {
+          "durationMs": 6000,
+          "turns": [
+            {
+              "text": "Worked BV2ABC, I sent 59",
+              "startMs": 200,
+              "endMs": 1200
+            },
+            {
+              "text": "This is BV2ABC, you are 56, 73",
+              "startMs": 1200,
+              "endMs": 3000
+            },
+            {
+              "text": "Next station W1XYZ, TX 56",
+              "startMs": 2700,
+              "endMs": 3800
+            },
+            {
+              "text": "This is W1XYZ, you are 58",
+              "startMs": 4150,
+              "endMs": 4550
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "BV2ABC",
+              "sentRst": "59",
+              "receivedRst": "56"
+            },
+            {
+              "turn": 2,
+              "callsign": "W1XYZ",
+              "sentRst": "56",
+              "receivedRst": "58"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "overlap-third-party",
+      "layer": "overlap",
+      "own": "K9ZZZ",
+      "history": [],
+      "inputs": {
+        "baseline": {
+          "durationMs": 4650,
+          "turns": [
+            {
+              "text": "通联 W1XYZ，我给他五九",
+              "startMs": 300,
+              "endMs": 1500
+            },
+            {
+              "text": "第三台 BV2ABC，QTH 在台北",
+              "startMs": 1000,
+              "endMs": 1500
+            },
+            {
+              "text": "This is W1XYZ, you are 57",
+              "startMs": 2000,
+              "endMs": 2950
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "W1XYZ",
+              "sentRst": "59",
+              "receivedRst": "57"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "mixed-phonetics-q-codes",
+      "layer": "mixed",
+      "own": "K9ZZZ",
+      "history": [],
+      "inputs": {
+        "baseline": {
+          "durationMs": 10050,
+          "turns": [
+            {
+              "text": "我是 K9ZZZ，我的 QTH 是北京",
+              "startMs": 200,
+              "endMs": 1200
+            },
+            {
+              "text": "通联 Bravo Victor 两 Alpha Bravo Charlie，给你五勾",
+              "startMs": 1550,
+              "endMs": 2550
+            },
+            {
+              "text": "我是 BV2ABC，你的 RST 是五拐，QTH 在台北，my rig is IC-7300",
+              "startMs": 2900,
+              "endMs": 3900
+            },
+            {
+              "text": "插话 W1XYZ，我在纽约",
+              "startMs": 4250,
+              "endMs": 5250
+            },
+            {
+              "text": "QSL，73",
+              "startMs": 5600,
+              "endMs": 6600
+            },
+            {
+              "text": "下一台 Whiskey 一 X-ray Yankee Zulu，我发五六",
+              "startMs": 6950,
+              "endMs": 7950
+            },
+            {
+              "text": "This is W1XYZ, 你的 RST 是 five eight, QTH 在波士顿",
+              "startMs": 8300,
+              "endMs": 9300
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "BV2ABC",
+              "sentRst": "59",
+              "receivedRst": "57",
+              "qth": "台北",
+              "rig": "IC-7300"
+            },
+            {
+              "turn": 5,
+              "callsign": "W1XYZ",
+              "sentRst": "56",
+              "receivedRst": "58",
+              "qth": "波士顿"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "mixed-conflicting-report-and-qth",
+      "layer": "mixed",
+      "own": "K9ZZZ",
+      "history": [],
+      "inputs": {
+        "baseline": {
+          "durationMs": 3300,
+          "turns": [
+            {
+              "text": "对方呼号 W1XYZ，我发五九",
+              "startMs": 200,
+              "endMs": 1200
+            },
+            {
+              "text": "我是 W1XYZ，you are 57 or 58，QTH 在波士顿或者纽约",
+              "startMs": 1550,
+              "endMs": 2550
+            }
+          ],
+          "contacts": [
+            {
+              "turn": 0,
+              "callsign": "W1XYZ",
+              "sentRst": "59",
+              "receivedRst": "57",
+              "qth": "波士顿"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

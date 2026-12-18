@@ -749,5 +749,36 @@
         "type": "String"
       }
     }
+  },
+  "segmentReviewTitle": "Review recording segments",
+  "segmentReviewHelp": "Listen to the transcript clips. Check a boundary to split, or clear it to merge. Changes apply within this recording.",
+  "segmentReviewProtected": "Saved confirmations or form edits protect these boundaries. You can still check the transcript evidence.",
+  "segmentReviewUntimed": "Valid transcript timing is needed to change boundaries. Review the text here and replay the recording from the draft.",
+  "segmentReviewLoadError": "Could not load this recording. Reopen its current draft if it was changed.",
+  "segmentReviewSaveError": "Could not save the boundaries. Try again, or reopen the recording if its draft changed.",
+  "segmentUseSuggestions": "Select suggested boundaries",
+  "segmentPartCount": "Drafts for this recording: {count}",
+  "segmentUseEvidence": "Use evidence in this draft",
+  "segmentFieldEvidence": "Field evidence in this draft",
+  "segmentSplitHere": "Start a new contact here",
+  "segmentSuggestedCall": "Suggested next contact: {callsign}",
+  "segmentApplyBoundaries": "Save recording boundaries",
+  "segmentOtherQth": "Other station QTH",
+  "segmentOtherRig": "Other station rig",
+  "segmentOtherAntenna": "Other station antenna",
+  "segmentOtherPower": "Other station power",
+  "@segmentPartCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@segmentSuggestedCall": {
+    "placeholders": {
+      "callsign": {
+        "type": "String"
+      }
+    }
   }
 }
