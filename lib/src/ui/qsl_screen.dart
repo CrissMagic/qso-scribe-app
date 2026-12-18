@@ -179,6 +179,7 @@ class _QslComposerState extends ConsumerState<_QslComposer> {
       title: l10n.qslCardHeading,
       children: [
         Text('${l10n.qslContactCall} · ${log.callsign.value}'),
+        const SizedBox(height: AppLayout.groupGap),
         TextField(
           controller: _localCall,
           textCapitalization: TextCapitalization.characters,
@@ -193,6 +194,7 @@ class _QslComposerState extends ConsumerState<_QslComposer> {
             errorMaxLines: 3,
           ),
         ),
+        const SizedBox(height: AppLayout.groupGap),
         DropdownButtonFormField<QslTemplate>(
           initialValue: template,
           decoration: InputDecoration(labelText: l10n.qslTemplate),
@@ -208,6 +210,7 @@ class _QslComposerState extends ConsumerState<_QslComposer> {
           ],
           onChanged: (value) => setState(() => _template = value),
         ),
+        const SizedBox(height: AppLayout.groupGap),
         Wrap(
           spacing: AppLayout.smallGap,
           runSpacing: AppLayout.smallGap,
@@ -232,8 +235,12 @@ class _QslComposerState extends ConsumerState<_QslComposer> {
               ),
           ],
         ),
-        if (_photo != null) Text(l10n.qslCropHint),
-        if (_photoFailed) Text(l10n.qslImageFailed),
+        if (_photo != null || _photoFailed) ...[
+          const SizedBox(height: AppLayout.smallGap),
+          if (_photo != null) Text(l10n.qslCropHint),
+          if (_photoFailed) Text(l10n.qslImageFailed),
+        ],
+        const SizedBox(height: AppLayout.groupGap),
         FilledButton.icon(
           onPressed: _picking || card == null
               ? null
