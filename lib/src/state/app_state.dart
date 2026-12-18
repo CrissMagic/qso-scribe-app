@@ -600,8 +600,8 @@ class StationEquipmentNotifier extends AsyncNotifier<List<StationEquipment>> {
   }
 
   Future<void> save(List<StationEquipment> equipment) async {
-    state = AsyncData(equipment);
     await ref.read(settingsRepositoryProvider).saveEquipment(equipment);
+    if (ref.mounted) state = AsyncData(equipment);
   }
 }
 

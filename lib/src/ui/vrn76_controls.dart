@@ -157,11 +157,14 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
   }
 
   Future<void> _loadDevices() => _run(() async {
-    final devices = await ref.read(vrn76ReceiverProvider).pairedDevices();
+    final receiver = ref.read(vrn76ReceiverProvider);
+    final devices = await receiver.pairedDevices();
     if (!mounted) return;
     setState(() {
       _devices = devices;
-      _device = null;
+      _device = devices.length == 1 && !receiver.canReconnect
+          ? devices.single.id
+          : null;
     });
   });
 
@@ -203,37 +206,75 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     final canConnect =
         !_busy && !locked && (_device != null || receiver.canReconnect);
     final canRecord = widget.canRecord && !locked;
-    return AlertDialog(
-      scrollable: true,
+    final reconnect = _device == null && receiver.canReconnect;
+    final connectLabel = reconnect
+        ? (canRecord ? l10n.vrn76ReconnectOnly : l10n.vrn76Reconnect)
+        : (canRecord ? l10n.vrn76ConnectOnly : l10n.vrn76Connect);
+    String deviceName(Vrn76Device device) =>
+        device.name.isEmpty ? l10n.vrn76Unnamed : device.name;
+    return _AppDialog(
       title: Text(l10n.vrn76Title),
+      showClose: true,
+      onClose: _busy ? null : () => Navigator.pop(context),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppLayout.groupGap,
         children: [
           if (status.selected) _Vrn76Connection(status: status),
-          if (_error case final code?) Text(_vrn76Error(l10n, code)),
+          if (_error case final code?)
+            Text(
+              _vrn76Error(l10n, code),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           if (!linked && !locked) ...[
-            Text(l10n.vrn76Setup),
+            if (devices == null && _error == null)
+              Text(l10n.vrn76LoadingDevices),
             if (devices?.isEmpty == true) Text(l10n.vrn76NoDevices),
             if (devices != null && devices.isNotEmpty)
               DropdownButtonFormField<int>(
                 key: ValueKey(devices),
                 initialValue: _device,
                 isExpanded: true,
-                decoration: InputDecoration(labelText: l10n.vrn76Choose),
+                itemHeight: null,
+                decoration: InputDecoration(
+                  labelText: l10n.vrn76Choose,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                ),
+                selectedItemBuilder: (context) => [
+                  for (final device in devices)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Tooltip(
+                        message: deviceName(device),
+                        excludeFromSemantics: true,
+                        child: Text(
+                          deviceName(device),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                ],
                 items: [
                   for (final device in devices)
                     DropdownMenuItem(
                       value: device.id,
-                      child: Text(
-                        device.name.isEmpty ? l10n.vrn76Unnamed : device.name,
-                        overflow: TextOverflow.ellipsis,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: AppLayout.controlHeight,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(deviceName(device)),
+                        ),
                       ),
                     ),
                 ],
                 onChanged: _busy ? null : (id) => setState(() => _device = id),
               ),
-            if (devices == null || devices.isEmpty)
+            if ((devices == null || devices.isEmpty) &&
+                (!_busy || devices != null))
               TextButton(
                 onPressed: _busy ? null : _loadDevices,
                 child: Text(l10n.retry),
@@ -293,27 +334,24 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-        ),
         if (linked && !locked)
           TextButton(
             onPressed: _busy ? null : () => _run(receiver.disconnect),
             child: Text(l10n.vrn76Disconnect),
           ),
-        if (!linked && !locked)
-          TextButton(
+        if (!linked && !locked && canRecord)
+          OutlinedButton(
             onPressed: canConnect ? () => _connect(record: false) : null,
-            child: Text(
-              _device == null && receiver.canReconnect
-                  ? l10n.vrn76Reconnect
-                  : l10n.vrn76Connect,
-            ),
+            child: Text(connectLabel),
+          ),
+        if (!linked && !locked && !canRecord)
+          FilledButton(
+            onPressed: canConnect ? () => _connect(record: false) : null,
+            child: Text(connectLabel),
           ),
         if (canRecord)
           FilledButton(
-            onPressed: linked
+            onPressed: linked && !_busy
                 ? () => Navigator.pop(context, true)
                 : canConnect
                 ? () => _connect(record: true)

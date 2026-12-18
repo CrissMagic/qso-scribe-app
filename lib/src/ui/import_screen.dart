@@ -166,8 +166,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       context: context,
       builder: (context) {
         final l10n = context.l10n;
-        return AlertDialog(
-          scrollable: true,
+        return _AppDialog(
           title: Text(l10n.importText),
           content: TextField(
             controller: _text,
@@ -334,7 +333,7 @@ Future<bool> _validateImportFormat(
   // 故此处仅警告并阻止导入（不提供无法兑现的"继续"按钮）。
   await showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => _AppDialog(
       title: Text(ctx.l10n.audioFormatWarningTitle),
       content: Text(
         ctx.l10n.audioFormatWarningBody(
