@@ -359,6 +359,8 @@ class LocalBackupService {
       }
       StationParameters.fromJson(jsonDecode(row['parameters'] as String));
     }
+    final recordingReferences = <String>[];
+    final sharedRecordings = <String>{};
     for (final row in rows['qso_logs']!) {
       final qso = decodeQsoRow(row);
       if ((qso.stationSessionId != null &&
@@ -374,6 +376,11 @@ class LocalBackupService {
                   qso.audioPath == null)) ||
           (qso.audioPath != null && !audio.containsKey(qso.audioPath))) {
         throw const FormatException('backup_qso');
+      }
+      if (qso.audioPath case final path?) {
+        if (qso.recordingRange == null || sharedRecordings.add(path)) {
+          recordingReferences.add(path);
+        }
       }
     }
     for (final row in rows['transcript_segments']!) {
@@ -400,8 +407,7 @@ class LocalBackupService {
       }
     }
     final audioReferences = [
-      for (final row in rows['qso_logs']!)
-        if (row['audio_path'] != null) row['audio_path'],
+      ...recordingReferences,
       for (final row in rows['import_jobs']!)
         if (row['source_path'] != null) row['source_path'],
     ];
@@ -472,10 +478,11 @@ class LocalBackupService {
       final directory = batch = await root.createTemp('batch-');
       final copied = <String>{};
       final result = await db.transaction((txn) async {
-        Future<String?> install(Object? name) async {
+        final sharedRecordings = <Object, String>{};
+        Future<String?> install(Object? name, {bool shared = false}) async {
           if (name == null) return null;
-          // Install separate files for separate rows so audio deletion on one
-          // log cannot remove audio used by another log or imported document.
+          final existing = shared ? sharedRecordings[name] : null;
+          if (existing != null) return existing;
           final audio = fresh._audio[name]!;
           final file = File(
             p.join(
@@ -498,6 +505,7 @@ class LocalBackupService {
             throw const FormatException('backup_changed');
           }
           copied.add(file.path);
+          if (shared) sharedRecordings[name] = file.path;
           return file.path;
         }
 
@@ -517,7 +525,10 @@ class LocalBackupService {
           if (existingLogs.contains(row['id'])) continue;
           await txn.insert('qso_logs', {
             ...row,
-            'audio_path': await install(row['audio_path']),
+            'audio_path': await install(
+              row['audio_path'],
+              shared: decodeQsoRow(row).recordingRange != null,
+            ),
           });
           added.add(row['id']);
         }

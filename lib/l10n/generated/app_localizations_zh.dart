@@ -457,6 +457,155 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appTitleZh => '通联随记';
 
   @override
+  String get adifImport => '导入 ADIF 日志';
+
+  @override
+  String get adifImportDesc => '预览 ADI 文件，将旧通联导入本机。';
+
+  @override
+  String get adifPreview => '预览 ADIF 导入';
+
+  @override
+  String get adifPreviewDesc => '取消勾选可跳过。展开疑似重复项，对照两条通联并选择是否分别保留。';
+
+  @override
+  String adifNewCount(int count) {
+    return '新增（$count）';
+  }
+
+  @override
+  String adifDuplicateCount(int count) {
+    return '疑似重复（$count）';
+  }
+
+  @override
+  String adifInvalidCount(int count) {
+    return '无效（$count）';
+  }
+
+  @override
+  String adifRow(int number, String callsign) {
+    return '第 $number 条 · $callsign';
+  }
+
+  @override
+  String adifConfirm(int count) {
+    return '导入 $count 条';
+  }
+
+  @override
+  String adifImported(int count) {
+    return '已将 $count 条通联导入本机日志。';
+  }
+
+  @override
+  String get adifKeepSeparate => '作为另一条通联导入';
+
+  @override
+  String get adifExactMatch => '日志或文件中已有相同记录，将跳过此条。';
+
+  @override
+  String get adifPossibleMatch => '呼号、时间及无线电字段相近。默认跳过，可选择分别保留。';
+
+  @override
+  String get adifIncoming => '本文件记录';
+
+  @override
+  String get adifExisting => '已有本机通联';
+
+  @override
+  String get adifReady => '未发现匹配的通联。';
+
+  @override
+  String get adifNeedsReview => '缺少发送或接收 RST。导入后将标记为待确认。';
+
+  @override
+  String get adifPreviewChanged => '本机日志已变化，请核对更新后的预览再导入。';
+
+  @override
+  String get adifSaveFailed => '未能导入，本次没有写入日志。请重试。';
+
+  @override
+  String get adifNoRecords => '未找到通联记录。请选择 ADI 文件（.adi 或 .adif）。';
+
+  @override
+  String get adifInvalidEncoding => '无法按 UTF-8 读取文件。请另存为 UTF-8 编码的 ADI 文件再试。';
+
+  @override
+  String get adifReadFailed => '无法预览 ADIF 文件。请检查文件后重试。';
+
+  @override
+  String get adifMalformedField => '字段标签或长度无效。';
+
+  @override
+  String get adifRepeatedField => '同一字段重复出现。';
+
+  @override
+  String get adifMissingEndOfRecord => '缺少记录结束标记 <EOR>。';
+
+  @override
+  String get adifInvalidCallsign => 'CALL 呼号缺失或格式无效。';
+
+  @override
+  String get adifInvalidDate => 'QSO_DATE 必须是 YYYYMMDD 格式的有效 UTC 日期。';
+
+  @override
+  String get adifInvalidTime => 'TIME_ON 必须是 HHMM 或 HHMMSS 格式的有效 UTC 时间。';
+
+  @override
+  String get adifInvalidBand => 'BAND 波段格式无效。';
+
+  @override
+  String get adifInvalidFrequency => 'FREQ 必须是以 MHz 为单位的正数。';
+
+  @override
+  String get adifBandFrequencyMismatch => 'BAND 和 FREQ 对应的波段不同。';
+
+  @override
+  String get adifMissingBandOrFrequency => '缺少 BAND 波段和 FREQ 频率。';
+
+  @override
+  String get adifInvalidMode => '缺少 MODE，或 MODE、SUBMODE 格式无效。';
+
+  @override
+  String adifMinutePrecision(String time) {
+    return '$time（分钟精度）';
+  }
+
+  @override
+  String adifDetail(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
+  String get adifMyRig => '本台设备';
+
+  @override
+  String get adifContactRig => '对方设备';
+
+  @override
+  String get callsignHistory => '本地呼号档案';
+
+  @override
+  String get callsignHistoryDesc => '历史资料来自本机已确认的通联。本次实录仍在复核表单中。';
+
+  @override
+  String callsignHistoryLast(String time) {
+    return '上次通联：$time';
+  }
+
+  @override
+  String callsignHistoryBands(String bands) {
+    return '历次波段：$bands';
+  }
+
+  @override
+  String get callsignHistoryEmpty => '暂无该呼号的已确认历史通联。';
+
+  @override
+  String get callsignHistoryFailed => '无法读取本地呼号档案。';
+
+  @override
   String get firstRunTitle => '初始设置';
 
   @override
@@ -2049,4 +2198,59 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localAsrFailed => '端侧转写失败。录音已保留，可以重试。';
+
+  @override
+  String get segmentReviewTitle => '复核录音分段';
+
+  @override
+  String get segmentReviewHelp => '复听转写片段。勾选边界可拆分，取消勾选可合并。调整仅用于这份录音。';
+
+  @override
+  String get segmentReviewProtected => '已确认的信息或表单编辑保护了这些边界。你仍可核对转写证据。';
+
+  @override
+  String get segmentReviewUntimed => '调整边界需要有效的转写时间。你可以在这里核对文字，并回到草稿复听录音。';
+
+  @override
+  String get segmentReviewLoadError => '未能载入这份录音。如果记录已变更，请重新打开当前草稿。';
+
+  @override
+  String get segmentReviewSaveError => '未能保存分段边界。请重试，如果草稿已变更，请重新打开录音。';
+
+  @override
+  String get segmentUseSuggestions => '选中建议边界';
+
+  @override
+  String segmentPartCount(int count) {
+    return '这份录音将生成 $count 条草稿';
+  }
+
+  @override
+  String get segmentUseEvidence => '将证据带回复核草稿';
+
+  @override
+  String get segmentFieldEvidence => '这条草稿的字段证据';
+
+  @override
+  String get segmentSplitHere => '从这里开始下一条通联';
+
+  @override
+  String segmentSuggestedCall(String callsign) {
+    return '建议下一条通联：$callsign';
+  }
+
+  @override
+  String get segmentApplyBoundaries => '保存录音分段';
+
+  @override
+  String get segmentOtherQth => '对方 QTH';
+
+  @override
+  String get segmentOtherRig => '对方电台';
+
+  @override
+  String get segmentOtherAntenna => '对方天线';
+
+  @override
+  String get segmentOtherPower => '对方功率';
 }

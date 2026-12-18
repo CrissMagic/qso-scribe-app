@@ -194,6 +194,22 @@ class QsoField<T> {
   }
 }
 
+class AdifDetails {
+  const AdifDetails({
+    required this.sourceFingerprint,
+    this.minutePrecision = false,
+    this.submode,
+    this.contactRig,
+  });
+
+  final String sourceFingerprint;
+  final bool minutePrecision;
+  final String? submode;
+  final String? contactRig;
+}
+
+typedef RecordingRange = ({int startMs, int endMs, int durationMs});
+
 class QsoDraft {
   const QsoDraft({
     this.id,
@@ -227,6 +243,8 @@ class QsoDraft {
     this.stationSessionId,
     this.stationLocation,
     this.recordedAt,
+    this.adifDetails,
+    this.recordingRange,
   });
 
   final String? id;
@@ -259,12 +277,17 @@ class QsoDraft {
   final String? stationSessionId;
   final String? stationLocation;
   final DateTime? recordedAt;
+  final AdifDetails? adifDetails;
+
+  /// A window into a shared original recording, in original audio coordinates.
+  final RecordingRange? recordingRange;
 
   bool get isFmo => fmoRelayUid != null;
 
   bool get canJoinStationAudio =>
       stationSessionId != null &&
       audioPath != null &&
+      recordingRange == null &&
       status != LogStatus.confirmed &&
       status != LogStatus.exported &&
       recordingStatus != RecordingStatus.capturing &&
@@ -367,6 +390,10 @@ class QsoDraft {
     bool clearRig = false,
     bool clearAntenna = false,
     bool clearPower = false,
+    AdifDetails? adifDetails,
+    DateTime? recordedAt,
+    RecordingRange? recordingRange,
+    bool clearRecordingRange = false,
   }) {
     final resolvedAudioPath = clearAudioPath
         ? null
@@ -420,7 +447,11 @@ class QsoDraft {
       manualEntry: manualEntry,
       stationSessionId: stationSessionId,
       stationLocation: stationLocation,
-      recordedAt: recordedAt,
+      adifDetails: adifDetails ?? this.adifDetails,
+      recordedAt: recordedAt ?? this.recordedAt,
+      recordingRange: clearRecordingRange
+          ? null
+          : recordingRange ?? this.recordingRange,
     );
   }
 

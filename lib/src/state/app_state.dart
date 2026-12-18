@@ -951,7 +951,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         currentDraft: _emptyDraft(
           dateTime: startedAt,
           inheritedFrom: _radioCapture ? null : inherited,
-        ),
+        ).copyWith(recordedAt: startedAt),
       ),
     );
     await recorder.start(
@@ -2006,6 +2006,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
   }
 
   Future<void> discardInterruptedRecording(QsoDraft draft) async {
+    if (draft.recordingRange != null) throw StateError('recording_changed');
     final artifacts = ref.read(qsoArtifactServiceProvider);
     final path = draft.audioPath;
     final trash = path == null
@@ -2055,6 +2056,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     final repository = ref.read(qsoRepositoryProvider);
     final original = await repository.findQso(id);
     if (original == null ||
+        original.recordingRange != null ||
         original.recordingStatus == RecordingStatus.capturing ||
         original.recordingStatus == RecordingStatus.finishingRealtime ||
         original.recordingStatus == RecordingStatus.processingCloud ||
@@ -2282,6 +2284,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     final repository = ref.read(qsoRepositoryProvider);
     final draft = await repository.findQso(id);
     if (draft == null ||
+        draft.recordingRange != null ||
         draft.audioPath == null ||
         draft.recordingStatus != null ||
         draft.locallyTranscribed ||
@@ -2330,7 +2333,8 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
             AudioRetentionPolicy.deleteAfterConfirmation &&
         (qso.status == LogStatus.confirmed ||
             qso.status == LogStatus.exported) &&
-        qso.audioPath != null) {
+        qso.audioPath != null &&
+        qso.recordingRange == null) {
       try {
         await ref
             .read(qsoArtifactServiceProvider)
@@ -2366,11 +2370,29 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     required String? qsoId,
     required String path,
   }) async {
-    final trashFiles = await ref
-        .read(qsoArtifactServiceProvider)
-        .trashOwnedAudioFileIfExists(path);
+    final artifacts = ref.read(qsoArtifactServiceProvider);
+    final repository = ref.read(qsoRepositoryProvider);
+    final before = qsoId == null ? null : await repository.findQso(qsoId);
+    if (before?.recordingRange != null) throw StateError('recording_changed');
+    final trashFiles = await artifacts.trashOwnedAudioFileIfExists(path);
     if (qsoId != null) {
-      await ref.read(qsoRepositoryProvider).clearAudioPath(qsoId);
+      try {
+        if (before == null ||
+            before.audioPath != path ||
+            !await repository.replaceRecording(
+              before,
+              before.copyWith(
+                clearAudioPath: true,
+                clearRecordingStatus: true,
+                originalAudioDeleted: true,
+              ),
+            )) {
+          throw StateError('recording_changed');
+        }
+      } catch (_) {
+        await artifacts.restoreFromTrash(trashFiles);
+        rethrow;
+      }
       await refresh();
     }
     ref.invalidate(localDataSummaryProvider);

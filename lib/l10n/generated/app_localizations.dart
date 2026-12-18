@@ -980,6 +980,264 @@ abstract class AppLocalizations {
   /// **'Tonglian Notes'**
   String get appTitleZh;
 
+  /// No description provided for @adifImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import ADIF logs'**
+  String get adifImport;
+
+  /// No description provided for @adifImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview an ADI file and add contacts locally.'**
+  String get adifImportDesc;
+
+  /// No description provided for @adifPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview ADIF import'**
+  String get adifPreview;
+
+  /// No description provided for @adifPreviewDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncheck rows to skip them. Open a possible duplicate to compare contacts and choose whether to keep both.'**
+  String get adifPreviewDesc;
+
+  /// No description provided for @adifNewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'New ({count})'**
+  String adifNewCount(int count);
+
+  /// No description provided for @adifDuplicateCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible duplicates ({count})'**
+  String adifDuplicateCount(int count);
+
+  /// No description provided for @adifInvalidCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid ({count})'**
+  String adifInvalidCount(int count);
+
+  /// No description provided for @adifRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {number} · {callsign}'**
+  String adifRow(int number, String callsign);
+
+  /// No description provided for @adifConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Import {count}'**
+  String adifConfirm(int count);
+
+  /// No description provided for @adifImported.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Imported 1 contact into the local log.} other{Imported {count} contacts into the local log.}}'**
+  String adifImported(int count);
+
+  /// No description provided for @adifKeepSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'Import as a separate contact'**
+  String get adifKeepSeparate;
+
+  /// No description provided for @adifExactMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'An identical contact already exists in the log or file. This row will be skipped.'**
+  String get adifExactMatch;
+
+  /// No description provided for @adifPossibleMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The callsign, time and radio fields overlap. This row is skipped unless selected.'**
+  String get adifPossibleMatch;
+
+  /// No description provided for @adifIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'From this file'**
+  String get adifIncoming;
+
+  /// No description provided for @adifExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing local contact'**
+  String get adifExisting;
+
+  /// No description provided for @adifReady.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching contact found.'**
+  String get adifReady;
+
+  /// No description provided for @adifNeedsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing sent or received RST. This contact will need review.'**
+  String get adifNeedsReview;
+
+  /// No description provided for @adifPreviewChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The local log changed. Review this updated preview before importing.'**
+  String get adifPreviewChanged;
+
+  /// No description provided for @adifSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed. No contacts from this attempt were saved. Try again.'**
+  String get adifSaveFailed;
+
+  /// No description provided for @adifNoRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts found. Choose an ADI file (.adi or .adif).'**
+  String get adifNoRecords;
+
+  /// No description provided for @adifInvalidEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is unreadable as UTF-8. Export an ADI file using UTF-8 and try again.'**
+  String get adifInvalidEncoding;
+
+  /// No description provided for @adifReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t preview the ADIF file. Check the file and try again.'**
+  String get adifReadFailed;
+
+  /// No description provided for @adifMalformedField.
+  ///
+  /// In en, this message translates to:
+  /// **'A field tag or length is invalid.'**
+  String get adifMalformedField;
+
+  /// No description provided for @adifRepeatedField.
+  ///
+  /// In en, this message translates to:
+  /// **'A field appears more than once.'**
+  String get adifRepeatedField;
+
+  /// No description provided for @adifMissingEndOfRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'The record is missing its <EOR> end tag.'**
+  String get adifMissingEndOfRecord;
+
+  /// No description provided for @adifInvalidCallsign.
+  ///
+  /// In en, this message translates to:
+  /// **'CALL is missing or invalid.'**
+  String get adifInvalidCallsign;
+
+  /// No description provided for @adifInvalidDate.
+  ///
+  /// In en, this message translates to:
+  /// **'QSO_DATE must be a valid UTC date in YYYYMMDD format.'**
+  String get adifInvalidDate;
+
+  /// No description provided for @adifInvalidTime.
+  ///
+  /// In en, this message translates to:
+  /// **'TIME_ON must be a valid UTC time in HHMM or HHMMSS format.'**
+  String get adifInvalidTime;
+
+  /// No description provided for @adifInvalidBand.
+  ///
+  /// In en, this message translates to:
+  /// **'BAND has an invalid format.'**
+  String get adifInvalidBand;
+
+  /// No description provided for @adifInvalidFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'FREQ must be a positive number in MHz.'**
+  String get adifInvalidFrequency;
+
+  /// No description provided for @adifBandFrequencyMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'BAND and FREQ indicate different bands.'**
+  String get adifBandFrequencyMismatch;
+
+  /// No description provided for @adifMissingBandOrFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'BAND and FREQ are both missing.'**
+  String get adifMissingBandOrFrequency;
+
+  /// No description provided for @adifInvalidMode.
+  ///
+  /// In en, this message translates to:
+  /// **'MODE is missing or MODE/SUBMODE is invalid.'**
+  String get adifInvalidMode;
+
+  /// No description provided for @adifMinutePrecision.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} (minute precision)'**
+  String adifMinutePrecision(String time);
+
+  /// No description provided for @adifDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {value}'**
+  String adifDetail(String label, String value);
+
+  /// No description provided for @adifMyRig.
+  ///
+  /// In en, this message translates to:
+  /// **'My rig'**
+  String get adifMyRig;
+
+  /// No description provided for @adifContactRig.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station\'s rig'**
+  String get adifContactRig;
+
+  /// No description provided for @callsignHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Local callsign history'**
+  String get callsignHistory;
+
+  /// No description provided for @callsignHistoryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'History comes from confirmed contacts on this device. The current contact stays in the review form.'**
+  String get callsignHistoryDesc;
+
+  /// No description provided for @callsignHistoryLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last contact: {time}'**
+  String callsignHistoryLast(String time);
+
+  /// No description provided for @callsignHistoryBands.
+  ///
+  /// In en, this message translates to:
+  /// **'Past bands: {bands}'**
+  String callsignHistoryBands(String bands);
+
+  /// No description provided for @callsignHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No past confirmed contacts for this callsign.'**
+  String get callsignHistoryEmpty;
+
+  /// No description provided for @callsignHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load local callsign history.'**
+  String get callsignHistoryFailed;
+
   /// No description provided for @firstRunTitle.
   ///
   /// In en, this message translates to:
@@ -4049,6 +4307,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On-device transcription failed. The saved recording is available for retry.'**
   String get localAsrFailed;
+
+  /// No description provided for @segmentReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review recording segments'**
+  String get segmentReviewTitle;
+
+  /// No description provided for @segmentReviewHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to the transcript clips. Check a boundary to split, or clear it to merge. Changes apply within this recording.'**
+  String get segmentReviewHelp;
+
+  /// No description provided for @segmentReviewProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved confirmations or form edits protect these boundaries. You can still check the transcript evidence.'**
+  String get segmentReviewProtected;
+
+  /// No description provided for @segmentReviewUntimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid transcript timing is needed to change boundaries. Review the text here and replay the recording from the draft.'**
+  String get segmentReviewUntimed;
+
+  /// No description provided for @segmentReviewLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this recording. Reopen its current draft if it was changed.'**
+  String get segmentReviewLoadError;
+
+  /// No description provided for @segmentReviewSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the boundaries. Try again, or reopen the recording if its draft changed.'**
+  String get segmentReviewSaveError;
+
+  /// No description provided for @segmentUseSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Select suggested boundaries'**
+  String get segmentUseSuggestions;
+
+  /// No description provided for @segmentPartCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts for this recording: {count}'**
+  String segmentPartCount(int count);
+
+  /// No description provided for @segmentUseEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Use evidence in this draft'**
+  String get segmentUseEvidence;
+
+  /// No description provided for @segmentFieldEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Field evidence in this draft'**
+  String get segmentFieldEvidence;
+
+  /// No description provided for @segmentSplitHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new contact here'**
+  String get segmentSplitHere;
+
+  /// No description provided for @segmentSuggestedCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested next contact: {callsign}'**
+  String segmentSuggestedCall(String callsign);
+
+  /// No description provided for @segmentApplyBoundaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Save recording boundaries'**
+  String get segmentApplyBoundaries;
+
+  /// No description provided for @segmentOtherQth.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station QTH'**
+  String get segmentOtherQth;
+
+  /// No description provided for @segmentOtherRig.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station rig'**
+  String get segmentOtherRig;
+
+  /// No description provided for @segmentOtherAntenna.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station antenna'**
+  String get segmentOtherAntenna;
+
+  /// No description provided for @segmentOtherPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station power'**
+  String get segmentOtherPower;
 }
 
 class _AppLocalizationsDelegate
