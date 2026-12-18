@@ -965,8 +965,80 @@ abstract class AppLocalizations {
   /// No description provided for @vrn76LiveHelp.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, starting recording can send received audio to your configured real-time provider.'**
+  /// **'Starting a recording in real-time mode sends received audio to the configured provider. Authorize each connection separately.'**
   String get vrn76LiveHelp;
+
+  /// No description provided for @vrn76RealtimeBeforeConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.'**
+  String get vrn76RealtimeBeforeConnect;
+
+  /// No description provided for @vrn76RealtimePermissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.'**
+  String get vrn76RealtimePermissionNeeded;
+
+  /// No description provided for @vrn76RealtimeModelNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'A real-time model or its credentials are missing. Finish setup in AI models.'**
+  String get vrn76RealtimeModelNeeded;
+
+  /// No description provided for @vrn76RealtimeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription stopped. Audio is still saved locally. Retry before the next recording.'**
+  String get vrn76RealtimeFailed;
+
+  /// No description provided for @vrn76SetRealtimeModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up real-time transcription'**
+  String get vrn76SetRealtimeModel;
+
+  /// No description provided for @vrn76StationCloudDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This station session is local. To transcribe in real time, allow cloud processing when starting a new session.'**
+  String get vrn76StationCloudDisabled;
+
+  /// No description provided for @vrn76LocalModeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription runs after recording. Change the processing mode before the next segment.'**
+  String get vrn76LocalModeSelected;
+
+  /// No description provided for @vrn76DiagAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription'**
+  String get vrn76DiagAsr;
+
+  /// No description provided for @vrn76DiagAsrConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription setup'**
+  String get vrn76DiagAsrConfigured;
+
+  /// No description provided for @vrn76DiagAsrAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorized for this connection'**
+  String get vrn76DiagAsrAuthorized;
+
+  /// No description provided for @vrn76DiagAsrFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'PCM batches passed to the live service'**
+  String get vrn76DiagAsrFrames;
+
+  /// No description provided for @vrn76DiagAsrResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial / final subtitle events'**
+  String get vrn76DiagAsrResults;
 
   /// No description provided for @vrn76CaptureLocal.
   ///
@@ -1205,20 +1277,236 @@ abstract class AppLocalizations {
   /// No description provided for @vrn76NoReading.
   ///
   /// In en, this message translates to:
-  /// **'Unavailable'**
+  /// **'—'**
   String get vrn76NoReading;
 
   /// No description provided for @vrn76ControlWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for tuning data'**
+  /// **'Reading radio…'**
   String get vrn76ControlWaiting;
 
   /// No description provided for @vrn76ControlUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Radio readings unavailable'**
+  /// **'Radio readings disconnected.'**
   String get vrn76ControlUnavailable;
+
+  /// No description provided for @vrn76ControlPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some readings are missing. Retry in the Bluetooth panel.'**
+  String get vrn76ControlPartial;
+
+  /// No description provided for @vrn76ControlFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings could not connect. If HT is connected, disconnect it and retry.'**
+  String get vrn76ControlFailed;
+
+  /// No description provided for @vrn76ControlUnrecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio not recognized. Check the paired device in the Bluetooth panel.'**
+  String get vrn76ControlUnrecognized;
+
+  /// No description provided for @vrn76ControlReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings connected'**
+  String get vrn76ControlReady;
+
+  /// No description provided for @vrn76RetryControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry readings'**
+  String get vrn76RetryControl;
+
+  /// No description provided for @vrn76DiagnosticTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connection diagnostics'**
+  String get vrn76DiagnosticTitle;
+
+  /// No description provided for @vrn76DiagRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh checks'**
+  String get vrn76DiagRefresh;
+
+  /// No description provided for @vrn76DiagSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System Bluetooth'**
+  String get vrn76DiagSystem;
+
+  /// No description provided for @vrn76DiagPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby devices permission'**
+  String get vrn76DiagPermission;
+
+  /// No description provided for @vrn76DiagBluetooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth adapter'**
+  String get vrn76DiagBluetooth;
+
+  /// No description provided for @vrn76DiagAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get vrn76DiagAllowed;
+
+  /// No description provided for @vrn76DiagDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get vrn76DiagDenied;
+
+  /// No description provided for @vrn76DiagOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get vrn76DiagOn;
+
+  /// No description provided for @vrn76DiagOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get vrn76DiagOff;
+
+  /// No description provided for @vrn76DiagUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get vrn76DiagUnknown;
+
+  /// No description provided for @vrn76DiagNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get vrn76DiagNotConnected;
+
+  /// No description provided for @vrn76DiagPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} paired'**
+  String vrn76DiagPaired(int count);
+
+  /// No description provided for @vrn76DiagSelectedPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected device is still paired'**
+  String get vrn76DiagSelectedPaired;
+
+  /// No description provided for @vrn76DiagOpeningControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the readings connection…'**
+  String get vrn76DiagOpeningControl;
+
+  /// No description provided for @vrn76DiagIdentifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings connection open. Identifying the radio…'**
+  String get vrn76DiagIdentifying;
+
+  /// No description provided for @vrn76DiagPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio identified. Some readings are missing.'**
+  String get vrn76DiagPartial;
+
+  /// No description provided for @vrn76DiagCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check system Bluetooth. Refresh to try again.'**
+  String get vrn76DiagCheckFailed;
+
+  /// No description provided for @vrn76DiagChooseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the Bluetooth panel, select your paired radio, and connect.'**
+  String get vrn76DiagChooseDevice;
+
+  /// No description provided for @vrn76DiagRetryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry readings independently to keep any recording running.'**
+  String get vrn76DiagRetryHelp;
+
+  /// No description provided for @vrn76DiagControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings connection and handshake'**
+  String get vrn76DiagControl;
+
+  /// No description provided for @vrn76DiagFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio firmware (protocol value)'**
+  String get vrn76DiagFirmware;
+
+  /// No description provided for @vrn76DiagIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info reply'**
+  String get vrn76DiagIdentity;
+
+  /// No description provided for @vrn76DiagReplyFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info format'**
+  String get vrn76DiagReplyFormat;
+
+  /// No description provided for @vrn76DiagStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio status reply'**
+  String get vrn76DiagStatus;
+
+  /// No description provided for @vrn76DiagAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth audio'**
+  String get vrn76DiagAudio;
+
+  /// No description provided for @vrn76DiagAudioLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio connection'**
+  String get vrn76DiagAudioLink;
+
+  /// No description provided for @vrn76DiagFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid / rejected frames'**
+  String get vrn76DiagFrames;
+
+  /// No description provided for @vrn76DiagLastAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Last valid audio'**
+  String get vrn76DiagLastAudio;
+
+  /// No description provided for @vrn76DiagNoReply.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid data yet'**
+  String get vrn76DiagNoReply;
+
+  /// No description provided for @vrn76DiagAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid data received {seconds}s ago'**
+  String vrn76DiagAge(int seconds);
+
+  /// No description provided for @vrn76DiagTimeouts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 timeout} other{{count} timeouts}}'**
+  String vrn76DiagTimeouts(int count);
 
   /// No description provided for @vrn76Vfo.
   ///
@@ -5315,6 +5603,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model download failed. Check the connection or import the model file.'**
   String get localAsrDownloadFailed;
+
+  /// No description provided for @localAsrDownloadTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The model connection or transfer timed out. Retry, or save the file from a computer and import it.'**
+  String get localAsrDownloadTimeout;
+
+  /// No description provided for @localAsrDownloadDns.
+  ///
+  /// In en, this message translates to:
+  /// **'The model host could not be resolved. Check your network or import the downloaded file.'**
+  String get localAsrDownloadDns;
+
+  /// No description provided for @localAsrDownloadTls.
+  ///
+  /// In en, this message translates to:
+  /// **'A secure connection to the model host failed. You can import a verified model file.'**
+  String get localAsrDownloadTls;
+
+  /// No description provided for @localAsrDownloadSource.
+  ///
+  /// In en, this message translates to:
+  /// **'The model host could not serve the file. Retry or import the downloaded file.'**
+  String get localAsrDownloadSource;
+
+  /// No description provided for @localAsrCopyDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy model diagnostics'**
+  String get localAsrCopyDiagnostics;
+
+  /// No description provided for @localAsrImportHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'If the phone cannot download the file, save the same file to Downloads from a computer and choose Import model file. The app verifies the file.'**
+  String get localAsrImportHelp;
 
   /// No description provided for @localAsrStorage.
   ///

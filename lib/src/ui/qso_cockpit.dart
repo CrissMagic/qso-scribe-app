@@ -50,6 +50,7 @@ class QsoCockpit extends ConsumerStatefulWidget {
     this.mode = TranscriptionMode.afterQso,
     this.localOnly = false,
     this.onStart,
+    this.onLocalStart,
     this.onStop,
     this.stationMode = false,
     this.stationParameters = const StationParameters(),
@@ -60,6 +61,7 @@ class QsoCockpit extends ConsumerStatefulWidget {
   final TranscriptionMode mode;
   final bool localOnly;
   final Future<void> Function()? onStart;
+  final Future<void> Function()? onLocalStart;
   final Future<void> Function()? onStop;
   final bool stationMode;
   final StationParameters stationParameters;
@@ -158,17 +160,21 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         widget.realtime ?? stationCapture?.usesRealtime(active?.id) ?? false;
     final radio = ref.watch(vrn76StatusProvider).value;
     final radioSelected = radio?.selected == true;
+    final realtimeRequested = widget.stationMode
+        ? stationRealtime
+        : widget.mode == TranscriptionMode.streaming && !widget.localOnly;
     final mode = capturing
         ? recorder.mode
         : radioSelected
-        ? radio!.allowRealtime
+        ? realtimeRequested && radio!.allowRealtime
               ? TranscriptionMode.streaming
               : TranscriptionMode.localAfterQso
         : stationRealtime
         ? TranscriptionMode.streaming
         : widget.mode;
     final local = radioSelected
-        ? mode != TranscriptionMode.streaming
+        ? mode != TranscriptionMode.streaming ||
+              capture?.recognitionStatus == LiveRecognitionStatus.unavailable
         : widget.stationMode
         ? !(active?.allowCloud ?? widget.allowCloud)
         : widget.localOnly;
@@ -210,9 +216,10 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
     final canRecord =
         canAct &&
         (active != null || widget.stationParameters.activation == null);
-    Future<void> recordAction() async {
+    Future<void> recordAction({bool localOnly = false}) async {
       if (stationCapture == null) {
-        await (recorder.isRecording ? widget.onStop : widget.onStart)?.call();
+        final start = localOnly ? widget.onLocalStart : widget.onStart;
+        await (recorder.isRecording ? widget.onStop : start)?.call();
       } else if (recorder.isRecording && active != null) {
         await stationCapture.next(active);
       } else {
@@ -223,7 +230,10 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                 .start(widget.stationParameters, allowCloud: widget.allowCloud);
         _lastStation = target;
         ref.invalidate(stationSessionsProvider);
-        await stationCapture.start(target, realtime: widget.realtime);
+        await stationCapture.start(
+          target,
+          realtime: localOnly ? false : widget.realtime,
+        );
       }
     }
 
@@ -317,13 +327,19 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             segments: capturing
                 ? capture?.transcriptSegments ?? const []
                 : const [],
-            title: mode == TranscriptionMode.streaming
+            title: mode == TranscriptionMode.streaming && !local
                 ? l10n.liveTranscript
                 : l10n.cockpitTranscript,
             compact: radioSelected,
             canFollow: canFollow,
             status: transcriptStatus,
             unavailable: unavailable,
+            action:
+                radioSelected &&
+                    (capture?.warningMessage != null ||
+                        (realtimeRequested && !capturing))
+                ? _Vrn76RealtimeNotice(warning: capture?.warningMessage)
+                : null,
           );
           final overview = _CockpitOverview(
             records: records,
@@ -374,9 +390,12 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                                   ),
                           ),
                           _Vrn76Action(
+                            realtimeRequested: realtimeRequested,
                             onRecord: !canAct || capturing
                                 ? null
-                                : () => _run(recordAction),
+                                : (localOnly) => _run(
+                                    () => recordAction(localOnly: localOnly),
+                                  ),
                           ),
                           IconButton(
                             tooltip: day ? l10n.cockpitNight : l10n.cockpitDay,
@@ -747,6 +766,7 @@ class _CockpitTranscript extends StatefulWidget {
     required this.compact,
     required this.canFollow,
     required this.unavailable,
+    this.action,
   });
 
   final List<TranscriptSegment> segments;
@@ -755,6 +775,7 @@ class _CockpitTranscript extends StatefulWidget {
   final bool compact;
   final bool canFollow;
   final bool unavailable;
+  final Widget? action;
 
   @override
   State<_CockpitTranscript> createState() => _CockpitTranscriptState();
@@ -926,6 +947,7 @@ class _CockpitTranscriptState extends State<_CockpitTranscript> {
               ),
             ),
             if (widget.unavailable) _CockpitWarning(widget.status),
+            ?widget.action,
             Expanded(
               child: NotificationListener<ScrollMetricsNotification>(
                 onNotification: (event) {

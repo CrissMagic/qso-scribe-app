@@ -136,6 +136,7 @@ class StationCapture extends Notifier<StationSession?> {
   bool _realtime = false;
   bool _localAsr = false;
   bool _radioCapture = false;
+  String? _radioWarning;
   String? _liveSessionId;
   bool _busy = false;
   bool _interrupted = false;
@@ -168,11 +169,19 @@ class StationCapture extends Notifier<StationSession?> {
             (await ref.read(appSettingsProvider.future)).transcriptionMode ==
             TranscriptionMode.localAfterQso;
         state = station;
+        final requested = realtime ?? usesRealtime(station.id);
         _realtime =
-            (realtime ?? usesRealtime(station.id)) &&
+            requested &&
             station.allowCloud &&
             !_localAsr &&
             (!_radioCapture || (radio.connected && radio.allowRealtime));
+        _radioWarning = _radioCapture && requested && !_realtime
+            ? !station.allowCloud
+                  ? 'vrn76_station_cloud_disabled'
+                  : _localAsr
+                  ? 'vrn76_local_mode_selected'
+                  : 'vrn76_realtime_permission_needed'
+            : null;
         _liveSessionId = station.id;
         if (_realtime) {
           _frames = ref
@@ -268,13 +277,35 @@ class StationCapture extends Notifier<StationSession?> {
     void publish(QsoCaptureState capture) =>
         publisher.publish((segmentNumber: number, capture: capture));
     if (!_realtime) {
-      publish(QsoCaptureState(currentDraft: draft));
+      publish(
+        QsoCaptureState(
+          currentDraft: draft,
+          recognitionStatus: _radioCapture ? LiveRecognitionStatus.local : null,
+          warningMessage: _radioWarning,
+        ),
+      );
       return;
     }
     final repository = ref.read(qsoRepositoryProvider);
     late final StationRealtimeCapture live;
+    final radio = _radioCapture ? ref.read(vrn76ReceiverProvider) : null;
+    String? liveWarning;
     live = StationRealtimeCapture(
-      resolve: ref.read(streamingSpeechResolverProvider),
+      resolve: () async {
+        if (radio != null && (!radio.connected || !radio.allowRealtime)) {
+          liveWarning = 'vrn76_realtime_permission_needed';
+          return null;
+        }
+        final provider = await ref.read(streamingSpeechResolverProvider)();
+        if (provider == null && radio != null) {
+          liveWarning = 'streaming_not_configured';
+        }
+        return provider;
+      },
+      onFrameSent: radio?.countAsrFrame,
+      onResult: radio == null
+          ? null
+          : (isFinal) => radio.countAsrResult(isFinal: isFinal),
       onChange: () {
         if (!ref.mounted || !identical(_live, live)) return;
         publish(
@@ -282,6 +313,11 @@ class StationCapture extends Notifier<StationSession?> {
             currentDraft: _transcribedDraft(_current!, live.stable),
             transcriptSegments: live.visible,
             recognitionStatus: live.status,
+            warningMessage:
+                radio != null &&
+                    live.status == LiveRecognitionStatus.unavailable
+                ? liveWarning ?? 'streaming_connection_failed'
+                : null,
           ),
         );
       },
