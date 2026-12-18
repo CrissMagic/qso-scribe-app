@@ -331,7 +331,7 @@ String _mapSessionLabel(
   Map<String, StationSession> sessions,
   Map<String, DateTime> dates,
 ) {
-  final name = sessions[id]?.parameters.name.trim() ?? '';
+  final name = sessions[id]?.parameters.displayName ?? '';
   final date = sessions[id]?.startedAt.toLocal() ?? dates[id]!;
   final time = DateFormat.yMMMd(context.l10n.localeName).add_Hm().format(date);
   return name.isEmpty ? time : '$name · $time';
@@ -631,6 +631,12 @@ class _MapDetailsDialogState extends State<_MapDetailsDialog> {
                     : activity,
                 pota: widget.details.pota,
                 sota: widget.details.sota,
+                contactPota: widget.details.contactPota,
+                contactSota: widget.details.contactSota,
+                fieldProgram: widget.details.fieldProgram,
+                activationNumber: widget.details.activationNumber,
+                stationCallsign: widget.details.stationCallsign,
+                fieldActivityEdited: widget.details.fieldActivityEdited,
               ),
             );
           },

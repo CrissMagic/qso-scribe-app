@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/station_session_repository.dart';
 import '../domain/app_models.dart';
+import '../domain/qso_geography.dart';
 import '../domain/service_contracts.dart';
 import '../services/qso_processing_service.dart';
 import '../services/record_audio_capture_service.dart';
@@ -233,6 +234,33 @@ class StationCapture extends Notifier<StationSession?> {
     }
   });
 
+  Future<bool> updateActivity(String id, QsoMapDetails details) async {
+    var applied = false;
+    await _run(() async {
+      final draft = _current;
+      if (draft == null || draft.id != id) return;
+      if (!await ref
+          .read(qsoRepositoryProvider)
+          .updateCapturingStationActivity(id, details)) {
+        return;
+      }
+      _current = draft.copyWith(mapDetails: details);
+      final snapshot = ref.read(stationLiveProvider);
+      if (snapshot != null && snapshot.capture.currentDraft.id == id) {
+        ref.read(stationLiveProvider.notifier).publish((
+          segmentNumber: snapshot.segmentNumber,
+          capture: snapshot.capture.copyWith(
+            currentDraft: snapshot.capture.currentDraft.copyWith(
+              mapDetails: details,
+            ),
+          ),
+        ));
+      }
+      applied = true;
+    });
+    return applied;
+  }
+
   void _bind(QsoDraft draft, int number) {
     _current = draft;
     _segmentNumber = number;
@@ -251,7 +279,7 @@ class StationCapture extends Notifier<StationSession?> {
         if (!ref.mounted || !identical(_live, live)) return;
         publish(
           QsoCaptureState(
-            currentDraft: _transcribedDraft(draft, live.stable),
+            currentDraft: _transcribedDraft(_current!, live.stable),
             transcriptSegments: live.visible,
             recognitionStatus: live.status,
           ),
@@ -326,28 +354,13 @@ class StationCapture extends Notifier<StationSession?> {
     String path,
     DateTime time,
   ) async {
-    final parameters = station.parameters;
-    const blank = QsoField(value: '', confidence: 0.2);
-    QsoField<String> snapshot(String value) =>
-        value.isEmpty ? blank : QsoField(value: value, reviewed: true);
-
-    final draft = QsoDraft(
-      callsign: blank,
-      dateTime: QsoField(value: time, reviewed: true),
-      band: blank,
-      frequency: snapshot(parameters.frequency),
-      mode: snapshot(parameters.mode),
-      power: parameters.power.isEmpty ? null : snapshot(parameters.power),
-      sentRst: blank,
-      receivedRst: blank,
-      status: LogStatus.draft,
-      recordedAt: time,
-      audioPath: path,
-      vrn76Audio: _radioCapture,
-      recordingStatus: RecordingStatus.capturing,
-      stationSessionId: station.id,
-      stationLocation: parameters.location,
-    );
+    final draft = station
+        .newContact(time)
+        .copyWith(
+          audioPath: path,
+          vrn76Audio: _radioCapture,
+          recordingStatus: RecordingStatus.capturing,
+        );
     final repository = ref.read(qsoRepositoryProvider);
     final id = await repository.saveQso(draft);
     return (await repository.findQso(id))!;

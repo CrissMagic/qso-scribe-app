@@ -6,7 +6,7 @@ import 'dart:ui';
 import 'dart:ui' as ui show Image;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show compute, mapEquals, setEquals;
+import 'package:flutter/foundation.dart' show compute, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
@@ -27,6 +27,7 @@ import '../domain/app_models.dart';
 import '../domain/cloud_usage.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
+import '../domain/qso_activation.dart';
 import '../domain/qso_radio.dart';
 import '../domain/qso_geography.dart';
 import '../domain/qso_map.dart';
@@ -62,6 +63,7 @@ part 'model_settings_screens.dart';
 part 'quick_recap_screen.dart';
 part 'qso_segment_review_screen.dart';
 part 'station_session_screen.dart';
+part 'field_activity_dialog.dart';
 part 'qso_cockpit.dart';
 part 'vrn76_controls.dart';
 part 'radio_display.dart';
@@ -1854,7 +1856,9 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
 }
 
 class ExportScreen extends ConsumerStatefulWidget {
-  const ExportScreen({super.key});
+  const ExportScreen({super.key, this.station});
+
+  final StationSession? station;
 
   @override
   ConsumerState<ExportScreen> createState() => _ExportScreenState();
@@ -1887,6 +1891,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.station case final station?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppLayout.groupGap),
+              child: Text(
+                '${station.parameters.displayName} · ${_formatDateTime(station.startedAt.toLocal())}',
+                style: Theme.of(context).textTheme.appSectionTitle,
+              ),
+            ),
           _CardSection(
             title: l10n.format,
             children: [
@@ -1930,7 +1942,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                   for (final status in LogStatus.values)
                     DropdownMenuItem(
                       value: status,
-                      child: Text(_statusLabel(context, status)),
+                      child: Text(
+                        widget.station != null && status == LogStatus.confirmed
+                            ? l10n.fieldExportReviewed
+                            : _statusLabel(context, status),
+                      ),
                     ),
                 ],
                 onChanged: (value) => setState(() => _status = value),
@@ -2026,7 +2042,13 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final band = filter.band;
     final mode = filter.mode;
     return (_format != _ExportFormat.adif || !draft.isFmo) &&
-        (filter.status == null || draft.status == filter.status) &&
+        (filter.stationSessionId == null ||
+            draft.stationSessionId == filter.stationSessionId) &&
+        (filter.status == null ||
+            draft.status == filter.status ||
+            (filter.status == LogStatus.confirmed &&
+                filter.includeExported &&
+                draft.status == LogStatus.exported)) &&
         (filter.from == null ||
             (draft.dateTime.value != null &&
                 !draft.dateTime.value!.isBefore(filter.from!))) &&
@@ -2044,6 +2066,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       to: _inclusiveDateEnd(_to),
       band: _band,
       mode: _mode,
+      stationSessionId: widget.station?.id,
+      includeExported: widget.station != null,
     );
   }
 
@@ -2136,6 +2160,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       'to=${filter.to?.toIso8601String() ?? ''}',
       'band=${filter.band ?? ''}',
       'mode=${filter.mode ?? ''}',
+      if (widget.station case final station?)
+        'session=${station.parameters.displayName}',
     ].join(';');
   }
 }
@@ -3810,6 +3836,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   LogStatus get status => _baseDraft.status;
   late QsoDraft _baseDraft;
   QsoMapDetails? _editedMapDetails;
+  String? _fieldReferenceError;
+  int _fieldReferenceVersion = 0;
   final Set<QsoFieldKey> _editedFields = {};
   final Set<QsoFieldKey> _reviewedFields = {};
   late final TextEditingController _callsignController;
@@ -3862,6 +3890,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     _notesController = TextEditingController(text: draft.notes?.value ?? '');
     _dateTime = draft.dateTime.value;
     _band = draft.band.value.trim().isEmpty ? null : draft.band.value.trim();
+    _bandSuggested =
+        draft.manualEntry &&
+        draft.id == null &&
+        draft.stationSessionId != null &&
+        _band != null;
     _mode = draft.mode.value.trim().isEmpty ? null : draft.mode.value.trim();
     _audioPath = draft.audioPath;
     _originalAudioDeleted = draft.originalAudioDeleted;
@@ -3908,7 +3941,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final hasUnsavedEdits =
         _editedFields.isNotEmpty ||
         _reviewedFields.isNotEmpty ||
-        _editedMapDetails != null;
+        _editedMapDetails != null ||
+        _fieldReferenceError != null;
     final frequencyError = _frequencyErrorText(_frequencyController.text, l10n);
     final callsignError = _manualCallsignError(l10n);
     final canConfirm =
@@ -3916,6 +3950,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         !current.hasUnreviewedFields &&
         frequencyError == null &&
         callsignError == null &&
+        _fieldReferenceError == null &&
         (!current.manualEntry || current.frequency.value.trim().isNotEmpty);
     final uploadHasEligibleStatus =
         status == LogStatus.confirmed || status == LogStatus.exported;
@@ -4043,6 +4078,35 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 ),
             ],
           ),
+          if (!fmo &&
+              (current.mapDetails.fieldProgram != null ||
+                  current.mapDetails.hasPota ||
+                  current.mapDetails.hasSota ||
+                  current.mapDetails.activationNumber != null)) ...[
+            const SizedBox(height: AppLayout.groupGap),
+            _CardSection(
+              title: l10n.fieldQsoActivity,
+              children: [
+                if (_fieldActivitySummary(l10n, current.mapDetails)
+                    case final summary when summary.isNotEmpty)
+                  Text(summary),
+                if (current.mapDetails.fieldProgram case final program?)
+                  _FieldReferenceInput(
+                    key: ValueKey(_fieldReferenceVersion),
+                    program: program,
+                    initial:
+                        (program == FieldProgram.pota
+                            ? current.mapDetails.contactPota
+                            : current.mapDetails.contactSota) ??
+                        '',
+                    own: false,
+                    error: _fieldReferenceError,
+                    onChanged: (value) => _editContactReference(program, value),
+                  ),
+                _activityEditButton(current.mapDetails),
+              ],
+            ),
+          ],
           // 失败状态：错误卡片 + 重试按钮
           if (status == LogStatus.failed) ...[
             const SizedBox(height: 12),
@@ -4325,6 +4389,13 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   label: Text(l10n.qsoMapLogFields),
                 ),
               ),
+              if (!fmo &&
+                  !widget.practice &&
+                  current.mapDetails.fieldProgram == null &&
+                  !current.mapDetails.hasPota &&
+                  !current.mapDetails.hasSota &&
+                  current.mapDetails.activationNumber == null)
+                _activityEditButton(current.mapDetails),
             ],
           ),
           const SizedBox(height: 16),
@@ -4539,7 +4610,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   AppLayout.primaryActionHeight,
                 ),
               ),
-              onPressed: busy || (showConfirm && !canConfirm)
+              onPressed:
+                  busy ||
+                      _fieldReferenceError != null ||
+                      (showConfirm && !canConfirm)
                   ? null
                   : () => _saveReview(primaryStatus),
               icon: _saving
@@ -4669,7 +4743,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   }
 
   Future<void> _saveReview(LogStatus targetStatus) async {
-    if (_saving || _retrying) return;
+    if (_saving || _retrying || _fieldReferenceError != null) return;
     final l10n = context.l10n;
     if (!_validateFrequency(l10n)) {
       setState(() => _saveError = l10n.invalidFrequency);
@@ -4717,6 +4791,48 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Widget _activityEditButton(QsoMapDetails details) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton.icon(
+      onPressed: () async {
+        final edited = await showDialog<QsoMapDetails>(
+          context: context,
+          builder: (_) => _QsoActivityDialog(details: details),
+        );
+        if (!mounted || edited == null) return;
+        setState(() {
+          _editedMapDetails = edited;
+          _fieldReferenceError = null;
+          _fieldReferenceVersion++;
+        });
+      },
+      icon: const Icon(Icons.landscape_outlined),
+      label: Text(context.l10n.fieldEditActivity),
+    ),
+  );
+
+  void _editContactReference(FieldProgram program, String raw) {
+    setState(() {
+      if (!program.acceptsReference(raw)) {
+        _fieldReferenceError = context.l10n.fieldInvalidReference(
+          program.label,
+          program.example,
+        );
+        return;
+      }
+      _fieldReferenceError = null;
+      final value = _optionalFieldActivityText(program.normalizeReference(raw));
+      final details = _editedMapDetails ?? _baseDraft.mapDetails;
+      _editedMapDetails = details.withFieldActivity(
+        pota: details.pota,
+        sota: details.sota,
+        contactPota: program == FieldProgram.pota ? value : details.contactPota,
+        contactSota: program == FieldProgram.sota ? value : details.contactSota,
+        activationNumber: details.activationNumber,
+      );
+    });
   }
 
   Future<void> _recapFromTranscript() async {
@@ -4772,10 +4888,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       _editedFields.add(QsoFieldKey.frequency);
       _frequencyError = _frequencyErrorText(value, l10n);
       _saveError = null;
-      if (suggestedBand != null && _band == null) {
+      if (_bandSuggested || (suggestedBand != null && _band == null)) {
         _editedFields.add(QsoFieldKey.band);
         _band = suggestedBand;
-        _bandSuggested = true;
+        _bandSuggested = suggestedBand != null;
       }
     });
   }
@@ -4869,6 +4985,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   _editedFields.contains(QsoFieldKey.dateTime),
               submode: _mode == draft.mode.value ? adif.submode : null,
               contactRig: adif.contactRig,
+              stationCallsign: adif.stationCallsign,
             ),
       recordingRange: draft.recordingRange,
     );

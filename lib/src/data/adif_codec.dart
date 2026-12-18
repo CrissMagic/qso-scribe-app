@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../domain/app_models.dart';
+import '../domain/qso_activation.dart';
 import '../domain/qso_geography.dart';
 import '../domain/qso_radio.dart';
 
@@ -10,6 +11,9 @@ export '../domain/qso_radio.dart' show adifBandForFrequency, effectiveAdifBand;
 
 String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
   final dateTime = qso.dateTime.value;
+  final details = qso.mapDetails;
+  final activityExport = includeMapDetails && _hasFieldTemplate(qso);
+  final (mode, submode) = _recordMode(qso, standard: activityExport);
   return [
     _field('CALL', qso.callsign.value),
     if (dateTime != null) _field('QSO_DATE', _date(dateTime)),
@@ -18,11 +22,10 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
         'TIME_ON',
         _time(dateTime, qso.adifDetails?.minutePrecision == true),
       ),
-    _field('BAND', qso.band.value),
+    _field('BAND', activityExport ? effectiveAdifBand(qso) : qso.band.value),
     _field('FREQ', qso.frequency.value),
-    _field('MODE', qso.mode.value),
-    if (qso.adifDetails?.submode case final submode?)
-      _field('SUBMODE', submode),
+    _field('MODE', mode),
+    if (submode != null) _field('SUBMODE', submode),
     _field('RST_SENT', qso.sentRst.value),
     _field('RST_RCVD', qso.receivedRst.value),
     if (qso.name?.value.isNotEmpty ?? false) _field('NAME', qso.name!.value),
@@ -32,7 +35,8 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
     if (qso.rig?.value.isNotEmpty ?? false) _field('MY_RIG', qso.rig!.value),
     if (qso.adifDetails?.contactRig case final rig?) _field('RIG', rig),
     if (includeMapDetails) ...[
-      if (qso.adifDetails?.stationCallsign case final callsign?)
+      if ((details.stationCallsign ?? qso.adifDetails?.stationCallsign)
+          case final callsign?)
         _field('STATION_CALLSIGN', callsign),
       ..._locationFields('', qso.mapDetails.contact),
       ..._locationFields(
@@ -40,13 +44,49 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
         qso.mapDetails.origin ?? QsoMapLocation.parse(qso.stationLocation),
       ),
       if (qso.mapDetails.dxcc case final dxcc?) _field('DXCC', '$dxcc'),
-      if (qso.mapDetails.pota case final pota?) _field('MY_POTA_REF', pota),
-      if (qso.mapDetails.sota case final sota?) _field('MY_SOTA_REF', sota),
+      ..._potaFields(details.pota, own: true),
+      ..._potaFields(details.contactPota, own: false),
+      if (details.sota case final sota?) _field('MY_SOTA_REF', sota),
+      if (details.contactSota case final sota?) _field('SOTA_REF', sota),
+      if (details.activationNumber case final number?)
+        _field('APP_QSOSCRIBE_ACTIVATION_NUMBER', number),
+      if (details.fieldProgram case final program?)
+        _field('APP_QSOSCRIBE_FIELD_PROGRAM', program.label),
       if (qso.mapDetails.activity case final activity?)
         _field('APP_QSOSCRIBE_ACTIVITY', activity),
     ],
     '<EOR>',
   ].join(' ');
+}
+
+bool _hasFieldTemplate(QsoDraft qso) =>
+    qso.mapDetails.hasPota ||
+    qso.mapDetails.hasSota ||
+    qso.mapDetails.fieldProgram != null;
+
+(String, String?) _recordMode(QsoDraft qso, {required bool standard}) {
+  final mode = qso.mode.value;
+  final submode = qso.adifDetails?.submode;
+  final upper = mode.toUpperCase();
+  return standard && (upper == 'USB' || upper == 'LSB')
+      ? ('SSB', upper)
+      : (mode, submode);
+}
+
+Iterable<String> _potaFields(String? value, {required bool own}) sync* {
+  if (value == null) return;
+  final prefix = own ? 'MY_' : '';
+  yield _field('${prefix}POTA_REF', value);
+  final program = FieldProgram.pota;
+  if (value.isEmpty || !program.acceptsReference(value)) return;
+  // The POTA uploader uses one park per legacy field.
+  final primary = program.normalizeReference(value).split(',').first.split('@');
+  yield _field('${prefix}SIG', program.label);
+  yield _field('${prefix}SIG_INFO', primary.first);
+  if (own && primary.length == 2) {
+    final [country, region] = primary.last.split('-');
+    if (country == 'US' || country == 'CA') yield _field('MY_STATE', region);
+  }
 }
 
 Iterable<String> _locationFields(
@@ -298,6 +338,28 @@ AdifRecord _decodeFields(
   AdifProblem? problem,
 ) {
   String read(String name) => fields[name] ?? '';
+  String? optionalText(String name) {
+    final value = read(name).trim();
+    return value.isEmpty ? null : value;
+  }
+
+  String? reference(FieldProgram program, String tag, {String? legacy}) {
+    final value = optionalText(tag) ?? legacy;
+    return value == null ? null : program.normalizeReference(value);
+  }
+
+  String? legacyPota(String prefix) {
+    final group = optionalText('${prefix}SIG')?.toUpperCase();
+    final info = optionalText('${prefix}SIG_INFO');
+    if (info == null || !FieldProgram.pota.acceptsReference(info)) return null;
+    if (group == 'POTA') return info;
+    // The uploader also documents logs that omit the program tag.
+    if (group == null && !info.toUpperCase().split('-').first.endsWith('FF')) {
+      return info;
+    }
+    return null;
+  }
+
   final call = read('CALL').toUpperCase();
   AdifRecord invalid(AdifProblem reason) =>
       AdifRecord._(number, call, problem: reason);
@@ -384,15 +446,24 @@ AdifRecord _decodeFields(
         final value? when value >= 0 && value <= 999 => value,
         _ => null,
       },
-      pota: fields['MY_POTA_REF']?.trim().isNotEmpty == true
-          ? fields['MY_POTA_REF']
-          : null,
-      sota: fields['MY_SOTA_REF']?.trim().isNotEmpty == true
-          ? fields['MY_SOTA_REF']
-          : null,
-      activity: fields['APP_QSOSCRIBE_ACTIVITY']?.trim().isNotEmpty == true
-          ? fields['APP_QSOSCRIBE_ACTIVITY']
-          : null,
+      pota: reference(
+        FieldProgram.pota,
+        'MY_POTA_REF',
+        legacy: legacyPota('MY_'),
+      ),
+      contactPota: reference(
+        FieldProgram.pota,
+        'POTA_REF',
+        legacy: legacyPota(''),
+      ),
+      sota: reference(FieldProgram.sota, 'MY_SOTA_REF'),
+      contactSota: reference(FieldProgram.sota, 'SOTA_REF'),
+      activity: optionalText('APP_QSOSCRIBE_ACTIVITY'),
+      activationNumber: optionalText('APP_QSOSCRIBE_ACTIVATION_NUMBER'),
+      fieldProgram:
+          FieldProgram.values.asNameMap()[optionalText(
+            'APP_QSOSCRIBE_FIELD_PROGRAM',
+          )?.toLowerCase()],
     ),
     status: sent.isEmpty || received.isEmpty
         ? LogStatus.needsReview
@@ -438,13 +509,23 @@ String canonicalAdifFrequency(String value) {
 String adifFingerprint(QsoDraft qso) {
   final time = qso.dateTime.value;
   final minutePrecision = qso.adifDetails?.minutePrecision == true;
+  final (mode, submode) = _recordMode(qso, standard: _hasFieldTemplate(qso));
+  final details = qso.mapDetails;
+  String parks(String? value) {
+    if (value == null) return '';
+    final ids =
+        FieldProgram.pota.normalizeReference(value).split(',').toSet().toList()
+          ..sort();
+    return ids.join(',');
+  }
+
   final values = [
     qso.callsign.value.trim().toUpperCase(),
     if (time != null) ...[_date(time), _time(time, minutePrecision)],
     effectiveAdifBand(qso),
     canonicalAdifFrequency(qso.frequency.value),
-    qso.mode.value.trim().toUpperCase(),
-    qso.adifDetails?.submode ?? '',
+    mode.trim().toUpperCase(),
+    submode ?? '',
     qso.sentRst.value.trim(),
     qso.receivedRst.value.trim(),
     qso.name?.value.trim() ?? '',
@@ -452,6 +533,12 @@ String adifFingerprint(QsoDraft qso) {
     qso.notes?.value.trim() ?? '',
     qso.rig?.value.trim() ?? '',
     qso.adifDetails?.contactRig ?? '',
+    if (details.hasPota || details.hasSota) ...[
+      parks(details.pota),
+      parks(details.contactPota),
+      FieldProgram.sota.normalizeReference(details.sota ?? ''),
+      FieldProgram.sota.normalizeReference(details.contactSota ?? ''),
+    ],
   ];
   return sha256.convert(utf8.encode(jsonEncode(values))).toString();
 }

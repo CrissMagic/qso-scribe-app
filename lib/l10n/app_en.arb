@@ -1308,5 +1308,44 @@
         "type": "String"
       }
     }
-  }
+  },
+  "fieldTemplate": "Field activity template",
+  "fieldOrdinary": "General QSO",
+  "fieldStartSession": "Start field session",
+  "fieldQsoActivity": "Field activity",
+  "fieldEditActivity": "Edit activity details",
+  "fieldActivationNumber": "Activation ID (optional)",
+  "fieldActivationNumberHelp": "Your identifier for this activation.",
+  "fieldHunterHelp": "Leave blank when only the other station is activating.",
+  "fieldOwnReference": "My {program} reference",
+  "fieldContactReference": "Contact’s {program} reference",
+  "fieldInvalidReference": "Enter a {program} reference like {example}.",
+  "fieldSavedCallsign": "Callsign saved with this activity session.",
+  "@fieldOwnReference": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "@fieldContactReference": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "@fieldInvalidReference": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldContactChanged": "The current contact has changed. Reopen activity details to edit it.",
+  "fieldExportSession": "Export this session",
+  "fieldExportReviewed": "Confirmed and exported"
 }

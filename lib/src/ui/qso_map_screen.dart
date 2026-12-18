@@ -124,9 +124,9 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  station?.parameters.name.trim().isNotEmpty ==
+                                  station?.parameters.displayName.isNotEmpty ==
                                           true
-                                      ? station!.parameters.name
+                                      ? station!.parameters.displayName
                                       : _mapPeriodLabel(context, filter),
                                   style: text.appMetricValue.copyWith(
                                     fontWeight: FontWeight.w700,

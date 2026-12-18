@@ -19,6 +19,8 @@ class QsoQuery {
     this.band,
     this.mode,
     this.search,
+    this.stationSessionId,
+    this.includeExported = false,
   });
 
   final LogStatus? status;
@@ -27,6 +29,8 @@ class QsoQuery {
   final String? band;
   final String? mode;
   final String? search;
+  final String? stationSessionId;
+  final bool includeExported;
 }
 
 class QsoRepository {
@@ -41,9 +45,15 @@ class QsoRepository {
     ];
     final args = <Object?>[];
 
-    if (query.status != null) {
+    if (query.status == LogStatus.confirmed && query.includeExported) {
+      where.add("status IN ('confirmed', 'exported')");
+    } else if (query.status != null) {
       where.add('status = ?');
       args.add(encodeLogStatus(query.status!));
+    }
+    if (query.stationSessionId case final id?) {
+      where.add('station_session_id = ?');
+      args.add(id);
     }
     if (query.from != null) {
       where.add('qso_datetime >= ?');
@@ -454,6 +464,39 @@ class QsoRepository {
           timestamp: DateTime.now().toUtc().toIso8601String(),
         );
       }
+    });
+  }
+
+  Future<bool> updateCapturingStationActivity(
+    String id,
+    QsoMapDetails details,
+  ) async {
+    final db = await _database.instance;
+    const selector =
+        "id = ? AND station_session_id IS NOT NULL AND recording_status = 'capturing'";
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'qso_logs',
+        columns: ['field_metadata'],
+        where: selector,
+        whereArgs: [id],
+      );
+      if (rows.isEmpty) return false;
+      final metadata = _decodeFieldMetadata(
+        rows.single['field_metadata'] as String?,
+      );
+      return await txn.update(
+            'qso_logs',
+            {
+              'field_metadata': jsonEncode({
+                ...?metadata,
+                'mapDetails': details.toJson(),
+              }),
+            },
+            where: selector,
+            whereArgs: [id],
+          ) ==
+          1;
     });
   }
 

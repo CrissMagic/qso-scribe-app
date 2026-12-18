@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'qso_activation.dart';
 import 'qso_geography.dart';
 
 enum AppLocaleMode { system, zh, en }
@@ -31,6 +32,7 @@ class StationParameters {
     this.power = '',
     this.location = '',
     this.kind = StationProfileKind.preset,
+    this.activation,
   });
 
   factory StationParameters.fromJson(Object? value) {
@@ -42,6 +44,7 @@ class StationParameters {
       power: map['power'] as String,
       location: map['location'] as String,
       kind: StationProfileKind.values.byName(map['kind'] as String),
+      activation: StationActivation.fromJson(map['activation']),
     );
   }
 
@@ -51,24 +54,46 @@ class StationParameters {
   final String power;
   final String location;
   final StationProfileKind kind;
+  final StationActivation? activation;
 
-  Map<String, String> toJson() => {
+  String get displayName => [
+    if (name.trim().isNotEmpty) name,
+    if (activation case final value?) value.program.label,
+    ?activation?.number,
+  ].join(' · ');
+
+  Map<String, Object?> toJson() => {
     'name': name,
     'frequency': frequency,
     'mode': mode,
     'power': power,
     'location': location,
     'kind': kind.name,
+    if (activation != null) 'activation': activation!.toJson(),
   };
 
+  StationParameters withActivation(StationActivation? value) =>
+      StationParameters(
+        name: name,
+        frequency: frequency,
+        mode: mode,
+        power: power,
+        location: location,
+        kind: kind,
+        activation: value,
+      );
+
   StationParameters apply(StationParameters profile) {
-    if (profile.kind == StationProfileKind.preset) return profile;
+    if (profile.kind == StationProfileKind.preset) {
+      return profile.withActivation(activation);
+    }
     return StationParameters(
       name: name,
       frequency: profile.frequency,
       mode: profile.mode.isEmpty ? mode : profile.mode,
       power: power,
       location: location,
+      activation: activation,
     );
   }
 }
@@ -87,6 +112,28 @@ class StationSession {
   final DateTime? endedAt;
   final StationParameters parameters;
   final bool allowCloud;
+
+  QsoDraft newContact(DateTime time, {bool manual = false}) {
+    const blank = QsoField(value: '', confidence: 0.2);
+    QsoField<String> snapshot(String value) =>
+        value.isEmpty ? blank : QsoField(value: value, reviewed: true);
+    return QsoDraft(
+      callsign: blank,
+      dateTime: QsoField(value: time, reviewed: true),
+      band: blank,
+      frequency: snapshot(parameters.frequency),
+      mode: snapshot(parameters.mode),
+      power: parameters.power.isEmpty ? null : snapshot(parameters.power),
+      sentRst: blank,
+      receivedRst: blank,
+      status: manual ? LogStatus.needsReview : LogStatus.draft,
+      manualEntry: manual,
+      recordedAt: time,
+      stationSessionId: id,
+      stationLocation: parameters.location,
+      mapDetails: QsoMapDetails.forActivation(parameters.activation),
+    );
+  }
 }
 
 enum ExternalLogbook { qrz }
@@ -302,6 +349,9 @@ class QsoDraft {
       recordingStatus != RecordingStatus.processingCloud;
 
   bool get hasOperatorEdits =>
+      mapDetails.fieldActivityEdited ||
+      mapDetails.contactPota != null ||
+      mapDetails.contactSota != null ||
       dateTime.userEdited ||
       [
         callsign,
@@ -817,13 +867,23 @@ class ImportDraft {
 }
 
 class ExportFilter {
-  const ExportFilter({this.status, this.from, this.to, this.band, this.mode});
+  const ExportFilter({
+    this.status,
+    this.from,
+    this.to,
+    this.band,
+    this.mode,
+    this.stationSessionId,
+    this.includeExported = false,
+  });
 
   final LogStatus? status;
   final DateTime? from;
   final DateTime? to;
   final String? band;
   final String? mode;
+  final String? stationSessionId;
+  final bool includeExported;
 }
 
 class ExportHistoryEntry {
