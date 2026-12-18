@@ -3836,6 +3836,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   LogStatus get status => _baseDraft.status;
   late QsoDraft _baseDraft;
   QsoMapDetails? _editedMapDetails;
+  String? _fieldReferenceInput;
   String? _fieldReferenceError;
   int _fieldReferenceVersion = 0;
   final Set<QsoFieldKey> _editedFields = {};
@@ -4095,6 +4096,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     key: ValueKey(_fieldReferenceVersion),
                     program: program,
                     initial:
+                        _fieldReferenceInput ??
                         (program == FieldProgram.pota
                             ? current.mapDetails.contactPota
                             : current.mapDetails.contactSota) ??
@@ -4804,6 +4806,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         if (!mounted || edited == null) return;
         setState(() {
           _editedMapDetails = edited;
+          _fieldReferenceInput = null;
           _fieldReferenceError = null;
           _fieldReferenceVersion++;
         });
@@ -4815,6 +4818,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
 
   void _editContactReference(FieldProgram program, String raw) {
     setState(() {
+      _fieldReferenceInput = raw;
       if (!program.acceptsReference(raw)) {
         _fieldReferenceError = context.l10n.fieldInvalidReference(
           program.label,
