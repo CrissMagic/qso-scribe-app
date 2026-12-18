@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../domain/app_models.dart';
+import '../domain/qso_geography.dart';
+import '../domain/qso_radio.dart';
 
-String toAdifRecord(QsoDraft qso) {
+export '../domain/qso_radio.dart' show adifBandForFrequency, effectiveAdifBand;
+
+String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
   final dateTime = qso.dateTime.value;
   return [
     _field('CALL', qso.callsign.value),
@@ -27,8 +31,69 @@ String toAdifRecord(QsoDraft qso) {
       _field('COMMENT', qso.notes!.value),
     if (qso.rig?.value.isNotEmpty ?? false) _field('MY_RIG', qso.rig!.value),
     if (qso.adifDetails?.contactRig case final rig?) _field('RIG', rig),
+    if (includeMapDetails) ...[
+      ..._locationFields('', qso.mapDetails.contact),
+      ..._locationFields(
+        'MY_',
+        qso.mapDetails.origin ?? QsoMapLocation.parse(qso.stationLocation),
+      ),
+      if (qso.mapDetails.dxcc case final dxcc?) _field('DXCC', '$dxcc'),
+      if (qso.mapDetails.pota case final pota?) _field('MY_POTA_REF', pota),
+      if (qso.mapDetails.sota case final sota?) _field('MY_SOTA_REF', sota),
+      if (qso.mapDetails.activity case final activity?)
+        _field('APP_QSOSCRIBE_ACTIVITY', activity),
+    ],
     '<EOR>',
   ].join(' ');
+}
+
+Iterable<String> _locationFields(
+  String prefix,
+  QsoMapLocation? location,
+) sync* {
+  if (location == null) return;
+  yield _field('${prefix}GRIDSQUARE', location.locator ?? location.grid);
+  if (location.coordinates case final point?) {
+    yield _field('${prefix}LAT', _adifAngle(point.latitude, 'N', 'S'));
+    yield _field('${prefix}LON', _adifAngle(point.longitude, 'E', 'W'));
+  }
+}
+
+String _adifAngle(double value, String positive, String negative) {
+  final thousandths = (value.abs() * 60000).round();
+  final degrees = '${thousandths ~/ 60000}'.padLeft(3, '0');
+  final minutes = ((thousandths % 60000) / 1000)
+      .toStringAsFixed(3)
+      .padLeft(6, '0');
+  return '${value.isNegative ? negative : positive}$degrees $minutes';
+}
+
+final _adifLocation = RegExp(r'^([NSEW])([0-9]{3}) +([0-9]{2}\.[0-9]{3})$');
+
+double? _decodeAngle(String raw, String positive, String negative) {
+  final parts = _adifLocation.firstMatch(raw.toUpperCase());
+  if (parts == null || (parts[1] != positive && parts[1] != negative)) {
+    return null;
+  }
+  final minutes = double.parse(parts[3]!);
+  if (minutes >= 60) return null;
+  final degrees = int.parse(parts[2]!) + minutes / 60;
+  return parts[1] == negative ? -degrees : degrees;
+}
+
+QsoMapLocation? _readLocation(Map<String, String> fields, String prefix) {
+  final locator = normalizeGrid(fields['${prefix}GRIDSQUARE']);
+  final point = GeoPoint.validated(
+    _decodeAngle(fields['${prefix}LAT'] ?? '', 'N', 'S'),
+    _decodeAngle(fields['${prefix}LON'] ?? '', 'E', 'W'),
+  );
+  return point == null && locator == null
+      ? null
+      : QsoMapLocation(
+          coordinates: point,
+          locator: locator,
+          source: QsoLocationSource.adif,
+        );
 }
 
 String _field(String name, String value) => '<$name:${value.length}>$value';
@@ -269,7 +334,7 @@ AdifRecord _decodeFields(
   if (band.isNotEmpty &&
       mhz != null &&
       band != inferredBand &&
-      (inferredBand != null || _adifBands.any((range) => range.$3 == band))) {
+      (inferredBand != null || isEnumeratedAdifBand(band))) {
     return invalid(AdifProblem.bandFrequencyMismatch);
   }
   if (band.isEmpty && frequency.isEmpty) {
@@ -310,6 +375,23 @@ AdifRecord _decodeFields(
     qth: optional(['QTH_INTL', 'QTH']),
     notes: optional(['COMMENT_INTL', 'COMMENT', 'NOTES_INTL', 'NOTES']),
     rig: optional(['MY_RIG_INTL', 'MY_RIG']),
+    mapDetails: QsoMapDetails(
+      contact: _readLocation(fields, ''),
+      origin: _readLocation(fields, 'MY_'),
+      dxcc: switch (int.tryParse(read('DXCC'))) {
+        final value? when value >= 0 && value <= 999 => value,
+        _ => null,
+      },
+      pota: fields['MY_POTA_REF']?.trim().isNotEmpty == true
+          ? fields['MY_POTA_REF']
+          : null,
+      sota: fields['MY_SOTA_REF']?.trim().isNotEmpty == true
+          ? fields['MY_SOTA_REF']
+          : null,
+      activity: fields['APP_QSOSCRIBE_ACTIVITY']?.trim().isNotEmpty == true
+          ? fields['APP_QSOSCRIBE_ACTIVITY']
+          : null,
+    ),
     status: sent.isEmpty || received.isEmpty
         ? LogStatus.needsReview
         : LogStatus.confirmed,
@@ -344,50 +426,6 @@ String canonicalAdifFrequency(String value) {
       '${parts.length == 2 && fraction.isNotEmpty ? '.$fraction' : ''}';
 }
 
-// ADIF 3.1.7 band enumeration, in MHz.
-const _adifBands = <(double, double, String)>[
-  (0.1357, 0.1378, '2190m'),
-  (0.472, 0.479, '630m'),
-  (0.501, 0.504, '560m'),
-  (1.8, 2.0, '160m'),
-  (3.5, 4.0, '80m'),
-  (5.06, 5.45, '60m'),
-  (7, 7.3, '40m'),
-  (10.1, 10.15, '30m'),
-  (14, 14.35, '20m'),
-  (18.068, 18.168, '17m'),
-  (21, 21.45, '15m'),
-  (24.89, 24.99, '12m'),
-  (28, 29.7, '10m'),
-  (40, 45, '8m'),
-  (50, 54, '6m'),
-  (54.000001, 69.9, '5m'),
-  (70, 71, '4m'),
-  (144, 148, '2m'),
-  (222, 225, '1.25m'),
-  (420, 450, '70cm'),
-  (902, 928, '33cm'),
-  (1240, 1300, '23cm'),
-  (2300, 2450, '13cm'),
-  (3300, 3500, '9cm'),
-  (5650, 5925, '6cm'),
-  (10000, 10500, '3cm'),
-  (24000, 24250, '1.25cm'),
-  (47000, 47200, '6mm'),
-  (75500, 81000, '4mm'),
-  (119980, 123000, '2.5mm'),
-  (134000, 149000, '2mm'),
-  (241000, 250000, '1mm'),
-  (300000, 7500000, 'submm'),
-];
-
-String? adifBandForFrequency(double mhz) {
-  for (final (low, high, band) in _adifBands) {
-    if (mhz >= low && mhz <= high) return band;
-  }
-  return null;
-}
-
 String adifFingerprint(QsoDraft qso) {
   final time = qso.dateTime.value;
   final minutePrecision = qso.adifDetails?.minutePrecision == true;
@@ -407,11 +445,4 @@ String adifFingerprint(QsoDraft qso) {
     qso.adifDetails?.contactRig ?? '',
   ];
   return sha256.convert(utf8.encode(jsonEncode(values))).toString();
-}
-
-String effectiveAdifBand(QsoDraft qso) {
-  final band = qso.band.value.trim().toLowerCase();
-  if (band.isNotEmpty) return band;
-  final mhz = double.tryParse(qso.frequency.value);
-  return mhz == null ? '' : adifBandForFrequency(mhz) ?? '';
 }

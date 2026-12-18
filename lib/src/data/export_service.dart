@@ -29,7 +29,7 @@ class ExportService {
       ..writeln('<EOH>');
 
     for (final qso in qsos) {
-      buffer.writeln(toAdifRecord(qso));
+      buffer.writeln(toAdifRecord(qso, includeMapDetails: true));
     }
     return _generatedExport(buffer.toString(), qsos);
   }

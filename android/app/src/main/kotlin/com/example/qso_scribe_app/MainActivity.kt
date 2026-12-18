@@ -103,7 +103,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/local_backup")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "save", "open" -> {
+                    "save", "saveReport", "open" -> {
                         val path = call.argument<String>("path")
                         val limit = call.argument<Number>("limit")?.toLong()
                         val file = path?.let { File(it).canonicalFile }
@@ -114,11 +114,15 @@ class MainActivity : FlutterActivity() {
                             result.error("backup_request", null, null)
                             return@setMethodCallHandler
                         }
-                        val exporting = call.method == "save"
+                        val exporting = call.method != "open"
                         val intent = Intent(if (exporting) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-                            type = if (exporting) "application/octet-stream" else "*/*"
+                            type = when (call.method) {
+                                "saveReport" -> "text/plain"
+                                "save" -> "application/octet-stream"
+                                else -> "*/*"
+                            }
                             if (exporting) putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
                         }
                         backupTransfer = BackupTransfer(file, exporting, limit, result)
@@ -130,6 +134,28 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/map_report")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "share") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val text = call.arguments as? String
+                if (text.isNullOrBlank() || text.toByteArray(Charsets.UTF_8).size > 256 * 1024) {
+                    result.error("report_size", null, null)
+                    return@setMethodCallHandler
+                }
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                try {
+                    startActivity(Intent.createChooser(intent, null))
+                    result.success(null)
+                } catch (_: ActivityNotFoundException) {
+                    result.error("report_share", null, null)
                 }
             }
         MethodChannel(
