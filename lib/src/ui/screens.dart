@@ -4295,6 +4295,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 if (_satellite case final satellite?)
                   for (final line in _satelliteLabels(l10n, satellite))
                     Text(line),
+                const SizedBox(height: AppLayout.smallGap),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton.icon(
@@ -4303,6 +4304,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     onPressed: _editSatellite,
                   ),
                 ),
+                const SizedBox(height: AppLayout.groupGap),
               ],
               if (fmo)
                 ExpansionTile(
