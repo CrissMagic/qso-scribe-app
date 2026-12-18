@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
+import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
@@ -14,6 +15,20 @@ import 'package:qso_scribe_app/src/state/station_session_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+const _legacyPowerOptions = [
+  '0.5W',
+  '00,500w',
+  '5',
+  '10 W',
+  '200mW',
+  '1 kW',
+  'LOW / field',
+];
+const _legacyRig = StationEquipment(
+  name: 'VR-N76',
+  powerOptions: _legacyPowerOptions,
+);
 
 void main() {
   test('equipment strings survive SQLite close and reopen', () async {
@@ -39,6 +54,100 @@ void main() {
     expect(equipment.first.powerOptions, primary.powerOptions);
     expect(equipment.last.powerOptions, secondary.powerOptions);
   });
+
+  testWidgets(
+    'legacy power labels are consistent and equivalent rows stay separate',
+    (tester) async {
+      final settings = _EquipmentSettings()..saved = const [_legacyRig];
+      await tester.pumpWidget(
+        _app(const StationEquipmentScreen(), settings: settings),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          '0.5 W, 0.5 W, 5 W, 10 W, 200mW, 1 kW, LOW / field',
+        ),
+        findsOneWidget,
+      );
+      await _tap(tester, find.byTooltip('Edit equipment'));
+      expect(find.text('0.5 W'), findsNWidgets(2));
+      for (final label in ['5 W', '10 W', '200mW', '1 kW', 'LOW / field']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      await _tap(tester, find.byTooltip('Edit power 0.5 W').last);
+      final field = tester.widget<TextField>(find.byType(TextField).last);
+      expect(field.controller?.text, '0.5');
+      expect(field.decoration?.suffixText, 'W');
+      await _tap(tester, find.text('Apply edit'));
+      await _tap(tester, find.text('Confirm and save'));
+      expect(settings.saved.single.powerOptions, _legacyPowerOptions);
+    },
+  );
+
+  testWidgets(
+    'review power preset menu keeps raw values and distinct duplicates',
+    (tester) async {
+      final settings = _EquipmentSettings()..saved = const [_legacyRig];
+      final repository = _PowerQsoRepository();
+      final draft = (await _Capture().build()).currentDraft.copyWith(
+        callsign: const QsoField(value: 'N0AUDIT'),
+        dateTime: QsoField(value: DateTime.utc(2026, 12, 18)),
+        band: const QsoField(value: '2m'),
+        frequency: const QsoField(value: '145.500'),
+        mode: const QsoField(value: 'FM'),
+        sentRst: const QsoField(value: '59'),
+        receivedRst: const QsoField(value: '59'),
+        power: const QsoField(value: 'Old reading 7W'),
+      );
+      await tester.pumpWidget(
+        _app(
+          QsoReviewScreen(draft: draft),
+          settings: settings,
+          repository: repository,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final powerField = find.widgetWithText(TextFormField, 'Power');
+      await tester.scrollUntilVisible(
+        powerField,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      TextEditingController powerController() =>
+          tester.widget<TextFormField>(powerField).controller!;
+      expect(powerController().text, 'Old reading 7W');
+
+      await _tap(
+        tester,
+        find.byType(DropdownButtonFormField<StationEquipment?>),
+      );
+      await _tap(tester, find.text(_legacyRig.name).last);
+      expect(powerController().text, '0.5 W');
+      final popup = find.descendant(
+        of: powerField,
+        matching: find.byType(PopupMenuButton<String>),
+      );
+      await _tap(tester, popup);
+      final items = tester.widgetList<PopupMenuItem<String>>(
+        find.byType(PopupMenuItem<String>),
+      );
+      expect(items.map((item) => item.value), _legacyPowerOptions);
+      expect(items.map((item) => (item.child! as Text).data), [
+        '0.5 W',
+        '0.5 W',
+        '5 W',
+        '10 W',
+        '200mW',
+        '1 kW',
+        'LOW / field',
+      ]);
+      await _tap(tester, find.text('0.5 W').last);
+      expect(powerController().text, '0.5 W');
+      await _tap(tester, find.text('Confirm and save'));
+      expect(repository.saved?.power?.value, '00,500w');
+      expect(settings.saved.single.powerOptions, _legacyPowerOptions);
+    },
+  );
 
   testWidgets('power editor saves decimals and retains legacy values by rig', (
     tester,
@@ -174,7 +283,7 @@ void main() {
             capture: capture,
             language: language,
             brightness: brightness,
-            scale: 1.3,
+            scale: width == 844 ? 0.85 : 1.3,
           ),
         );
         await tester.pumpAndSettle();
@@ -199,14 +308,42 @@ void main() {
         );
         expect(connectOnly.hitTestable(), findsOneWidget);
         expect(connectAndRecord.hitTestable(), findsOneWidget);
+        expect(tester.getSize(connectOnly).height, greaterThanOrEqualTo(48));
+        expect(
+          tester.getSize(connectAndRecord).height,
+          greaterThanOrEqualTo(48),
+        );
         if (width == 320 && language == 'en') {
           expect(
             tester.getTopLeft(connectOnly).dy,
             lessThan(tester.getTopLeft(connectAndRecord).dy),
           );
           expect(
+            tester.getTopLeft(connectOnly).dx,
+            tester.getTopLeft(connectAndRecord).dx,
+          );
+          expect(
             tester.getTopRight(connectOnly).dx,
             tester.getTopRight(connectAndRecord).dx,
+          );
+          final only = tester.element(connectOnly);
+          final record = tester.element(connectAndRecord);
+          for (var tab = 0; tab < 8 && !_hasFocusedDescendant(only); tab++) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await tester.pumpAndSettle();
+          }
+          expect(_hasFocusedDescendant(only), isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+          expect(_hasFocusedDescendant(record), isTrue);
+        } else {
+          expect(
+            tester.getCenter(connectOnly).dy,
+            tester.getCenter(connectAndRecord).dy,
+          );
+          expect(
+            tester.getTopRight(connectOnly).dx,
+            lessThan(tester.getTopLeft(connectAndRecord).dx),
           );
         }
         await _tap(tester, close);
@@ -309,6 +446,15 @@ void main() {
   );
 }
 
+bool _hasFocusedDescendant(Element target) {
+  var focused = false;
+  FocusManager.instance.primaryFocus?.context?.visitAncestorElements((element) {
+    focused = element == target;
+    return !focused;
+  });
+  return focused;
+}
+
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
@@ -326,6 +472,7 @@ void _viewport(WidgetTester tester, Size size) {
 Widget _app(
   Widget home, {
   _EquipmentSettings? settings,
+  QsoRepository? repository,
   Vrn76Receiver? radio,
   _Capture? capture,
   double scale = 1,
@@ -335,6 +482,7 @@ Widget _app(
   overrides: [
     if (settings != null)
       settingsRepositoryProvider.overrideWithValue(settings),
+    if (repository != null) qsoRepositoryProvider.overrideWithValue(repository),
     if (radio != null) vrn76ReceiverProvider.overrideWithValue(radio),
     if (capture != null) qsoCaptureProvider.overrideWith(() => capture),
     transcriptionModeProvider.overrideWithValue(TranscriptionMode.streaming),
@@ -356,6 +504,22 @@ Widget _app(
   ),
 );
 
+class _PowerQsoRepository extends QsoRepository {
+  _PowerQsoRepository() : super(AppDatabase());
+
+  QsoDraft? saved;
+
+  @override
+  Future<String> saveQso(QsoDraft qso) async {
+    saved = qso;
+    return 'power-fixture';
+  }
+
+  @override
+  Future<List<QsoDraft>> listQsos([QsoQuery query = const QsoQuery()]) async =>
+      [?saved];
+}
+
 class _EquipmentSettings extends SettingsRepository {
   _EquipmentSettings() : super(AppDatabase());
 
@@ -368,6 +532,9 @@ class _EquipmentSettings extends SettingsRepository {
     ),
     StationEquipment(name: 'FT-65', powerOptions: ['5W']),
   ];
+
+  @override
+  Future<AppSettings> loadSettings() async => const AppSettings.defaults();
 
   @override
   Future<List<StationEquipment>> loadEquipment() async => saved;

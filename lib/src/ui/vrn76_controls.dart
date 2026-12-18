@@ -210,6 +210,8 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     final connectLabel = reconnect
         ? (canRecord ? l10n.vrn76ReconnectOnly : l10n.vrn76Reconnect)
         : (canRecord ? l10n.vrn76ConnectOnly : l10n.vrn76Connect);
+    final connectOnly = canConnect ? () => _connect(record: false) : null;
+    final disconnect = _busy ? null : () => _run(receiver.disconnect);
     String deviceName(Vrn76Device device) =>
         device.name.isEmpty ? l10n.vrn76Unnamed : device.name;
     return _AppDialog(
@@ -333,31 +335,24 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
           ],
         ],
       ),
+      actionPair: canRecord
+          ? _DialogActionPair(
+              secondaryLabel: linked ? l10n.vrn76Disconnect : connectLabel,
+              onSecondary: linked ? disconnect : connectOnly,
+              outlineSecondary: !linked,
+              primaryLabel: linked
+                  ? l10n.startRecording
+                  : l10n.vrn76ConnectRecord,
+              onPrimary: linked
+                  ? (_busy ? null : () => Navigator.pop(context, true))
+                  : (canConnect ? () => _connect(record: true) : null),
+            )
+          : null,
       actions: [
-        if (linked && !locked)
-          TextButton(
-            onPressed: _busy ? null : () => _run(receiver.disconnect),
-            child: Text(l10n.vrn76Disconnect),
-          ),
-        if (!linked && !locked && canRecord)
-          OutlinedButton(
-            onPressed: canConnect ? () => _connect(record: false) : null,
-            child: Text(connectLabel),
-          ),
+        if (linked && !locked && !canRecord)
+          TextButton(onPressed: disconnect, child: Text(l10n.vrn76Disconnect)),
         if (!linked && !locked && !canRecord)
-          FilledButton(
-            onPressed: canConnect ? () => _connect(record: false) : null,
-            child: Text(connectLabel),
-          ),
-        if (canRecord)
-          FilledButton(
-            onPressed: linked && !_busy
-                ? () => Navigator.pop(context, true)
-                : canConnect
-                ? () => _connect(record: true)
-                : null,
-            child: Text(linked ? l10n.startRecording : l10n.vrn76ConnectRecord),
-          ),
+          FilledButton(onPressed: connectOnly, child: Text(connectLabel)),
       ],
     );
   }

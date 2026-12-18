@@ -2944,14 +2944,31 @@ class EquipmentFormScreen extends ConsumerStatefulWidget {
       _EquipmentFormScreenState();
 }
 
-class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
-  static final _decimalPower = RegExp(
-    r'^(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)$',
-  );
-  static final _legacyUnit = RegExp(r'\s*[wW]$');
-  static final _leadingZeros = RegExp(r'^0+');
-  static final _trailingZeros = RegExp(r'0+$');
+final _decimalPower = RegExp(r'^(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)$');
+final _powerUnit = RegExp(r'\s*[wW]$');
+final _leadingPowerZeros = RegExp(r'^0+');
+final _trailingPowerZeros = RegExp(r'0+$');
 
+// Compare decimal text exactly so distinct presets never round to one value.
+String? _parsePowerWatts(String value, {bool allowUnit = false}) {
+  var number = value.trim();
+  if (allowUnit) number = number.replaceFirst(_powerUnit, '');
+  if (!_decimalPower.hasMatch(number)) return null;
+  final parts = number.replaceAll(',', '.').split('.');
+  final whole = parts.first.replaceFirst(_leadingPowerZeros, '');
+  final fraction = parts.length == 2
+      ? parts.last.replaceFirst(_trailingPowerZeros, '')
+      : '';
+  final integer = whole.isEmpty ? '0' : whole;
+  return fraction.isEmpty ? integer : '$integer.$fraction';
+}
+
+String _powerOptionLabel(String value) {
+  final watts = _parsePowerWatts(value, allowUnit: true);
+  return watts == null ? value : '$watts W';
+}
+
+class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _antennaController;
   final _powerController = TextEditingController();
@@ -2980,39 +2997,24 @@ class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
     super.dispose();
   }
 
-  // Compare decimal text exactly so distinct presets never round to one value.
-  String? _watts(String value, {bool legacy = false}) {
-    var number = value.trim();
-    if (legacy) number = number.replaceFirst(_legacyUnit, '');
-    if (!_decimalPower.hasMatch(number)) return null;
-    final parts = number.replaceAll(',', '.').split('.');
-    final whole = parts.first.replaceFirst(_leadingZeros, '');
-    final fraction = parts.length == 2
-        ? parts.last.replaceFirst(_trailingZeros, '')
-        : '';
-    if (whole.isEmpty && fraction.isEmpty) return null;
-    final integer = whole.isEmpty ? '0' : whole;
-    return fraction.isEmpty ? integer : '$integer.$fraction';
-  }
-
   bool _submitPower() {
     if (_saving) return false;
     final l10n = context.l10n;
     final index = _editingPower;
-    final watts = _watts(_powerController.text);
-    final unchanged =
-        index != null &&
-        watts != null &&
-        watts == _watts(_powerOptions[index], legacy: true);
-    if (watts == null) {
+    final watts = _parsePowerWatts(_powerController.text);
+    if (watts == null || watts == '0') {
       setState(() => _powerError = l10n.powerOptionInvalid);
       _powerFocus.requestFocus();
       return false;
     }
+    final unchanged =
+        index != null &&
+        watts == _parsePowerWatts(_powerOptions[index], allowUnit: true);
     if (!unchanged &&
         _powerOptions.indexed.any(
           (entry) =>
-              entry.$1 != index && _watts(entry.$2, legacy: true) == watts,
+              entry.$1 != index &&
+              _parsePowerWatts(entry.$2, allowUnit: true) == watts,
         )) {
       setState(() => _powerError = l10n.powerOptionDuplicate);
       _powerFocus.requestFocus();
@@ -3153,18 +3155,20 @@ class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
                     Card(
                       child: Column(
                         children: [
-                          for (final (index, value)
-                              in _powerOptions.indexed) ...[
+                          for (final (index, label)
+                              in _powerOptions
+                                  .map(_powerOptionLabel)
+                                  .indexed) ...[
                             if (index > 0) const Divider(height: 1),
                             ListTile(
                               selected: index == _editingPower,
-                              title: Text(value.trim().isEmpty ? '—' : value),
+                              title: Text(label.trim().isEmpty ? '—' : label),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
                                     style: powerActionStyle,
-                                    tooltip: l10n.editPowerOptionValue(value),
+                                    tooltip: l10n.editPowerOptionValue(label),
                                     onPressed: _saving
                                         ? null
                                         : () => _editPower(index),
@@ -3172,7 +3176,7 @@ class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
                                   ),
                                   IconButton(
                                     style: powerActionStyle,
-                                    tooltip: l10n.deletePowerOptionValue(value),
+                                    tooltip: l10n.deletePowerOptionValue(label),
                                     onPressed: _saving
                                         ? null
                                         : () => _deletePower(index),
@@ -3223,7 +3227,8 @@ class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
     setState(() {
       _editingPower = index;
       _powerError = null;
-      final watts = _watts(_powerOptions[index], legacy: true) ?? '';
+      final watts =
+          _parsePowerWatts(_powerOptions[index], allowUnit: true) ?? '';
       _powerController.value = TextEditingValue(
         text: watts,
         selection: TextSelection(baseOffset: 0, extentOffset: watts.length),
@@ -3308,7 +3313,7 @@ class _EquipmentTile extends StatelessWidget {
     final l10n = context.l10n;
     final powerText = equipment.powerOptions.isEmpty
         ? '-'
-        : equipment.powerOptions.join(', ');
+        : equipment.powerOptions.map(_powerOptionLabel).join(', ');
     return ListTile(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(6),
@@ -3739,6 +3744,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   late final TextEditingController _rigController;
   late final TextEditingController _antennaController;
   late final TextEditingController _powerController;
+  String? _powerPresetValue;
   late final TextEditingController _notesController;
   StationEquipment? _selectedEquipment;
   late DateTime? _dateTime;
@@ -4250,7 +4256,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                       _rigController.text = equipment.name;
                       _antennaController.text = equipment.antenna;
                       if (equipment.powerOptions.isNotEmpty) {
-                        _powerController.text = equipment.powerOptions.first;
+                        _setPowerField(
+                          equipment.powerOptions.first,
+                          preset: true,
+                        );
                       }
                     }
                   });
@@ -4280,7 +4289,14 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 child: _PowerDropdown(
                   controller: _powerController,
                   powerOptions: _selectedEquipment?.powerOptions ?? const [],
-                  onChanged: (_) => _markFieldEdited(QsoFieldKey.power),
+                  onSelected: (value) {
+                    _setPowerField(value, preset: true);
+                    _markFieldEdited(QsoFieldKey.power);
+                  },
+                  onChanged: (_) {
+                    _powerPresetValue = null;
+                    _markFieldEdited(QsoFieldKey.power);
+                  },
                 ),
               ),
             ],
@@ -4616,7 +4632,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       _qthController.text = draft.qth?.value ?? '';
       _rigController.text = draft.rig?.value ?? '';
       _antennaController.text = draft.antenna?.value ?? '';
-      _powerController.text = draft.power?.value ?? '';
+      _setPowerField(draft.power?.value);
     });
   }
 
@@ -4716,7 +4732,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       ),
       power: _buildOptionalField(
         draft.power,
-        _powerController.text,
+        _powerPresetValue ?? _powerController.text,
         QsoFieldKey.power,
       ),
       audioPath: _audioPath,
@@ -4806,6 +4822,12 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     return original;
   }
 
+  void _setPowerField(String? value, {bool preset = false}) {
+    _powerPresetValue = preset ? value : null;
+    final text = value ?? '';
+    _powerController.text = preset ? _powerOptionLabel(text) : text;
+  }
+
   void _markFieldEdited(QsoFieldKey key) {
     setState(() => _editedFields.add(key));
   }
@@ -4892,7 +4914,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         _qthController.text = draft.qth?.value ?? '';
         _rigController.text = draft.rig?.value ?? '';
         _antennaController.text = draft.antenna?.value ?? '';
-        _powerController.text = draft.power?.value ?? '';
+        _setPowerField(draft.power?.value);
         _notesController.text = draft.notes?.value ?? '';
         _dateTime = draft.dateTime.value;
         _band = draft.band.value.trim().isEmpty
@@ -4954,7 +4976,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         _qthController.text = draft.qth?.value ?? '';
         _rigController.text = draft.rig?.value ?? '';
         _antennaController.text = draft.antenna?.value ?? '';
-        _powerController.text = draft.power?.value ?? '';
+        _setPowerField(draft.power?.value);
         _notesController.text = draft.notes?.value ?? '';
         _dateTime = draft.dateTime.value;
         _band = draft.band.value.isEmpty ? null : draft.band.value;
@@ -7193,12 +7215,14 @@ class _PowerDropdown extends StatelessWidget {
   const _PowerDropdown({
     required this.controller,
     required this.powerOptions,
-    this.onChanged,
+    required this.onChanged,
+    required this.onSelected,
   });
 
   final TextEditingController controller;
   final List<String> powerOptions;
-  final ValueChanged<String>? onChanged;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -7212,13 +7236,13 @@ class _PowerDropdown extends StatelessWidget {
         suffixIcon: powerOptions.isEmpty
             ? null
             : PopupMenuButton<String>(
-                onSelected: (value) {
-                  controller.text = value;
-                  onChanged?.call(value);
-                },
+                onSelected: onSelected,
                 itemBuilder: (_) => [
                   for (final option in powerOptions)
-                    PopupMenuItem(value: option, child: Text(option)),
+                    PopupMenuItem(
+                      value: option,
+                      child: Text(_powerOptionLabel(option)),
+                    ),
                 ],
               ),
       ),
