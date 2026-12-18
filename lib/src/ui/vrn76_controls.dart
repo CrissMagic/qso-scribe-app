@@ -60,6 +60,8 @@ class Vrn76DisplayScreen extends ConsumerWidget {
       body: ListView(
         padding: AppLayout.settingsPagePadding,
         children: [
+          const _StylePicker(),
+          const SizedBox(height: AppLayout.sectionGap),
           for (final (title, labels) in [
             (l10n.vrn76Readings, _vrn76ReadingLabels(l10n)),
             (l10n.vrn76Counterparty, _vrn76PeerLabels(l10n)),

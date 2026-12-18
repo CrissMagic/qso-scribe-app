@@ -86,7 +86,7 @@ class Vrn76Receiver {
       _phase == Vrn76Phase.waiting || _phase == Vrn76Phase.receiving;
   bool get canReconnect => _device != null;
   Vrn76Status get status {
-    final control = _control;
+    final control = connected ? _control : null;
     final tuning = control?.tuning;
     final age = tuning == null ? null : DateTime.now().difference(tuning.time);
     return (

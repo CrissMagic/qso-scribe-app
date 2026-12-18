@@ -17,7 +17,30 @@ class Vrn76Channel {
   }
 }
 
+enum RadioTemplate {
+  n76;
+
+  // A protocol layout, not proof of the retail brand.
+  static RadioTemplate? fromInfo(List<int> info) {
+    if (info.length < 11 ||
+        info[0] != 0 ||
+        info[1] == 0 ||
+        info[1] == 255 ||
+        info[4] == 0 ||
+        info[9] == 0 ||
+        info[8] & 6 != 2) {
+      return null;
+    }
+    return switch ((info[2] << 8) | info[3]) {
+      2 => RadioTemplate.n76,
+      _ => null,
+    };
+  }
+}
+
 typedef Vrn76Tuning = ({
+  RadioTemplate? template,
+  Vrn76Channel? other,
   Vrn76Channel? selected,
   Vrn76Channel? receiving,
   String? selectedSide,
@@ -65,6 +88,7 @@ class Vrn76Control {
   int _routeRevision = 0;
   int _statusRevision = 0;
   int? _channelCount;
+  RadioTemplate? _template;
   _Status? _status;
   DateTime? _signalAt;
   DateTime? _batteryAt;
@@ -104,6 +128,7 @@ class Vrn76Control {
         close();
         return;
       }
+      _template = RadioTemplate.fromInfo(info);
       _channelCount = info[9];
       await query('subscribe', null).timeout(const Duration(seconds: 2));
       if (_closed) return;
@@ -213,7 +238,13 @@ class Vrn76Control {
         : null;
     final specialMode = reported != null && reported >= 254 && !dual;
     final resolved = <int, Vrn76Channel?>{};
-    final channelIds = {if (specialMode) reported else selectedId, receivingId};
+    final otherId = dual && side != null ? (side == 'A' ? b : a) : null;
+    final channelIds = {
+      if (specialMode) reported else selectedId,
+      receivingId,
+      if (_template != null && otherId != null && otherId < _channelCount!)
+        otherId,
+    };
     for (final id in channelIds.whereType<int>()) {
       if (_closed || revision != _routeRevision) return;
       resolved[id] = await _readChannel(id, reported == id);
@@ -224,6 +255,8 @@ class Vrn76Control {
         ? (specialMode ? resolved[reported] : null)
         : Vrn76Channel(vfo, null, null);
     tuning = (
+      template: _template,
+      other: vfoChannel == null ? resolved[otherId] : null,
       selected: vfoChannel ?? (specialMode ? null : resolved[selectedId]),
       receiving: !status.rx || status.tx || (vfoChannel != null && dual)
           ? null

@@ -287,8 +287,62 @@ abstract class AppLocalizations {
   /// No description provided for @vrn76Display.
   ///
   /// In en, this message translates to:
-  /// **'Radio display in cockpit'**
+  /// **'Cockpit'**
   String get vrn76Display;
+
+  /// No description provided for @radioStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio display style'**
+  String get radioStyle;
+
+  /// No description provided for @radioBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get radioBoard;
+
+  /// No description provided for @radioSim.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulated radio'**
+  String get radioSim;
+
+  /// No description provided for @radioMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Match the connected radio model'**
+  String get radioMatch;
+
+  /// No description provided for @radioHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only generic display, also used for unmatched models. Bluetooth support is unchanged.'**
+  String get radioHint;
+
+  /// No description provided for @radioGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Generic'**
+  String get radioGeneric;
+
+  /// No description provided for @radioRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Log frequency'**
+  String get radioRecord;
+
+  /// No description provided for @cockpitUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to latest, {count} unread'**
+  String cockpitUnread(Object count);
+
+  /// No description provided for @cockpitEarliest.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to earliest'**
+  String get cockpitEarliest;
 
   /// No description provided for @vrn76DisplayHelp.
   ///

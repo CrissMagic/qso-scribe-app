@@ -217,6 +217,12 @@ void main() {
       expect(operations, ['connect', 'connect']);
 
       final settings = SettingsRepository(database);
+      expect(await settings.loadRadioStyle(), (simulated: false, match: false));
+      await settings.saveRadioStyle((simulated: true, match: true));
+      expect(await SettingsRepository(database).loadRadioStyle(), (
+        simulated: true,
+        match: true,
+      ));
       expect(await settings.loadVrn76HiddenFields(), {
         'number',
         'name',

@@ -102,7 +102,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vrn76Copied => '已复制连接诊断';
 
   @override
-  String get vrn76Display => '驾驶舱手台显示';
+  String get vrn76Display => '驾驶舱';
+
+  @override
+  String get radioStyle => '手台显示样式';
+
+  @override
+  String get radioBoard => '看板';
+
+  @override
+  String get radioSim => '模拟手台';
+
+  @override
+  String get radioMatch => '按连接的手台型号匹配样式';
+
+  @override
+  String get radioHint => '只读通用屏，匹配不到机型时仍用通用屏。不会增加蓝牙支持的机型。';
+
+  @override
+  String get radioGeneric => '通用屏';
+
+  @override
+  String get radioRecord => '记录频率';
+
+  @override
+  String cockpitUnread(Object count) {
+    return '回最新，$count 条未读';
+  }
+
+  @override
+  String get cockpitEarliest => '到最早';
 
   @override
   String get vrn76DisplayHelp => '选择驾驶舱显示的手台读数和通联字段。';

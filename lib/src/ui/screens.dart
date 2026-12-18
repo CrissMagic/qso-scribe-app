@@ -30,7 +30,7 @@ import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/wav_audio.dart';
-import '../services/vrn76/vrn76_control.dart' show Vrn76Channel;
+import '../services/vrn76/vrn76_control.dart' show Vrn76Channel, RadioTemplate;
 import '../services/vrn76/vrn76_receiver.dart';
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
@@ -47,6 +47,7 @@ part 'quick_recap_screen.dart';
 part 'station_session_screen.dart';
 part 'qso_cockpit.dart';
 part 'vrn76_controls.dart';
+part 'radio_display.dart';
 
 extension L10nX on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -2127,17 +2128,16 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsGroup(
             title: l10n.appSettings,
             children: [
-              if (ref.watch(vrn76ReceiverProvider).supported)
-                _SettingsTile(
-                  icon: Icons.bluetooth,
-                  title: l10n.vrn76Display,
-                  subtitle: l10n.vrn76DisplayHelp,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const Vrn76DisplayScreen(),
-                    ),
+              _SettingsTile(
+                icon: Icons.bluetooth,
+                title: l10n.vrn76Display,
+                subtitle: l10n.vrn76DisplayHelp,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const Vrn76DisplayScreen(),
                   ),
                 ),
+              ),
               _SettingsTile(
                 icon: Icons.cloud_upload_outlined,
                 title: l10n.logbookUploads,

@@ -5,6 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
 
 void main() {
+  test('template rejects unknown, malformed or incompatible information', () {
+    for (final info in [
+      [0, 1, 0, 2],
+      [0, 1, 0, 1, 1, 0, 0, 0, 2, 32, 0],
+      [0, 0, 0, 2, 1, 0, 0, 0, 2, 32, 0],
+      [0, 1, 0, 2, 1, 0, 0, 0, 6, 32, 0],
+    ]) {
+      expect(RadioTemplate.fromInfo(info), isNull);
+    }
+  });
   test(
     'separates selected A from active B, reads RX Hz and valid zero readings',
     () async {
@@ -13,6 +23,8 @@ void main() {
       await radio.control.start();
 
       final tuning = radio.control.tuning!;
+      expect(tuning.template, RadioTemplate.n76);
+      expect(tuning.other!.frequencyHz, 438512500);
       expect(tuning.selectedSide, 'A');
       expect(tuning.receivingSide, 'B');
       expect(tuning.dualWatch, isTrue);

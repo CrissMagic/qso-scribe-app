@@ -28,11 +28,15 @@ void main() {
       addTearDown(radio.dispose);
       final statuses = StreamController<Vrn76Status>();
       addTearDown(statuses.close);
-      Vrn76Status selected({bool interrupted = false}) => (
+      Vrn76Status selected({
+        bool interrupted = false,
+        bool known = true,
+        bool offline = false,
+      }) => (
         selected: true,
         listening: false,
         allowRealtime: true,
-        phase: Vrn76Phase.receiving,
+        phase: offline ? Vrn76Phase.closed : Vrn76Phase.receiving,
         audioCode: null,
         controlCode: null,
         frames: 16,
@@ -40,14 +44,18 @@ void main() {
         audioMs: 64,
         level: 0.3,
         interrupted: interrupted,
-        tuning: (
-          selected: const Vrn76Channel(145512500, 5, 'Local'),
-          receiving: const Vrn76Channel(438512500, 8, 'Repeater'),
-          selectedSide: 'A',
-          receivingSide: 'B',
-          dualWatch: true,
-          time: started,
-        ),
+        tuning: offline
+            ? null
+            : (
+                selected: const Vrn76Channel(145512500, 5, 'Local'),
+                receiving: const Vrn76Channel(438512500, 8, 'Repeater'),
+                template: known ? RadioTemplate.n76 : null,
+                other: null,
+                selectedSide: 'A',
+                receivingSide: 'B',
+                dualWatch: true,
+                time: started,
+              ),
         battery: (percent: 0, level: null),
         signal: 0,
       );
@@ -158,7 +166,7 @@ void main() {
 
       await tester.tap(find.byTooltip(l10n.cockpitExit));
       await tester.pumpAndSettle();
-      tester.view.physicalSize = const Size(844, 1600);
+      tester.view.physicalSize = const Size(844, 2400);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Radio display'));
       await tester.pumpAndSettle();
@@ -172,7 +180,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      Future<double> checkWidth() async {
+      Future<double> checkWidth({bool verify = false}) async {
         Navigator.of(tester.element(find.byType(Vrn76DisplayScreen))).pop();
         await tester.pumpAndSettle();
         tester.view.physicalSize = const Size(844, 360);
@@ -182,6 +190,35 @@ void main() {
         expect(find.text('JA1ABC').hitTestable(), findsOneWidget);
         expect(find.text('438.5125 MHz').hitTestable(), findsOneWidget);
         expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
+        if (verify) {
+          final template = find.text('N76 · ${l10n.radioSim}');
+          if (settings.style.match) {
+            expect(template, findsOneWidget);
+            statuses.add(selected(known: false));
+            await tester.pumpAndSettle();
+            expect(find.text(l10n.radioGeneric), findsOneWidget);
+            statuses.add(selected(offline: true, interrupted: true));
+            await tester.pumpAndSettle();
+            expect(find.text('438.5125 MHz'), findsNothing);
+            expect(find.text('14.250 MHz'), findsOneWidget);
+            expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
+            statuses.add(selected());
+            await tester.pumpAndSettle();
+            expect(template, findsOneWidget);
+          } else {
+            expect(find.text(l10n.radioGeneric), findsOneWidget);
+          }
+          expect(scope.read(recordingSessionProvider).isRecording, isTrue);
+          expect(
+            scope
+                .read(qsoCaptureProvider)
+                .requireValue
+                .currentDraft
+                .frequency
+                .value,
+            '14.250',
+          );
+        }
         final width = tester
             .getSize(
               find.ancestor(
@@ -192,7 +229,7 @@ void main() {
             .width;
         await tester.tap(find.byTooltip(l10n.cockpitExit));
         await tester.pumpAndSettle();
-        tester.view.physicalSize = const Size(844, 1600);
+        tester.view.physicalSize = const Size(844, 2400);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Radio display'));
         await tester.pumpAndSettle();
@@ -208,6 +245,19 @@ void main() {
         await toggle(label);
       }
       final normalWidth = await checkWidth();
+      await tester.tap(find.text(l10n.radioSim));
+      await tester.pumpAndSettle();
+      expect(settings.style, (simulated: true, match: false));
+      await checkWidth(verify: true);
+      await tester.tap(find.text(l10n.radioMatch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.radioBoard));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.radioMatch), findsNothing);
+      await tester.tap(find.text(l10n.radioSim));
+      await tester.pumpAndSettle();
+      expect(settings.style, (simulated: true, match: true));
+      await checkWidth(verify: true);
       await toggle(l10n.vrn76Signal);
       final lessWidth = await checkWidth();
       expect(lessWidth, greaterThan(normalWidth));
@@ -322,6 +372,57 @@ void main() {
       expect(find.textContaining('Recognizing…'), findsNothing);
       expect(find.textContaining('00:01'), findsOneWidget);
       expect(find.text('JA1ABC final report'), findsOneWidget);
+      live.history(18);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Go to earliest'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 1').hitTestable(), findsOneWidget);
+      live.history(21, partial: true);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 3 unread'), findsOneWidget);
+      live.history(21);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 3 unread'), findsOneWidget);
+      live.history(21);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 3 unread'), findsOneWidget);
+      expect(find.text('Stable sentence 1').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Go to latest, 3 unread'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 21').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Go to earliest'));
+      await tester.pumpAndSettle();
+      live.history(125);
+      await tester.pumpAndSettle();
+      expect(find.text('99+'), findsOneWidget);
+      expect(find.byTooltip('Go to latest, 104 unread'), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(
+          find.ancestor(
+            of: find.text('Stable sentence 123'),
+            matching: find.byType(ListTile),
+          ),
+        ),
+        alignment: 1,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 2 unread'), findsOneWidget);
+      await tester.drag(
+        find.text('Stable sentence 123'),
+        const Offset(0, -450),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Following'), findsOneWidget);
+      await tester.tap(find.byTooltip('Go to earliest'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest'), findsOneWidget);
+      live.history(126);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 1 unread'), findsOneWidget);
+      live.freshSegment();
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 126'), findsNothing);
+      expect(find.byIcon(Icons.vertical_align_bottom), findsNothing);
       live.history(18);
       await tester.pumpAndSettle();
       final transcriptScroll = find.ancestor(
@@ -629,6 +730,14 @@ QsoDraft _draft(DateTime time) => QsoDraft(
 
 class _DisplaySettings extends SettingsRepository {
   _DisplaySettings() : super(AppDatabase());
+  @override
+  Future<({bool simulated, bool match})> loadRadioStyle() async => style;
+  ({bool simulated, bool match}) style = (simulated: false, match: false);
+  @override
+  Future<void> saveRadioStyle(({bool simulated, bool match}) value) async {
+    style = value;
+  }
+
   bool daylight = false;
   final hidden = <String>{};
 
@@ -684,7 +793,14 @@ class _TestCapture extends QsoCaptureNotifier {
   void connection(LiveRecognitionStatus status) =>
       state = AsyncData(state.requireValue.copyWith(recognitionStatus: status));
 
-  void history(int count) => state = AsyncData(
+  void freshSegment() => state = AsyncData(
+    QsoCaptureState(
+      currentDraft: draft.copyWith(id: 'new-segment'),
+      recognitionStatus: LiveRecognitionStatus.live,
+    ),
+  );
+
+  void history(int count, {bool partial = false}) => state = AsyncData(
     QsoCaptureState(
       currentDraft: draft,
       recognitionStatus: LiveRecognitionStatus.live,
@@ -692,8 +808,11 @@ class _TestCapture extends QsoCaptureNotifier {
         for (var index = 1; index <= count; index++)
           TranscriptSegment(
             speaker: TranscriptSpeaker.other,
-            text: 'Stable sentence $index',
-            isFinal: true,
+            id: 'sentence-$index',
+            text: partial && index == count
+                ? 'Partial text'
+                : 'Stable sentence $index',
+            isFinal: !partial || index != count,
           ),
       ],
     ),

@@ -114,7 +114,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vrn76Copied => 'Connection diagnostics copied';
 
   @override
-  String get vrn76Display => 'Radio display in cockpit';
+  String get vrn76Display => 'Cockpit';
+
+  @override
+  String get radioStyle => 'Radio display style';
+
+  @override
+  String get radioBoard => 'Dashboard';
+
+  @override
+  String get radioSim => 'Simulated radio';
+
+  @override
+  String get radioMatch => 'Match the connected radio model';
+
+  @override
+  String get radioHint =>
+      'Read-only generic display, also used for unmatched models. Bluetooth support is unchanged.';
+
+  @override
+  String get radioGeneric => 'Generic';
+
+  @override
+  String get radioRecord => 'Log frequency';
+
+  @override
+  String cockpitUnread(Object count) {
+    return 'Go to latest, $count unread';
+  }
+
+  @override
+  String get cockpitEarliest => 'Go to earliest';
 
   @override
   String get vrn76DisplayHelp =>
