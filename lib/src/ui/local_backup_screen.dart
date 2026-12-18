@@ -116,6 +116,7 @@ class _LocalBackupScreenState extends ConsumerState<_LocalBackupScreen> {
       ref.invalidate(qsoLogProvider);
       ref.invalidate(importJobsProvider);
       ref.invalidate(localDataSummaryProvider);
+      ref.invalidate(stationSessionsProvider);
       if (_restoreSettings) {
         ref.invalidate(appSettingsProvider);
         ref.invalidate(stationEquipmentProvider);

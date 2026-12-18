@@ -3046,11 +3046,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fieldEditActivity => 'Edit activity details';
 
   @override
-  String get fieldActivationNumber => 'Activation ID (optional)';
+  String get fieldActivationNumber => 'Activation ID';
 
   @override
   String get fieldActivationNumberHelp =>
-      'Your identifier for this activation.';
+      'Optional identifier for this activation.';
 
   @override
   String get fieldHunterHelp =>

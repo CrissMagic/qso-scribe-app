@@ -5487,13 +5487,13 @@ abstract class AppLocalizations {
   /// No description provided for @fieldActivationNumber.
   ///
   /// In en, this message translates to:
-  /// **'Activation ID (optional)'**
+  /// **'Activation ID'**
   String get fieldActivationNumber;
 
   /// No description provided for @fieldActivationNumberHelp.
   ///
   /// In en, this message translates to:
-  /// **'Your identifier for this activation.'**
+  /// **'Optional identifier for this activation.'**
   String get fieldActivationNumberHelp;
 
   /// No description provided for @fieldHunterHelp.

@@ -2844,10 +2844,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fieldEditActivity => '编辑活动信息';
 
   @override
-  String get fieldActivationNumber => '活动编号（选填）';
+  String get fieldActivationNumber => '活动编号';
 
   @override
-  String get fieldActivationNumberHelp => '用于标记本次活动。';
+  String get fieldActivationNumberHelp => '选填，用于标记本次活动。';
 
   @override
   String get fieldHunterHelp => '仅联络对方活动台时可留空。';
