@@ -228,6 +228,7 @@ class QsoRepository {
           power: power,
           clearPower: power == null,
           audioPath: path,
+          vrn76Audio: first.vrn76Audio && second.vrn76Audio,
           clearRawTranscript: true,
           recordingStatus: RecordingStatus.pending,
           recordingInterrupted:
@@ -690,6 +691,7 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         if (qso.antenna != null) 'antenna': _encodeFieldMetadata(qso.antenna!),
         if (qso.power != null) 'power': _encodeFieldMetadata(qso.power!),
         if (qso.locallyTranscribed) 'locallyTranscribed': true,
+        if (qso.vrn76Audio) 'audioSource': 'vrn76',
         if (qso.errorMessage?.startsWith('local_asr_') == true)
           'localTranscriptionError': qso.errorMessage,
       }),
@@ -787,6 +789,7 @@ QsoDraft decodeQsoRow(
       fallbackReviewed: legacyReviewed,
     ),
     audioPath: row['audio_path'] as String?,
+    vrn76Audio: metadata?['audioSource'] == 'vrn76',
     originalAudioDeleted: decodeBool(row['original_audio_deleted']),
     recordingStatus: RecordingStatus.values
         .asNameMap()[row['recording_status']],

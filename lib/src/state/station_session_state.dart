@@ -10,6 +10,8 @@ import '../services/qso_processing_service.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/station_realtime_capture.dart';
 import '../services/wav_audio.dart';
+import '../services/vrn76/vrn76_counterparty.dart';
+import '../services/vrn76/vrn76_receiver.dart';
 import 'app_state.dart';
 
 final stationRepositoryProvider = Provider<StationSessionRepository>(
@@ -132,6 +134,7 @@ class StationCapture extends Notifier<StationSession?> {
   StreamSubscription<AudioFrame>? _frames;
   bool _realtime = false;
   bool _localAsr = false;
+  bool _radioCapture = false;
   String? _liveSessionId;
   bool _busy = false;
   bool _interrupted = false;
@@ -158,6 +161,8 @@ class StationCapture extends Notifier<StationSession?> {
         final count = await ref
             .read(qsoRepositoryProvider)
             .countStationSegments(station.id);
+        final radio = ref.read(vrn76ReceiverProvider);
+        _radioCapture = radio.isRadio;
         _localAsr =
             (await ref.read(appSettingsProvider.future)).transcriptionMode ==
             TranscriptionMode.localAfterQso;
@@ -165,7 +170,8 @@ class StationCapture extends Notifier<StationSession?> {
         _realtime =
             (realtime ?? usesRealtime(station.id)) &&
             station.allowCloud &&
-            !_localAsr;
+            !_localAsr &&
+            (!_radioCapture || (radio.connected && radio.allowRealtime));
         _liveSessionId = station.id;
         if (_realtime) {
           _frames = ref
@@ -176,7 +182,7 @@ class StationCapture extends Notifier<StationSession?> {
         await recorder.start(
           _realtime
               ? TranscriptionMode.streaming
-              : _localAsr
+              : _localAsr || _radioCapture
               ? TranscriptionMode.localAfterQso
               : TranscriptionMode.afterQso,
           journal: (path, startedAt) async {
@@ -271,6 +277,13 @@ class StationCapture extends Notifier<StationSession?> {
   QsoDraft _transcribedDraft(QsoDraft draft, List<TranscriptSegment> segments) {
     if (segments.isEmpty) return draft;
     final text = formatTranscriptSegmentsForStructuring(segments);
+    if (draft.vrn76Audio) {
+      return applyVrn76Counterparty(
+        draft,
+        segments,
+        ignoredCallsigns: callsignIdentities(ref.read(callsignProvider)),
+      ).copyWith(rawTranscript: text, transcriptSegments: segments);
+    }
     final patch = ref
         .read(qsoStructuringServiceProvider)
         .createDraftFromText(
@@ -330,6 +343,7 @@ class StationCapture extends Notifier<StationSession?> {
       status: LogStatus.draft,
       recordedAt: time,
       audioPath: path,
+      vrn76Audio: _radioCapture,
       recordingStatus: RecordingStatus.capturing,
       stationSessionId: station.id,
       stationLocation: parameters.location,
@@ -377,7 +391,10 @@ class StationCapture extends Notifier<StationSession?> {
     StationRealtimeCapture? live,
   }) async {
     final repository = ref.read(qsoRepositoryProvider);
-    final continuedOnline = queue && playable && !_localAsr;
+    final radio = before.vrn76Audio;
+    final continuedOnline = queue && playable && !_localAsr && !radio;
+    final finalizeRealtime =
+        playable && live != null && (radio || continuedOnline);
     final closing = live?.finish();
     final draft = live == null
         ? before
@@ -388,10 +405,10 @@ class StationCapture extends Notifier<StationSession?> {
         status: LogStatus.needsReview,
         clearAudioPath: !playable,
         clearRecordingStatus: !playable,
-        recordingStatus: continuedOnline
-            ? (live == null
-                  ? RecordingStatus.queued
-                  : RecordingStatus.finishingRealtime)
+        recordingStatus: finalizeRealtime
+            ? RecordingStatus.finishingRealtime
+            : continuedOnline
+            ? RecordingStatus.queued
             : RecordingStatus.pending,
         recordingInterrupted: interrupted,
       ),
@@ -406,22 +423,26 @@ class StationCapture extends Notifier<StationSession?> {
     ref.invalidate(localDataSummaryProvider);
     // Rendering the session and cutting another segment never await a model.
     unawaited(ref.read(qsoLogProvider.notifier).refresh());
-    if (continuedOnline) {
-      if (live == null) {
-        _drainQueue();
-      } else {
-        unawaited(
-          _settleLive(before.id!, live, closing!).catchError((Object _) {}),
-        );
-      }
+    if (finalizeRealtime) {
+      unawaited(
+        _settleLive(
+          before.id!,
+          live,
+          closing!,
+          backfill: !radio,
+        ).catchError((Object _) {}),
+      );
+    } else if (continuedOnline) {
+      _drainQueue();
     }
   }
 
   Future<void> _settleLive(
     String id,
     StationRealtimeCapture live,
-    Future<void> closing,
-  ) async {
+    Future<void> closing, {
+    required bool backfill,
+  }) async {
     await closing;
     if (!ref.mounted) return;
     final repository = ref.read(qsoRepositoryProvider);
@@ -433,14 +454,17 @@ class StationCapture extends Notifier<StationSession?> {
             current?.recordingStatus != RecordingStatus.finishingRealtime) {
           return;
         }
-        final result = _transcribedDraft(
-          current!,
-          live.stable,
-        ).copyWith(recordingStatus: RecordingStatus.queued);
+        final result = _transcribedDraft(current!, live.stable).copyWith(
+          recordingStatus: backfill
+              ? RecordingStatus.queued
+              : RecordingStatus.pending,
+          clearRecordingStatus:
+              !backfill && live.stable.any((segment) => segment.hasText),
+        );
         if (await repository.replaceRecording(current, result)) return;
       }
     } finally {
-      if (ref.mounted) _drainQueue();
+      if (ref.mounted && backfill) _drainQueue();
     }
   }
 

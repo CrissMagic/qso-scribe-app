@@ -34,6 +34,8 @@ import '../services/qwen_realtime_speech_provider.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/release_info_service.dart';
 import '../services/wav_audio.dart';
+import '../services/vrn76/vrn76_counterparty.dart';
+import '../services/vrn76/vrn76_receiver.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
 
@@ -402,6 +404,7 @@ final recordingClockProvider = Provider<DateTime Function()>(
 final audioCaptureServiceProvider = Provider<AudioCaptureService>((ref) {
   final service = RecordAudioCaptureService(
     clock: ref.watch(recordingClockProvider),
+    radio: ref.watch(vrn76ReceiverProvider),
   );
   ref.onDispose(service.dispose);
   return service;
@@ -894,6 +897,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   String? _realtimeStructuringFailure;
   String? _recordingId;
   bool _localOnly = false;
+  bool _radioCapture = false;
   Future<void>? _realtimeStructuringTask;
   bool _realtimeStructuringRequested = false;
 
@@ -909,6 +913,13 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
     _resetCapture();
     _recordingId = null;
+    final radio = ref.read(vrn76ReceiverProvider);
+    _radioCapture = radio.isRadio;
+    if (_radioCapture) {
+      mode = radio.connected && radio.allowRealtime && !localOnly
+          ? TranscriptionMode.streaming
+          : TranscriptionMode.localAfterQso;
+    }
     _localOnly = localOnly || mode == TranscriptionMode.localAfterQso;
     if (_localOnly) {
       _updateCapture(
@@ -939,7 +950,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       (current) => current.copyWith(
         currentDraft: _emptyDraft(
           dateTime: startedAt,
-          inheritedFrom: inherited,
+          inheritedFrom: _radioCapture ? null : inherited,
         ),
       ),
     );
@@ -950,12 +961,16 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         await ref.read(recordingRecoveryProvider.future);
         final draft = (await future).currentDraft.copyWith(
           audioPath: path,
+          vrn76Audio: _radioCapture,
           recordingStatus: RecordingStatus.capturing,
         );
         _recordingId = await ref.read(qsoRepositoryProvider).saveQso(draft);
         _updateCapture(
           (state) => state.copyWith(
-            currentDraft: state.currentDraft.copyWith(id: _recordingId),
+            currentDraft: state.currentDraft.copyWith(
+              id: _recordingId,
+              vrn76Audio: _radioCapture,
+            ),
           ),
         );
       },
@@ -1031,7 +1046,9 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         session.mode == TranscriptionMode.afterQso) {
       return log.processRecording(id, afterRecording: true);
     }
-    if (draft.recordingStatus == null && draft.rawTranscript != null) {
+    if (!_radioCapture &&
+        draft.recordingStatus == null &&
+        draft.rawTranscript != null) {
       await log.applySavedRecognitionRetention(id);
     }
     return repository.findQso(id);
@@ -1193,6 +1210,20 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   }
 
   Future<void> _structureRealtimeSnapshot() async {
+    if (_radioCapture) {
+      final ignored = callsignIdentities(ref.read(callsignProvider));
+      _updateCapture(
+        (current) => current.copyWith(
+          currentDraft: applyVrn76Counterparty(
+            current.currentDraft,
+            _finalSegments,
+            ignoredCallsigns: ignored,
+          ),
+        ),
+      );
+      _publishTranscriptSegments(updateDraftTranscript: true);
+      return;
+    }
     if (_inferUnknownTranscriptSpeakers()) {
       _publishTranscriptSegments(updateDraftTranscript: true);
     }
@@ -1652,7 +1683,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   }) async {
     await future;
     await _stopStreaming();
-    if (_partial != null && _partial!.hasText) {
+    if (!_radioCapture && _partial != null && _partial!.hasText) {
       _finalSegments = [
         ..._finalSegments,
         _finalizeTranscriptSegment(
@@ -2032,11 +2063,14 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
       return original;
     }
     final appSettings = await ref.read(appSettingsProvider.future);
+    if ((automatic || afterRecording) && original.vrn76Audio) {
+      return original;
+    }
     final localMode =
         appSettings.transcriptionMode == TranscriptionMode.localAfterQso;
     // Wait to resume the existing cloud queue until the operator leaves local mode.
     if (automatic && localMode) return original;
-    if (local || localMode) {
+    if (local || localMode || original.vrn76Audio) {
       if (original.recordingStatus == null &&
           (!local || original.rawTranscript?.trim().isNotEmpty == true)) {
         return original;
@@ -2216,6 +2250,13 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
         clearRecordingStatus: true,
         clearErrorMessage: true,
       );
+      if (before.vrn76Audio) {
+        result = applyVrn76Counterparty(
+          result,
+          segments,
+          ignoredCallsigns: callsignIdentities(ref.read(callsignProvider)),
+        );
+      }
     } on PlatformException catch (error) {
       result = before.copyWith(
         recordingStatus: RecordingStatus.failed,
@@ -2243,7 +2284,8 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     if (draft == null ||
         draft.audioPath == null ||
         draft.recordingStatus != null ||
-        draft.locallyTranscribed) {
+        draft.locallyTranscribed ||
+        draft.vrn76Audio) {
       return;
     }
     try {

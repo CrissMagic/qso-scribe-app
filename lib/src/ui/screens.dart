@@ -11,7 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -31,6 +30,7 @@ import '../services/release_info_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/wav_audio.dart';
+import '../services/vrn76/vrn76_receiver.dart';
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
 import '../state/station_session_state.dart';
@@ -45,6 +45,7 @@ part 'model_settings_screens.dart';
 part 'quick_recap_screen.dart';
 part 'station_session_screen.dart';
 part 'qso_cockpit.dart';
+part 'vrn76_controls.dart';
 
 extension L10nX on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -530,7 +531,9 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   }
 
   void _syncAwake() {
-    final enabled = ref.read(stationKeepAwakeProvider).asData?.value == true;
+    final enabled =
+        ref.read(vrn76ReceiverProvider).isRadio ||
+        ref.read(stationKeepAwakeProvider).asData?.value == true;
     final active = ref.read(recordingSessionProvider).isRecording;
     unawaited(
       _keepRecordingScreenAwake(
@@ -627,6 +630,16 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
+          _Vrn76Action(
+            onRecord: () async {
+              await ref
+                  .read(qsoCaptureProvider.notifier)
+                  .startRecordingQso(
+                    mode: _modes[_activeTabIndex],
+                    localOnly: _activeTabIndex == 0 && _localOnly,
+                  );
+            },
+          ),
           IconButton(
             tooltip: l10n.cockpitTitle,
             onPressed: () => _openCockpit(
@@ -766,6 +779,7 @@ class _AfterQsoTab extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _StatusPanel(session: session, finalizing: finalizing),
+          const _Vrn76Readings(),
           if (session.isRecording) const _MicrophoneMeter(),
           if (mode == TranscriptionMode.localAfterQso)
             ListTile(
@@ -848,6 +862,7 @@ class _StreamingTab extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _StatusPanel(session: session, finalizing: finalizing),
+          const _Vrn76Readings(),
           if (session.isRecording) const _MicrophoneMeter(),
           if (session.errorMessage != null) ...[
             const SizedBox(height: 8),
@@ -898,6 +913,7 @@ Future<void> _handleCompletedQso(
   var saving = false;
   String? saveError;
   final local =
+      draft.vrn76Audio ||
       ref.read(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
   final reviewNow = await showDialog<bool>(
     context: context,
@@ -918,6 +934,12 @@ Future<void> _handleCompletedQso(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(summary),
+                if (draft.vrn76Audio) ...[
+                  Text(dialogContext.l10n.vrn76Source),
+                  for (final field in [draft.qth, draft.rig, draft.antenna])
+                    if (field != null && field.value.isNotEmpty)
+                      Text(field.value),
+                ],
                 if (draft.recordingStatus
                     case RecordingStatus.pending || RecordingStatus.failed)
                   Padding(
@@ -2104,6 +2126,17 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsGroup(
             title: l10n.appSettings,
             children: [
+              if (ref.watch(vrn76ReceiverProvider).supported)
+                _SettingsTile(
+                  icon: Icons.bluetooth,
+                  title: l10n.vrn76Display,
+                  subtitle: l10n.vrn76DisplayHelp,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const Vrn76DisplayScreen(),
+                    ),
+                  ),
+                ),
               _SettingsTile(
                 icon: Icons.cloud_upload_outlined,
                 title: l10n.logbookUploads,
@@ -3535,6 +3568,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final current = _buildDraft();
     final busy = _saving || _retrying || _qrzUploading;
     final local =
+        _baseDraft.vrn76Audio ||
         ref.watch(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
     final pending =
         _baseDraft.recordingStatus == RecordingStatus.pending ||
@@ -3574,6 +3608,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _StatusChip(status: status),
+              if (_baseDraft.vrn76Audio) Text(l10n.vrn76Source),
               if (widget.practice) ...[
                 Text(l10n.stationPracticeDetail),
                 Text(l10n.stationPracticeHint),
@@ -4374,6 +4409,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       originalAudioDeleted: _originalAudioDeleted,
       rawTranscript: _rawTranscript,
       locallyTranscribed: draft.locallyTranscribed,
+      vrn76Audio: draft.vrn76Audio,
       transcriptSegments: _transcriptSegments,
       errorMessage: draft.errorMessage,
       updatedAt: draft.updatedAt,
@@ -7128,6 +7164,7 @@ String _errorLabel(BuildContext context, String error) {
     return '${l10n.connectionTestFailed}: $statusCode';
   }
   return switch (code) {
+    'vrn76_not_connected' => l10n.vrn76NotConnected,
     'local_asr_unsupported' => l10n.localAsrUnsupported,
     'local_asr_missing' => l10n.localAsrMissing,
     'local_asr_corrupt' => l10n.localAsrCorrupt,

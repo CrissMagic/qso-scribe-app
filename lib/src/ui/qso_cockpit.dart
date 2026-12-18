@@ -155,12 +155,20 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         : null;
     final stationRealtime =
         widget.realtime ?? stationCapture?.usesRealtime(active?.id) ?? false;
+    final radio = ref.watch(vrn76StatusProvider).value;
+    final radioSelected = radio?.selected == true;
     final mode = capturing
         ? recorder.mode
+        : radioSelected
+        ? radio!.allowRealtime
+              ? TranscriptionMode.streaming
+              : TranscriptionMode.localAfterQso
         : stationRealtime
         ? TranscriptionMode.streaming
         : widget.mode;
-    final local = widget.stationMode
+    final local = radioSelected
+        ? mode != TranscriptionMode.streaming
+        : widget.stationMode
         ? !(active?.allowCloud ?? widget.allowCloud)
         : widget.localOnly;
     final recognition = capture?.recognitionStatus;
@@ -198,6 +206,22 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         !_busy &&
         !recorder.isProcessing &&
         (!widget.stationMode || stations != null);
+    Future<void> recordAction() async {
+      if (stationCapture == null) {
+        await (recorder.isRecording ? widget.onStop : widget.onStart)?.call();
+      } else if (recorder.isRecording && active != null) {
+        await stationCapture.next(active);
+      } else {
+        final target =
+            active ??
+            await ref
+                .read(stationRepositoryProvider)
+                .start(widget.stationParameters, allowCloud: widget.allowCloud);
+        _lastStation = target;
+        ref.invalidate(stationSessionsProvider);
+        await stationCapture.start(target, realtime: widget.realtime);
+      }
+    }
 
     return Theme(
       data: buildAppTheme(day ? Brightness.light : Brightness.dark),
@@ -215,6 +239,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             status: recorder.errorMessage == null
                 ? null
                 : _errorLabel(context, recorder.errorMessage!),
+            radioSelected: radioSelected,
           );
           final transcript = _CockpitTranscript(
             key: ValueKey(
@@ -235,6 +260,12 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             elapsed: recorder.elapsed,
             station: station,
             clock: ref.read(recordingClockProvider),
+            peer: radioSelected
+                ? _Vrn76Peer(
+                    draft: capturing ? draft : records.lastOrNull,
+                    mode: mode,
+                  )
+                : null,
           );
           return ScaffoldMessenger(
             child: Scaffold(
@@ -266,6 +297,11 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                          ),
+                          _Vrn76Action(
+                            onRecord: !canAct || capturing
+                                ? null
+                                : () => _run(recordAction),
                           ),
                           IconButton(
                             tooltip: day ? l10n.cockpitNight : l10n.cockpitDay,
@@ -359,37 +395,14 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                               ),
                               onPressed: !canAct
                                   ? null
-                                  : () => _run(() async {
-                                      if (stationCapture == null) {
-                                        await (recorder.isRecording
-                                                ? widget.onStop
-                                                : widget.onStart)
-                                            ?.call();
-                                      } else if (recorder.isRecording &&
-                                          active != null) {
-                                        await stationCapture.next(active);
-                                      } else {
-                                        final target =
-                                            active ??
-                                            await ref
-                                                .read(stationRepositoryProvider)
-                                                .start(
-                                                  widget.stationParameters,
-                                                  allowCloud: widget.allowCloud,
-                                                );
-                                        _lastStation = target;
-                                        ref.invalidate(stationSessionsProvider);
-                                        await stationCapture.start(
-                                          target,
-                                          realtime: widget.realtime,
-                                        );
-                                      }
-                                    }),
+                                  : () => _run(recordAction),
                               icon: Icon(
                                 recorder.isRecording
                                     ? widget.stationMode
                                           ? Icons.skip_next
                                           : Icons.stop
+                                    : radioSelected
+                                    ? Icons.bluetooth_audio
                                     : Icons.mic,
                               ),
                               label: Text(
@@ -464,6 +477,7 @@ class _CockpitCurrent extends StatelessWidget {
     this.draft,
     required this.parameters,
     this.status,
+    required this.radioSelected,
   });
 
   final RecordingSessionState recorder;
@@ -472,6 +486,7 @@ class _CockpitCurrent extends StatelessWidget {
   final QsoDraft? draft;
   final StationParameters parameters;
   final String? status;
+  final bool radioSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -512,6 +527,10 @@ class _CockpitCurrent extends StatelessWidget {
                 ],
               ],
             ),
+            if (radioSelected) ...[
+              Text(recorderStatus),
+              const _Vrn76Readings(),
+            ],
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
@@ -526,20 +545,23 @@ class _CockpitCurrent extends StatelessWidget {
               child: Text(radio.isEmpty ? '—' : radio),
             ),
             const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (recorder.isRecording && !recorder.isProcessing)
-                  Icon(
-                    Icons.fiber_manual_record,
-                    size: 10,
-                    color: theme.colorScheme.error,
-                  ),
-                Text(recorderStatus),
-              ],
-            ),
-            if (recorder.isRecording && !recorder.isProcessing)
+            if (!radioSelected)
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (recorder.isRecording && !recorder.isProcessing)
+                    Icon(
+                      Icons.fiber_manual_record,
+                      size: 10,
+                      color: theme.colorScheme.error,
+                    ),
+                  Text(recorderStatus),
+                ],
+              ),
+            if (!radioSelected &&
+                recorder.isRecording &&
+                !recorder.isProcessing)
               const _CockpitInput(),
             if (status != null) _CockpitWarning(status!),
             const SizedBox(height: 4),
@@ -801,12 +823,14 @@ class _CockpitOverview extends StatefulWidget {
     required this.elapsed,
     required this.station,
     required this.clock,
+    this.peer,
   });
 
   final List<QsoDraft> records;
   final Duration elapsed;
   final StationSession? station;
   final DateTime Function() clock;
+  final Widget? peer;
 
   @override
   State<_CockpitOverview> createState() => _CockpitOverviewState();
@@ -875,6 +899,7 @@ class _CockpitOverviewState extends State<_CockpitOverview> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            ?widget.peer,
             Text(l10n.cockpitSession, style: theme.textTheme.appCompactTitle),
             Text(
               '${l10n.cockpitSessionTime} ${_cockpitTime(elapsed)}',

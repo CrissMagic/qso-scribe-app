@@ -121,6 +121,15 @@ class SettingsRepository {
   Future<void> saveCockpitDaylight(bool enabled) =>
       _saveSetting('cockpitDaylight', enabled.toString());
 
+  Future<Set<String>> loadVrn76HiddenFields() async => {
+    for (final entry in (await _loadSettingsMap()).entries)
+      if (entry.key.startsWith('vrn76Display.') && entry.value == 'false')
+        entry.key.substring('vrn76Display.'.length),
+  };
+
+  Future<void> setVrn76FieldVisible(String field, bool visible) =>
+      _saveSetting('vrn76Display.$field', visible.toString());
+
   Future<({bool wifiOnly, bool paused})> loadCloudBackfillPolicy() async {
     final values = await _loadSettingsMap();
     return (

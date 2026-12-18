@@ -6,12 +6,138 @@ import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
+import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/state/station_session_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  for (final language in ['en', 'zh']) {
+    testWidgets('VR-N76 cockpit and display switches in $language at 1.3×', (
+      tester,
+    ) async {
+      _viewport(tester, const Size(844, 360));
+      final started = DateTime.utc(2026, 12, 18);
+      final recorder = RecordingSessionNotifier();
+      final settings = _DisplaySettings();
+      final radio = Vrn76Receiver(supported: true);
+      addTearDown(radio.dispose);
+      final selected = (
+        selected: true,
+        listening: false,
+        allowRealtime: true,
+        phase: Vrn76Phase.receiving,
+        audioCode: null,
+        controlCode: null,
+        frames: 16,
+        rejected: 0,
+        audioMs: 64,
+        level: 0.3,
+        interrupted: true,
+        tuning: (
+          selected: const Vrn76Channel(145512500, 5, 'Local'),
+          receiving: const Vrn76Channel(438512500, 8, 'Repeater'),
+          selectedSide: 'A',
+          receivingSide: 'B',
+          dualWatch: true,
+          time: started,
+        ),
+        battery: (percent: 0, level: null),
+        signal: 0,
+      );
+      final live = _TestCapture(
+        _draft(started).copyWith(
+          vrn76Audio: true,
+          qth: const QsoField(value: '深圳南山'),
+          rig: const QsoField(value: 'FT-65'),
+          antenna: const QsoField(value: '原装短天线'),
+        ),
+      );
+      final scope = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(settings),
+          recordingSessionProvider.overrideWith(() => recorder),
+          qsoCaptureProvider.overrideWith(() => live),
+          vrn76ReceiverProvider.overrideWithValue(radio),
+          vrn76StatusProvider.overrideWith(
+            (_) => Stream<Vrn76Status>.value(selected),
+          ),
+        ],
+      );
+      addTearDown(scope.dispose);
+      recorder.buildForTest(scope, started);
+      await tester.pumpWidget(
+        _fixture(
+          scope,
+          const QsoCockpit(),
+          scale: 1.3,
+          locale: Locale(language),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(QsoCockpit)));
+      expect(find.textContaining('438.5125 MHz'), findsOneWidget);
+      expect(find.text('0%'), findsOneWidget);
+      expect(find.text('0/15'), findsOneWidget);
+      expect(find.text('FT-65').hitTestable(), findsOneWidget);
+      expect(find.text('深圳南山').hitTestable(), findsOneWidget);
+      expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
+      live.history(3);
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
+      expect(find.text('FT-65').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.cockpitDay));
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(find.text('FT-65'))).brightness,
+        Brightness.light,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip(l10n.cockpitExit));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(844, 1600);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Radio display'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, l10n.vrn76Frequency),
+      );
+      await tester.pumpAndSettle();
+      expect(await settings.loadVrn76HiddenFields(), {'frequency'});
+      final tiles = tester.widgetList<SwitchListTile>(
+        find.byType(SwitchListTile),
+      );
+      final labels = tiles
+          .where((tile) => tile.value)
+          .map((tile) => (tile.title as Text).data!)
+          .toList();
+      for (final label in labels) {
+        await tester.tap(find.widgetWithText(SwitchListTile, label));
+        await tester.pump();
+      }
+      expect((await settings.loadVrn76HiddenFields()).length, 14);
+      await tester.tap(
+        find.byTooltip(
+          MaterialLocalizations.of(
+            tester.element(find.byType(Vrn76DisplayScreen)),
+          ).backButtonTooltip,
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(844, 360);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('438.5125 MHz'), findsNothing);
+      expect(find.text('FT-65'), findsNothing);
+      expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
+      expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'night default, daylight memory, system back and resizing preserve capture',
     (tester) async {
@@ -332,9 +458,11 @@ Widget _fixture(
   ProviderContainer scope,
   QsoCockpit cockpit, {
   double scale = 1,
+  Locale? locale,
 }) => UncontrolledProviderScope(
   container: scope,
   child: MaterialApp(
+    locale: locale,
     theme: buildAppTheme(Brightness.light),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -347,11 +475,22 @@ Widget _fixture(
     home: Builder(
       builder: (context) => Scaffold(
         body: Center(
-          child: TextButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).push<void>(MaterialPageRoute(builder: (_) => cockpit)),
-            child: const Text('Open'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.of(
+                  context,
+                ).push<void>(MaterialPageRoute(builder: (_) => cockpit)),
+                child: const Text('Open'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => const Vrn76DisplayScreen()),
+                ),
+                child: const Text('Radio display'),
+              ),
+            ],
           ),
         ),
       ),
@@ -373,12 +512,39 @@ QsoDraft _draft(DateTime time) => QsoDraft(
 class _DisplaySettings extends SettingsRepository {
   _DisplaySettings() : super(AppDatabase());
   bool daylight = false;
+  final hidden = <String>{};
 
   @override
   Future<bool> loadCockpitDaylight() async => daylight;
 
   @override
   Future<void> saveCockpitDaylight(bool enabled) async => daylight = enabled;
+
+  @override
+  Future<Set<String>> loadVrn76HiddenFields() async => {...hidden};
+
+  @override
+  Future<void> setVrn76FieldVisible(String field, bool visible) async {
+    if (visible) {
+      hidden.remove(field);
+    } else {
+      hidden.add(field);
+    }
+  }
+}
+
+extension on RecordingSessionNotifier {
+  void buildForTest(ProviderContainer scope, DateTime started) {
+    scope.read(recordingSessionProvider);
+    setSession(
+      RecordingSessionState(
+        isRecording: true,
+        elapsed: const Duration(seconds: 42),
+        mode: TranscriptionMode.streaming,
+        startedAt: started,
+      ),
+    );
+  }
 }
 
 class _ControlledStation extends StationCapture {

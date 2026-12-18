@@ -114,7 +114,9 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   label: Text(l10n.cockpitTitle),
                 ),
                 _StatusPanel(session: recorder, finalizing: false),
-                if (recording) ...[
+                const _Vrn76Action(),
+                const _Vrn76Readings(),
+                if (recording && !ref.watch(vrn76ReceiverProvider).isRadio) ...[
                   const SizedBox(height: AppLayout.groupGap),
                   const _MicrophoneMeter(),
                 ],

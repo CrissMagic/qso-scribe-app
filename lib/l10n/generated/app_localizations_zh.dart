@@ -9,6 +9,168 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get vrn76Title => 'VR-N76 蓝牙直收';
+
+  @override
+  String get vrn76Setup => '选择你自己的已配对 VR-N76。请先在 Android 蓝牙设置中配对。';
+
+  @override
+  String get vrn76Choose => '已配对设备';
+
+  @override
+  String get vrn76Unnamed => '未命名的已配对设备';
+
+  @override
+  String get vrn76NoDevices => '没有已配对的经典蓝牙设备。请先在 Android 设置中配对 VR-N76。';
+
+  @override
+  String get vrn76Connect => '连接';
+
+  @override
+  String get vrn76ConnectRecord => '连接并记录';
+
+  @override
+  String get vrn76Reconnect => '重新连接';
+
+  @override
+  String get vrn76Disconnect => '断开';
+
+  @override
+  String get vrn76UsePhone => '使用手机麦克风';
+
+  @override
+  String get vrn76Monitor => '在手机上监听';
+
+  @override
+  String get vrn76AllowLive => '允许本次连接使用云端实时转写';
+
+  @override
+  String get vrn76LiveHelp => '开启后，开始记录时可将接收音频发送给已配置的实时转写服务。';
+
+  @override
+  String get vrn76CaptureLocal => '本地录音 · 录后转写';
+
+  @override
+  String get vrn76CaptureNote => '接收音频可能只包含对方语音。';
+
+  @override
+  String get vrn76Source => 'VR-N76 · 蓝牙直收';
+
+  @override
+  String get vrn76Connecting => '正在连接手台…';
+
+  @override
+  String get vrn76Waiting => '已连接 · 等待接收音频';
+
+  @override
+  String get vrn76Receiving => '正在接收蓝牙音频';
+
+  @override
+  String get vrn76Disconnected => '手台音频已断开';
+
+  @override
+  String get vrn76NotConnected => '请先连接 VR-N76 音频服务，再开始记录。';
+
+  @override
+  String get vrn76LinkGap => '手台连接中断。缺口前的音频保留在所属录音段。';
+
+  @override
+  String get vrn76DecodedGap => '部分接收音频帧无法解码。';
+
+  @override
+  String get vrn76Unsupported => '此 Android 设备不支持经典蓝牙。';
+
+  @override
+  String get vrn76Denied => '请在 Android 应用权限中允许访问附近设备。';
+
+  @override
+  String get vrn76Off => '请在 Android 设置中开启蓝牙。';
+
+  @override
+  String get vrn76Busy => '未能打开手台服务。请确认手台已开机。如果 HT 占用了音频或控制连接，请先断开相应连接再重试。';
+
+  @override
+  String get vrn76Unpaired => '请选择仍在 Android 中配对的设备。';
+
+  @override
+  String get vrn76TryAgain => '手台连接失败，请重试。';
+
+  @override
+  String get vrn76Diagnostic => '复制连接诊断';
+
+  @override
+  String get vrn76Copied => '已复制连接诊断';
+
+  @override
+  String get vrn76Display => '驾驶舱手台显示';
+
+  @override
+  String get vrn76DisplayHelp => '选择驾驶舱显示的手台读数和通联字段。';
+
+  @override
+  String get vrn76Readings => '手台读数';
+
+  @override
+  String get vrn76Counterparty => '对方电台';
+
+  @override
+  String get vrn76Frequency => '接收频率';
+
+  @override
+  String get vrn76Number => '信道号';
+
+  @override
+  String get vrn76Name => '信道名称';
+
+  @override
+  String get vrn76Side => 'A/B 与双守候';
+
+  @override
+  String get vrn76Battery => '手台电量';
+
+  @override
+  String get vrn76Signal => '射频接收信号';
+
+  @override
+  String get vrn76Connection => '连接状态与音频电平';
+
+  @override
+  String get vrn76Updated => '调谐读数更新时间';
+
+  @override
+  String get vrn76NoReading => '不可用';
+
+  @override
+  String get vrn76ControlWaiting => '等待手台调谐读数';
+
+  @override
+  String get vrn76ControlUnavailable => '手台读数不可用';
+
+  @override
+  String get vrn76Vfo => '频率模式';
+
+  @override
+  String get vrn76Selected => '选中';
+
+  @override
+  String get vrn76ActiveRx => '正在接收';
+
+  @override
+  String get vrn76Dual => '双守候';
+
+  @override
+  String get vrn76RxUnknown => '接收侧未知';
+
+  @override
+  String get vrn76Level => '档位';
+
+  @override
+  String get vrn76Conflict => '转写证据有冲突';
+
+  @override
+  String get vrn76CounterpartyLocal => '本地留存录音，可在复核时用端侧转写。';
+
+  @override
   String get quickRecap => '一句话补记';
 
   @override

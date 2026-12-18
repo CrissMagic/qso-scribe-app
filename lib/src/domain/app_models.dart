@@ -212,6 +212,7 @@ class QsoDraft {
     this.antenna,
     this.power,
     this.audioPath,
+    this.vrn76Audio = false,
     this.originalAudioDeleted = false,
     this.rawTranscript,
     this.locallyTranscribed = false,
@@ -244,6 +245,7 @@ class QsoDraft {
   final QsoField<String>? antenna;
   final QsoField<String>? power;
   final String? audioPath;
+  final bool vrn76Audio;
   final bool originalAudioDeleted;
   final String? rawTranscript;
   final bool locallyTranscribed;
@@ -344,6 +346,7 @@ class QsoDraft {
     QsoField<String>? antenna,
     QsoField<String>? power,
     String? audioPath,
+    bool? vrn76Audio,
     bool? originalAudioDeleted,
     String? rawTranscript,
     bool? locallyTranscribed,
@@ -395,6 +398,7 @@ class QsoDraft {
       antenna: clearAntenna ? null : antenna ?? this.antenna,
       power: clearPower ? null : power ?? this.power,
       audioPath: resolvedAudioPath,
+      vrn76Audio: vrn76Audio ?? this.vrn76Audio,
       originalAudioDeleted: originalAudioDeleted ?? this.originalAudioDeleted,
       rawTranscript: clearRawTranscript
           ? null
