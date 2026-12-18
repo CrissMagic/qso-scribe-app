@@ -221,6 +221,7 @@ class RecordingSegmentReview {
         audioPath: first.audioPath,
         rawTranscript: _transcript(segmentTurns, tagged: _tagged),
         locallyTranscribed: first.locallyTranscribed,
+        vrn76Audio: sources.any((source) => source.vrn76Audio),
         transcriptSegments: segmentTurns,
         recordingInterrupted: first.recordingInterrupted,
         recordedAt: first.recordedAt,

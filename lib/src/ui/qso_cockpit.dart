@@ -155,12 +155,20 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         : null;
     final stationRealtime =
         widget.realtime ?? stationCapture?.usesRealtime(active?.id) ?? false;
+    final radio = ref.watch(vrn76StatusProvider).value;
+    final radioSelected = radio?.selected == true;
     final mode = capturing
         ? recorder.mode
+        : radioSelected
+        ? radio!.allowRealtime
+              ? TranscriptionMode.streaming
+              : TranscriptionMode.localAfterQso
         : stationRealtime
         ? TranscriptionMode.streaming
         : widget.mode;
-    final local = widget.stationMode
+    final local = radioSelected
+        ? mode != TranscriptionMode.streaming
+        : widget.stationMode
         ? !(active?.allowCloud ?? widget.allowCloud)
         : widget.localOnly;
     final recognition = capture?.recognitionStatus;
@@ -198,34 +206,117 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         !_busy &&
         !recorder.isProcessing &&
         (!widget.stationMode || stations != null);
+    Future<void> recordAction() async {
+      if (stationCapture == null) {
+        await (recorder.isRecording ? widget.onStop : widget.onStart)?.call();
+      } else if (recorder.isRecording && active != null) {
+        await stationCapture.next(active);
+      } else {
+        final target =
+            active ??
+            await ref
+                .read(stationRepositoryProvider)
+                .start(widget.stationParameters, allowCloud: widget.allowCloud);
+        _lastStation = target;
+        ref.invalidate(stationSessionsProvider);
+        await stationCapture.start(target, realtime: widget.realtime);
+      }
+    }
 
     return Theme(
       data: buildAppTheme(day ? Brightness.light : Brightness.dark),
       child: Builder(
         builder: (context) {
-          final current = _CockpitCurrent(
-            recorder: recorder,
-            label: segmentLabel,
-            recorderStatus: recorderStatus,
-            draft: draft,
-            parameters:
-                onAir?.parameters ??
-                active?.parameters ??
-                widget.stationParameters,
-            status: recorder.errorMessage == null
-                ? null
-                : _errorLabel(context, recorder.errorMessage!),
-          );
+          final style = ref.watch(_styleProvider).value;
+          final simulated = style?.simulated == true;
+          final hidden = radioSelected || simulated
+              ? ref.watch(_vrn76DisplayProvider).value ?? const <String>{}
+              : const <String>{};
+          final readings = _vrn76ReadingLabels(l10n).keys
+              .where((key) => key != 'connection' && !hidden.contains(key))
+              .length;
+          final peer = capturing ? draft : records.lastOrNull;
+          final fields = _vrn76PeerFields(
+            peer,
+          ).entries.where((item) => !hidden.contains(item.key)).toList();
+          final showPeer =
+              !radioSelected ||
+              fields.any(
+                    (item) => item.value?.value.trim().isNotEmpty == true,
+                  ) &&
+                  (mode == TranscriptionMode.streaming ||
+                      peer?.rawTranscript != null);
+          final showCurrent =
+              !radioSelected ||
+              readings > 0 ||
+              radio!.interrupted ||
+              radio.rejected > 0 ||
+              radio.audioCode != null ||
+              recorder.errorMessage != null;
+          final leftFlex = radioSelected ? 20 + readings : 24;
+          final rightFlex = radioSelected ? 20 + fields.length * 2 : 28;
+          final current = radioSelected
+              ? Card(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (recorder.errorMessage case final error?)
+                          _CockpitWarning(_errorLabel(context, error)),
+                        if (simulated) ...[
+                          if (radio!.interrupted)
+                            _CockpitWarning(l10n.vrn76LinkGap),
+                          if (radio.rejected > 0)
+                            _CockpitWarning(l10n.vrn76DecodedGap),
+                          if (radio.audioCode case final code?
+                              when code != 'link_lost')
+                            _CockpitWarning(_vrn76Error(l10n, code)),
+                          if (readings > 0)
+                            _RadioScreen(
+                              status: radio,
+                              hidden: hidden,
+                              match: style!.match,
+                              frequency:
+                                  draft?.frequency.value ??
+                                  widget.stationParameters.frequency,
+                            ),
+                        ] else
+                          const _Vrn76Readings(),
+                      ],
+                    ),
+                  ),
+                )
+              : _CockpitCurrent(
+                  simulated: simulated ? hidden : null,
+                  recorder: recorder,
+                  label: segmentLabel,
+                  recorderStatus: recorderStatus,
+                  draft: draft,
+                  parameters:
+                      onAir?.parameters ??
+                      active?.parameters ??
+                      widget.stationParameters,
+                  status: recorder.errorMessage == null
+                      ? null
+                      : _errorLabel(context, recorder.errorMessage!),
+                );
           final transcript = _CockpitTranscript(
-            key: ValueKey(
-              draft?.id ?? draft?.dateTime.value ?? recorder.startedAt,
-            ),
+            key: ValueKey((
+              recorder.startedAt,
+              stationLive?.segmentNumber,
+              draft?.id,
+            )),
             segments: capturing
                 ? capture?.transcriptSegments ?? const []
                 : const [],
             title: mode == TranscriptionMode.streaming
                 ? l10n.liveTranscript
                 : l10n.cockpitTranscript,
+            compact: radioSelected,
             canFollow: canFollow,
             status: transcriptStatus,
             unavailable: unavailable,
@@ -235,7 +326,16 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             elapsed: recorder.elapsed,
             station: station,
             clock: ref.read(recordingClockProvider),
+            compact: radioSelected,
           );
+          final right = radioSelected
+              ? Card(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(10),
+                    child: _Vrn76Peer(draft: peer),
+                  ),
+                )
+              : overview;
           return ScaffoldMessenger(
             child: Scaffold(
               body: SafeArea(
@@ -258,14 +358,21 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                             icon: const Icon(Icons.fullscreen_exit),
                           ),
                           Expanded(
-                            child: Text(
-                              l10n.cockpitTitle,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.appSectionTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            child: radioSelected
+                                ? overview
+                                : Text(
+                                    l10n.cockpitTitle,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.appSectionTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                          ),
+                          _Vrn76Action(
+                            onRecord: !canAct || capturing
+                                ? null
+                                : () => _run(recordAction),
                           ),
                           IconButton(
                             tooltip: day ? l10n.cockpitNight : l10n.cockpitDay,
@@ -302,18 +409,28 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                           if (space.maxWidth < 600) {
                             return ListView(
                               children: [
-                                SizedBox(height: 245, child: current),
+                                if (showCurrent)
+                                  SizedBox(height: 245, child: current),
                                 SizedBox(height: 245, child: transcript),
-                                SizedBox(height: 220, child: overview),
+                                if (showPeer)
+                                  SizedBox(height: 220, child: right),
                               ],
                             );
                           }
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(flex: 24, child: current),
-                              Expanded(flex: 48, child: transcript),
-                              Expanded(flex: 28, child: overview),
+                              if (showCurrent)
+                                Expanded(flex: leftFlex, child: current),
+                              Expanded(
+                                flex:
+                                    100 -
+                                    (showCurrent ? leftFlex : 0) -
+                                    (showPeer ? rightFlex : 0),
+                                child: transcript,
+                              ),
+                              if (showPeer)
+                                Expanded(flex: rightFlex, child: right),
                             ],
                           );
                         },
@@ -323,6 +440,17 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         children: [
+                          if (radioSelected)
+                            Expanded(
+                              flex: widget.stationMode ? 2 : 4,
+                              child: _Vrn76Bar(
+                                status: radio!,
+                                showConnection: !hidden.contains('connection'),
+                                recording: recorder.isRecording,
+                                label: recorderStatus,
+                                elapsed: recorder.elapsed,
+                              ),
+                            ),
                           if (recorder.isRecording && active != null) ...[
                             Expanded(
                               child: OutlinedButton(
@@ -359,37 +487,14 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                               ),
                               onPressed: !canAct
                                   ? null
-                                  : () => _run(() async {
-                                      if (stationCapture == null) {
-                                        await (recorder.isRecording
-                                                ? widget.onStop
-                                                : widget.onStart)
-                                            ?.call();
-                                      } else if (recorder.isRecording &&
-                                          active != null) {
-                                        await stationCapture.next(active);
-                                      } else {
-                                        final target =
-                                            active ??
-                                            await ref
-                                                .read(stationRepositoryProvider)
-                                                .start(
-                                                  widget.stationParameters,
-                                                  allowCloud: widget.allowCloud,
-                                                );
-                                        _lastStation = target;
-                                        ref.invalidate(stationSessionsProvider);
-                                        await stationCapture.start(
-                                          target,
-                                          realtime: widget.realtime,
-                                        );
-                                      }
-                                    }),
+                                  : () => _run(recordAction),
                               icon: Icon(
                                 recorder.isRecording
                                     ? widget.stationMode
                                           ? Icons.skip_next
                                           : Icons.stop
+                                    : radioSelected
+                                    ? Icons.bluetooth_audio
                                     : Icons.mic,
                               ),
                               label: Text(
@@ -457,7 +562,9 @@ String _cockpitTime(Duration time) {
 }
 
 class _CockpitCurrent extends StatelessWidget {
+  final Set<String>? simulated;
   const _CockpitCurrent({
+    this.simulated,
     required this.recorder,
     required this.label,
     required this.recorderStatus,
@@ -520,11 +627,20 @@ class _CockpitCurrent extends StatelessWidget {
                 style: theme.textTheme.appPageTitle.appMonospace,
               ),
             ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(radio.isEmpty ? '—' : radio),
-            ),
+            if (simulated != null) ...[
+              if (!simulated!.contains('frequency'))
+                _RadioScreen(
+                  status: null,
+                  hidden: simulated!,
+                  match: false,
+                  frequency: frequency,
+                ),
+            ] else
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(radio.isEmpty ? '—' : radio),
+              ),
             const SizedBox(height: 4),
             Wrap(
               spacing: 6,
@@ -608,6 +724,7 @@ class _CockpitTranscript extends StatefulWidget {
     required this.segments,
     required this.title,
     required this.status,
+    required this.compact,
     required this.canFollow,
     required this.unavailable,
   });
@@ -615,6 +732,7 @@ class _CockpitTranscript extends StatefulWidget {
   final List<TranscriptSegment> segments;
   final String title;
   final String status;
+  final bool compact;
   final bool canFollow;
   final bool unavailable;
 
@@ -626,16 +744,76 @@ class _CockpitTranscriptState extends State<_CockpitTranscript> {
   final _scroll = ScrollController();
   bool _following = true;
   bool _userScroll = false;
+  bool _first = true, _last = true;
+  final _seen = <Object>{};
+  final _unread = <Object, GlobalKey>{};
+  final _viewport = GlobalKey();
+  bool _scheduled = false;
+
+  Object _identity(int index, TranscriptSegment segment) =>
+      segment.id?.isNotEmpty == true ? segment.id! : index;
+
+  void _track() {
+    for (final (index, segment) in widget.segments.indexed) {
+      if (!segment.hasText) continue;
+      final key = _identity(index, segment);
+      if (_seen.add(key) && !_following) _unread[key] = GlobalKey();
+    }
+    _markVisible();
+  }
+
+  void _markVisible() {
+    if (_scheduled || _unread.isEmpty) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!mounted || !_scroll.hasClients) return;
+      final viewport =
+          _viewport.currentContext?.findRenderObject() as RenderBox?;
+      if (viewport == null) return;
+      final before = _unread.length;
+      final bottom =
+          viewport.localToGlobal(Offset.zero).dy + viewport.size.height;
+      _unread.removeWhere((_, key) {
+        final row = key.currentContext?.findRenderObject() as RenderBox?;
+        return _following ||
+            row == null ||
+            row.localToGlobal(Offset.zero).dy + row.size.height <= bottom + 1;
+      });
+      if (before != _unread.length) setState(() {});
+    });
+  }
+
+  void _bounds() {
+    if (!mounted || !_scroll.hasClients) return;
+    _markVisible();
+    final p = _scroll.position;
+    final first = p.extentBefore < 1, last = p.extentAfter < 1;
+    if (first != _first || last != _last) {
+      setState(() {
+        _first = first;
+        _last = last;
+      });
+    }
+  }
+
+  void _jump(bool latest) {
+    setState(() => _following = latest);
+    _scroll.jumpTo(latest ? _scroll.position.maxScrollExtent : 0);
+    _bounds();
+  }
 
   @override
   void initState() {
     super.initState();
+    _track();
     _scrollToLatest();
   }
 
   @override
   void didUpdateWidget(covariant _CockpitTranscript oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.segments, widget.segments)) _track();
     if (widget.canFollow &&
         (!oldWidget.canFollow ||
             !identical(oldWidget.segments, widget.segments))) {
@@ -661,9 +839,11 @@ class _CockpitTranscriptState extends State<_CockpitTranscript> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final segments = widget.segments
-        .where((segment) => segment.hasText)
-        .toList();
+    final segments = <Object, TranscriptSegment>{
+      for (final (index, segment) in widget.segments.indexed)
+        if (segment.hasText) _identity(index, segment): segment,
+    };
+    final latest = segments.values.lastOrNull;
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -676,50 +856,105 @@ class _CockpitTranscriptState extends State<_CockpitTranscript> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.title,
-                      style: theme.textTheme.appCompactTitle,
-                    ),
-                  ),
-                  if (widget.canFollow)
-                    TextButton(
-                      onPressed: () {
-                        setState(() => _following = !_following);
-                        _scrollToLatest();
-                      },
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        _following ? l10n.cockpitFollow : l10n.cockpitLatest,
+                        widget.title,
+                        style: theme.textTheme.appCompactTitle,
                       ),
                     ),
+                  ),
+                  if (widget.canFollow) ...[
+                    if (!_first || !_last)
+                      IconButton(
+                        tooltip: l10n.cockpitEarliest,
+                        onPressed: _first ? null : () => _jump(false),
+                        icon: const Icon(Icons.vertical_align_top),
+                      ),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: TextButton(
+                          onPressed: _last ? null : () => _jump(true),
+                          child: Text(
+                            _following
+                                ? l10n.cockpitFollow
+                                : l10n.cockpitLatest,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!_first || !_last)
+                      IconButton(
+                        tooltip: _unread.isEmpty
+                            ? l10n.cockpitLatest
+                            : l10n.cockpitUnread(_unread.length),
+                        onPressed: _last ? null : () => _jump(true),
+                        icon: Badge(
+                          isLabelVisible: _unread.isNotEmpty,
+                          label: ExcludeSemantics(
+                            child: Text(
+                              _unread.length > 99 ? '99+' : '${_unread.length}',
+                            ),
+                          ),
+                          child: const Icon(Icons.vertical_align_bottom),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
             if (widget.unavailable) _CockpitWarning(widget.status),
             Expanded(
-              child: NotificationListener<ScrollNotification>(
+              child: NotificationListener<ScrollMetricsNotification>(
                 onNotification: (event) {
-                  if (event is UserScrollNotification) {
-                    _userScroll = event.direction != ScrollDirection.idle;
-                  }
-                  if ((_userScroll ||
-                          event is ScrollUpdateNotification &&
-                              event.dragDetails != null) &&
-                      event.metrics.extentAfter > 12 &&
-                      _following) {
-                    setState(() => _following = false);
+                  _bounds();
+                  if (event.metrics.extentAfter > 0) {
+                    _scrollToLatest();
                   }
                   return false;
                 },
-                child: ListView(
-                  controller: _scroll,
-                  padding: const EdgeInsets.only(bottom: 8),
-                  children: [
-                    if (!widget.unavailable &&
-                        (!widget.canFollow || segments.isEmpty))
-                      Text(widget.status),
-                    for (final segment in segments)
-                      _CockpitSentence(segment: segment),
-                  ],
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (event) {
+                    if (event is UserScrollNotification) {
+                      _userScroll = event.direction != ScrollDirection.idle;
+                    }
+                    if (_userScroll ||
+                        event is ScrollUpdateNotification &&
+                            event.dragDetails != null) {
+                      final follow = event.metrics.extentAfter < 1;
+                      if (follow != _following) {
+                        setState(() => _following = follow);
+                      }
+                    }
+                    _bounds();
+                    return false;
+                  },
+                  child: SingleChildScrollView(
+                    key: _viewport,
+                    controller: _scroll,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!widget.unavailable &&
+                            (!widget.canFollow || segments.isEmpty))
+                          Text(widget.status),
+                        for (final MapEntry(key: id, value: segment)
+                            in segments.entries)
+                          KeyedSubtree(
+                            key: _unread[id],
+                            child: widget.compact
+                                ? _Vrn76Sentence(
+                                    segment: segment,
+                                    latest: identical(segment, latest),
+                                  )
+                                : _CockpitSentence(segment: segment),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -801,12 +1036,14 @@ class _CockpitOverview extends StatefulWidget {
     required this.elapsed,
     required this.station,
     required this.clock,
+    required this.compact,
   });
 
   final List<QsoDraft> records;
   final Duration elapsed;
   final StationSession? station;
   final DateTime Function() clock;
+  final bool compact;
 
   @override
   State<_CockpitOverview> createState() => _CockpitOverviewState();
@@ -869,6 +1106,72 @@ class _CockpitOverviewState extends State<_CockpitOverview> {
               qso.status == LogStatus.failed,
         )
         .length;
+    final counts = Wrap(
+      spacing: AppLayout.smallGap,
+      runSpacing: AppLayout.smallGap,
+      children: [
+        _CockpitCount(
+          label: l10n.needsReview,
+          count: pending,
+          background: pending > 0 ? theme.colorScheme.secondaryContainer : null,
+          foreground: pending > 0
+              ? theme.colorScheme.onSecondaryContainer
+              : null,
+        ),
+        _CockpitCount(
+          label: l10n.failed,
+          count: failed,
+          background: failed > 0 ? theme.colorScheme.errorContainer : null,
+          foreground: failed > 0 ? theme.colorScheme.onErrorContainer : null,
+        ),
+      ],
+    );
+    final completed = Text('${l10n.stationCompleted} ${records.length}');
+    String recentLabel(QsoDraft draft) => draft.callsign.value.isEmpty
+        ? [
+            if (draft.recordedAt ?? draft.dateTime.value case final time?)
+              _formatLocalDateTime(time.toLocal()),
+            l10n.stationUnknown,
+          ].join(' · ')
+        : draft.callsign.value;
+    void open(QsoDraft draft) => Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => _CockpitArchive(draft: draft)),
+    );
+    if (widget.compact) {
+      return Row(
+        children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                spacing: 12,
+                children: [
+                  Text(
+                    station == null
+                        ? l10n.cockpitSession
+                        : '${l10n.cockpitSession} ${_cockpitTime(elapsed)}',
+                    style: theme.textTheme.appCompactTitle.appTabular,
+                  ),
+                  completed,
+                  counts,
+                ],
+              ),
+            ),
+          ),
+          if (records.isNotEmpty)
+            PopupMenuButton<QsoDraft>(
+              tooltip: l10n.cockpitRecent,
+              icon: const Icon(Icons.history),
+              onSelected: open,
+              itemBuilder: (_) => [
+                for (final draft in records.reversed.take(3))
+                  PopupMenuItem(value: draft, child: Text(recentLabel(draft))),
+              ],
+            ),
+        ],
+      );
+    }
     return Card(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(10),
@@ -880,33 +1183,8 @@ class _CockpitOverviewState extends State<_CockpitOverview> {
               '${l10n.cockpitSessionTime} ${_cockpitTime(elapsed)}',
               style: theme.textTheme.appSupporting,
             ),
-            Text('${l10n.stationCompleted} ${records.length}'),
-            Wrap(
-              spacing: AppLayout.smallGap,
-              runSpacing: AppLayout.smallGap,
-              children: [
-                _CockpitCount(
-                  label: l10n.needsReview,
-                  count: pending,
-                  background: pending > 0
-                      ? theme.colorScheme.secondaryContainer
-                      : null,
-                  foreground: pending > 0
-                      ? theme.colorScheme.onSecondaryContainer
-                      : null,
-                ),
-                _CockpitCount(
-                  label: l10n.failed,
-                  count: failed,
-                  background: failed > 0
-                      ? theme.colorScheme.errorContainer
-                      : null,
-                  foreground: failed > 0
-                      ? theme.colorScheme.onErrorContainer
-                      : null,
-                ),
-              ],
-            ),
+            completed,
+            counts,
             const SizedBox(height: 4),
             Text(l10n.cockpitRecent, style: theme.textTheme.appCompactTitle),
             for (final draft in records.reversed.take(3))
@@ -915,21 +1193,8 @@ class _CockpitOverviewState extends State<_CockpitOverview> {
                   alignment: Alignment.centerLeft,
                   padding: EdgeInsets.zero,
                 ),
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (context) => _CockpitArchive(draft: draft),
-                  ),
-                ),
-                child: Text(
-                  draft.callsign.value.isEmpty
-                      ? [
-                          if (draft.recordedAt ?? draft.dateTime.value
-                              case final time?)
-                            _formatLocalDateTime(time.toLocal()),
-                          l10n.stationUnknown,
-                        ].join(' · ')
-                      : draft.callsign.value,
-                ),
+                onPressed: () => open(draft),
+                child: Text(recentLabel(draft)),
               ),
           ],
         ),

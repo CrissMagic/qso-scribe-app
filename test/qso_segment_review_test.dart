@@ -173,7 +173,7 @@ void main() {
   });
 
   test(
-    'ADIF and shared recording ranges survive migration and backup',
+    'ADIF and interrupted N76 ranges survive migration, backup and rejoin',
     () async {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
@@ -191,7 +191,12 @@ void main() {
       final path = '${root.path}/qso.db';
       final legacy = AppDatabase(databasePath: path);
       final legacyDb = await legacy.instance;
-      final id = await QsoRepository(legacy).saveQso(_draft(file.path, turns));
+      final id = await QsoRepository(legacy).saveQso(
+        _draft(
+          file.path,
+          turns,
+        ).copyWith(vrn76Audio: true, recordingInterrupted: true),
+      );
       final legacyRow = (await legacyDb.query('qso_logs')).single;
       for (final column in ['audio_ms', 'outcome', 'price_scope']) {
         await legacyDb.execute('ALTER TABLE token_usage DROP COLUMN $column');
@@ -223,6 +228,12 @@ void main() {
       final parts = await repo.recordingParts(original);
       expect(parts.map((part) => part.audioPath).toSet(), {file.path});
       expect(parts.last.recordingRange?.startMs, 4600);
+      for (final part in parts) {
+        expect(part.vrn76Audio, isTrue);
+        expect(part.recordingInterrupted, isTrue);
+        expect(part.recordedAt, original.recordedAt);
+      }
+      expect(parts.last.receivedRst.sourceText, contains('you are 58'));
       final history = await repo.callsignHistory(
         parts.first.callsign.value,
         excludeId: id,
@@ -283,6 +294,13 @@ void main() {
 
       final left = (await restored.findQso(id))!;
       final restoredParts = await restored.recordingParts(left);
+      expect(
+        restoredParts.every(
+          (row) => row.vrn76Audio && row.recordingInterrupted,
+        ),
+        isTrue,
+      );
+      expect(restoredHistory.vrn76Audio, isFalse);
       expect(restoredParts.map((part) => part.audioPath).toSet(), {
         left.audioPath,
       });
@@ -329,6 +347,8 @@ void main() {
       );
       expect((await repo.findQso(id))!.rawTranscript, original.rawTranscript);
       expect((await repo.findQso(id))!.recordingRange, isNull);
+      expect((await repo.findQso(id))!.vrn76Audio, isTrue);
+      expect((await repo.findQso(id))!.recordingInterrupted, isTrue);
       expect(await repo.listQsos(), hasLength(2));
       expect((await repo.callsignHistory('BV2ABC')).single.id, historical.id);
       expect(await file.readAsBytes(), bytes);

@@ -404,6 +404,8 @@ class QsoRepository {
           power: power,
           clearPower: power == null,
           audioPath: path,
+          // A joined recording containing any radio audio stays local.
+          vrn76Audio: first.vrn76Audio || second.vrn76Audio,
           clearRawTranscript: true,
           recordingStatus: RecordingStatus.pending,
           recordingInterrupted:
@@ -874,6 +876,7 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
             if (details.contactRig != null) 'contactRig': details.contactRig,
           },
         if (qso.locallyTranscribed) 'locallyTranscribed': true,
+        if (qso.vrn76Audio) 'audioSource': 'vrn76',
         if (qso.recordingRange case final range?)
           'recordingRange': [range.startMs, range.endMs, range.durationMs],
         if (qso.errorMessage?.startsWith('local_asr_') == true)
@@ -974,6 +977,7 @@ QsoDraft decodeQsoRow(
       fallbackReviewed: legacyReviewed,
     ),
     audioPath: row['audio_path'] as String?,
+    vrn76Audio: metadata?['audioSource'] == 'vrn76',
     originalAudioDeleted: decodeBool(row['original_audio_deleted']),
     recordingStatus: RecordingStatus.values
         .asNameMap()[row['recording_status']],

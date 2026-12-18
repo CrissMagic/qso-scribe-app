@@ -9,6 +9,212 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get vrn76Title => 'VR-N76 Bluetooth RX';
+
+  @override
+  String get vrn76Setup =>
+      'Choose your paired VR-N76. Pair it in Android Bluetooth settings first.';
+
+  @override
+  String get vrn76Choose => 'Paired device';
+
+  @override
+  String get vrn76Unnamed => 'Unnamed paired device';
+
+  @override
+  String get vrn76NoDevices =>
+      'No paired Bluetooth Classic devices. Pair your VR-N76 in Android settings.';
+
+  @override
+  String get vrn76Connect => 'Connect';
+
+  @override
+  String get vrn76ConnectRecord => 'Connect and record';
+
+  @override
+  String get vrn76Reconnect => 'Reconnect';
+
+  @override
+  String get vrn76Disconnect => 'Disconnect';
+
+  @override
+  String get vrn76UsePhone => 'Use phone microphone';
+
+  @override
+  String get vrn76Monitor => 'Listen on phone';
+
+  @override
+  String get vrn76AllowLive =>
+      'Allow cloud real-time transcription for this connection';
+
+  @override
+  String get vrn76LiveHelp =>
+      'When enabled, starting recording can send received audio to your configured real-time provider.';
+
+  @override
+  String get vrn76CaptureLocal => 'Record locally · transcribe after recording';
+
+  @override
+  String get vrn76CaptureNote =>
+      'Incoming radio audio may only include the other station.';
+
+  @override
+  String get vrn76Source => 'VR-N76 · Bluetooth RX';
+
+  @override
+  String get vrn76Connecting => 'Connecting to radio…';
+
+  @override
+  String get vrn76Waiting => 'Connected · waiting for audio';
+
+  @override
+  String get vrn76Receiving => 'Receiving Bluetooth audio';
+
+  @override
+  String get vrn76Disconnected => 'Radio audio disconnected';
+
+  @override
+  String get vrn76NotConnected =>
+      'Connect the VR-N76 audio service before recording.';
+
+  @override
+  String get vrn76LinkGap =>
+      'Radio connection broke. Audio before the gap stays in its recording segment.';
+
+  @override
+  String get vrn76DecodedGap =>
+      'Some received audio frames could not be decoded.';
+
+  @override
+  String get vrn76Unsupported =>
+      'Bluetooth Classic is unavailable on this Android device.';
+
+  @override
+  String get vrn76Denied =>
+      'Allow Nearby devices in Android app permissions to connect.';
+
+  @override
+  String get vrn76Off => 'Turn on Bluetooth in Android settings.';
+
+  @override
+  String get vrn76Busy =>
+      'The radio service did not open. Check that the radio is on and release the audio or control connection in HT if it is occupied, then retry.';
+
+  @override
+  String get vrn76Unpaired =>
+      'Choose a device that is still paired in Android.';
+
+  @override
+  String get vrn76TryAgain => 'Radio connection failed. Try again.';
+
+  @override
+  String get vrn76Diagnostic => 'Copy connection diagnostics';
+
+  @override
+  String get vrn76Copied => 'Connection diagnostics copied';
+
+  @override
+  String get vrn76Display => 'Cockpit';
+
+  @override
+  String get radioStyle => 'Radio display style';
+
+  @override
+  String get radioBoard => 'Dashboard';
+
+  @override
+  String get radioSim => 'Simulated radio';
+
+  @override
+  String get radioMatch => 'Match the connected radio model';
+
+  @override
+  String get radioHint =>
+      'Read-only generic display, also used for unmatched models. Bluetooth support is unchanged.';
+
+  @override
+  String get radioGeneric => 'Generic';
+
+  @override
+  String get radioRecord => 'Log frequency';
+
+  @override
+  String cockpitUnread(Object count) {
+    return 'Go to latest, $count unread';
+  }
+
+  @override
+  String get cockpitEarliest => 'Go to earliest';
+
+  @override
+  String get vrn76DisplayHelp =>
+      'Choose which radio readings and conversation fields appear in the cockpit.';
+
+  @override
+  String get vrn76Readings => 'Radio readings';
+
+  @override
+  String get vrn76Counterparty => 'Other station';
+
+  @override
+  String get vrn76Frequency => 'Receive frequency';
+
+  @override
+  String get vrn76Number => 'Channel number';
+
+  @override
+  String get vrn76Name => 'Channel name';
+
+  @override
+  String get vrn76Side => 'A/B and dual watch';
+
+  @override
+  String get vrn76Battery => 'Radio battery';
+
+  @override
+  String get vrn76Signal => 'RF receive signal';
+
+  @override
+  String get vrn76Connection => 'Connection and audio level';
+
+  @override
+  String get vrn76Updated => 'Last tuning update';
+
+  @override
+  String get vrn76NoReading => 'Unavailable';
+
+  @override
+  String get vrn76ControlWaiting => 'Waiting for tuning data';
+
+  @override
+  String get vrn76ControlUnavailable => 'Radio readings unavailable';
+
+  @override
+  String get vrn76Vfo => 'VFO';
+
+  @override
+  String get vrn76Selected => 'Selected';
+
+  @override
+  String get vrn76ActiveRx => 'Receiving';
+
+  @override
+  String get vrn76Dual => 'Dual watch';
+
+  @override
+  String get vrn76RxUnknown => 'Receive side unknown';
+
+  @override
+  String get vrn76Level => 'Level';
+
+  @override
+  String get vrn76Conflict => 'Conflicting transcript evidence';
+
+  @override
+  String get vrn76CounterpartyLocal =>
+      'Record locally and transcribe on-device during review.';
+
+  @override
   String get quickRecap => 'Quick recap';
 
   @override

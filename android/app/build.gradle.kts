@@ -17,6 +17,7 @@ val isReleaseTask = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true)
 }
 val hasReleaseSigning = releaseSigningEnv.all { envValue(it) != null }
+val vrn76Test = envValue("QSO_VRN76_TEST") == "1"
 
 if (isReleaseTask && !hasReleaseSigning) {
     throw org.gradle.api.GradleException(
@@ -69,13 +70,16 @@ android {
 
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            applicationIdSuffix = if (vrn76Test) ".vrn76test" else ".debug"
+            versionNameSuffix = if (vrn76Test) "-vrn76-test" else "-debug"
         }
 
         release {
             signingConfig = signingConfigs.getByName("release")
         }
+    }
+    if (vrn76Test) {
+        sourceSets.getByName("debug").res.srcDir("src/vrn76Test/res")
     }
 }
 

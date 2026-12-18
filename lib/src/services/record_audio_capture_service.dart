@@ -8,6 +8,7 @@ import 'package:record/record.dart';
 
 import '../domain/service_contracts.dart';
 import 'wav_audio.dart';
+import 'vrn76/vrn76_receiver.dart';
 
 class RecordAudioCaptureService implements AudioCaptureService {
   RecordAudioCaptureService({
@@ -16,12 +17,16 @@ class RecordAudioCaptureService implements AudioCaptureService {
     DateTime Function()? clock,
     this.sampleRate = 16000,
     this.channels = 1,
-  }) : _recorder = recorder ?? AudioRecorder(),
+    Vrn76Receiver? radio,
+  }) : _recorder = recorder,
+       _radio = radio,
        _applicationDirectory =
            applicationDirectory ?? getApplicationDocumentsDirectory,
        _clock = clock ?? DateTime.now;
 
-  final AudioRecorder _recorder;
+  AudioRecorder? _recorder;
+  final Vrn76Receiver? _radio;
+  bool _radioCapture = false;
   final Future<Directory> Function() _applicationDirectory;
   final DateTime Function() _clock;
   final int sampleRate;
@@ -30,6 +35,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
   final _interruptions = StreamController<void>.broadcast();
 
   StreamSubscription<Uint8List>? _subscription;
+  StreamSubscription<void>? _radioInterruptions;
   RandomAccessFile? _audioFile;
   String? _audioPath;
   bool _isRecording = false;
@@ -53,8 +59,13 @@ class RecordAudioCaptureService implements AudioCaptureService {
   }) async {
     if (_isRecording) throw StateError('recording_already_started');
 
-    final hasPermission = await _recorder.hasPermission();
-    if (!hasPermission) {
+    final radio = _radio;
+    _radioCapture = radio?.isRadio == true;
+    final recorder = _radioCapture ? null : (_recorder ??= AudioRecorder());
+    if (_radioCapture && !radio!.connected) {
+      throw StateError('vrn76_not_connected');
+    }
+    if (recorder != null && !await recorder.hasPermission()) {
       throw StateError('microphone_permission_denied');
     }
 
@@ -67,14 +78,23 @@ class RecordAudioCaptureService implements AudioCaptureService {
       );
       _audioPath = next.path;
       _audioFile = next.file;
-      stream = await _recorder.startStream(
-        RecordConfig(
-          encoder: AudioEncoder.pcm16bits,
-          sampleRate: sampleRate,
-          numChannels: channels,
-          streamBufferSize: 4096,
-        ),
-      );
+      if (recorder == null) {
+        if (!radio!.connected) throw StateError('vrn76_not_connected');
+        radio.beginRecording();
+        stream = radio.pcm;
+        _radioInterruptions = radio.interruptions.listen(
+          (_) => _signalInterruption(),
+        );
+      } else {
+        stream = await recorder.startStream(
+          RecordConfig(
+            encoder: AudioEncoder.pcm16bits,
+            sampleRate: sampleRate,
+            numChannels: channels,
+            streamBufferSize: 4096,
+          ),
+        );
+      }
     } catch (_) {
       await _audioFile?.close();
       _audioFile = null;
@@ -125,6 +145,8 @@ class RecordAudioCaptureService implements AudioCaptureService {
       startedAt,
       (path) => journal(path, startedAt),
     );
+    // A disconnect is sealed by the session notifier. The segment journal
+    // and file swap still complete together when a boundary is in progress.
     final previous = _audioFile!;
     final previousPath = _audioPath!;
     _audioFile = next.file;
@@ -180,13 +202,15 @@ class RecordAudioCaptureService implements AudioCaptureService {
 
     _stopping = true;
     try {
-      await _recorder.stop();
+      if (!_radioCapture) await _recorder?.stop();
     } finally {
       _isRecording = false;
       _stopping = false;
       _sinceFlush.stop();
       await _subscription?.cancel();
       _subscription = null;
+      await _radioInterruptions?.cancel();
+      _radioInterruptions = null;
       final audioFile = _audioFile;
       _audioFile = null;
       await audioFile?.close();
@@ -199,6 +223,6 @@ class RecordAudioCaptureService implements AudioCaptureService {
     await stop();
     await _frames.close();
     await _interruptions.close();
-    await _recorder.dispose();
+    await _recorder?.dispose();
   }
 }

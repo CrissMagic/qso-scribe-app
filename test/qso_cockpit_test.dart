@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,12 +8,304 @@ import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
+import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/state/station_session_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  for (final language in ['en', 'zh']) {
+    testWidgets('VR-N76 cockpit and display switches in $language at 1.3×', (
+      tester,
+    ) async {
+      _viewport(tester, const Size(844, 360));
+      final started = DateTime.utc(2026, 12, 18);
+      final recorder = RecordingSessionNotifier();
+      final settings = _DisplaySettings();
+      final radio = Vrn76Receiver(supported: true);
+      addTearDown(radio.dispose);
+      final statuses = StreamController<Vrn76Status>();
+      addTearDown(statuses.close);
+      Vrn76Status selected({
+        bool interrupted = false,
+        bool known = true,
+        bool offline = false,
+      }) => (
+        selected: true,
+        listening: false,
+        allowRealtime: true,
+        phase: offline ? Vrn76Phase.closed : Vrn76Phase.receiving,
+        audioCode: null,
+        controlCode: null,
+        frames: 16,
+        rejected: 0,
+        audioMs: 64,
+        level: 0.3,
+        interrupted: interrupted,
+        tuning: offline
+            ? null
+            : (
+                selected: const Vrn76Channel(145512500, 5, 'Local'),
+                receiving: const Vrn76Channel(438512500, 8, 'Repeater'),
+                template: known ? RadioTemplate.n76 : null,
+                other: null,
+                selectedSide: 'A',
+                receivingSide: 'B',
+                dualWatch: true,
+                time: started,
+              ),
+        battery: (percent: 0, level: null),
+        signal: 0,
+      );
+      final live = _TestCapture(
+        _draft(started).copyWith(
+          vrn76Audio: true,
+          qth: const QsoField(value: '深圳南山'),
+          rig: const QsoField(value: 'FT-65'),
+          antenna: const QsoField(value: '原装短天线'),
+        ),
+      );
+      final scope = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(settings),
+          recordingSessionProvider.overrideWith(() => recorder),
+          qsoCaptureProvider.overrideWith(() => live),
+          vrn76ReceiverProvider.overrideWithValue(radio),
+          vrn76StatusProvider.overrideWith((_) => statuses.stream),
+        ],
+      );
+      addTearDown(scope.dispose);
+      recorder.buildForTest(scope, started);
+      await tester.pumpWidget(
+        _fixture(
+          scope,
+          const QsoCockpit(),
+          scale: 1.3,
+          locale: Locale(language),
+        ),
+      );
+      statuses.add(selected());
+      scope
+          .read(qsoSessionProvider.notifier)
+          .record(
+            _draft(started).copyWith(
+              id: 'previous',
+              callsign: const QsoField(value: 'K1OLD'),
+            ),
+          );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(QsoCockpit)));
+      expect(find.textContaining('438.5125 MHz'), findsOneWidget);
+      expect(find.text('0%'), findsOneWidget);
+      expect(find.text('0/15'), findsOneWidget);
+      expect(find.text('FT-65').hitTestable(), findsOneWidget);
+      expect(find.text('深圳南山').hitTestable(), findsOneWidget);
+      for (final height in [360.0, 390.0]) {
+        tester.view.physicalSize = Size(844, height);
+        await tester.pumpAndSettle();
+        for (final field in [
+          find.text('${l10n.stationCompleted} 1'),
+          find.text('${l10n.needsReview} 1', findRichText: true),
+          find.text('${l10n.failed} 0', findRichText: true),
+          find.text('0%'),
+          find.text('0/15'),
+          find.byIcon(Icons.schedule),
+          find.text('59'),
+          find.text('57'),
+          find.text(l10n.endRecording),
+        ]) {
+          expect(
+            field.hitTestable(at: const Alignment(0, .95)),
+            findsOneWidget,
+          );
+          expect(
+            field.hitTestable(at: const Alignment(0, -.95)),
+            findsOneWidget,
+          );
+        }
+      }
+      expect(find.textContaining(l10n.cockpitUnknownSpeaker), findsNothing);
+      expect(find.textContaining(l10n.cockpitStable), findsNothing);
+      recorder.setSession(
+        RecordingSessionState(
+          isRecording: true,
+          startedAt: started,
+          elapsed: const Duration(seconds: 42),
+          mode: TranscriptionMode.localAfterQso,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('FT-65'), findsNothing);
+      expect(find.text(l10n.stationLocal), findsOneWidget);
+      recorder.buildForTest(scope, started);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(l10n.cockpitRecent));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('K1OLD'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.cockpitArchive), findsOneWidget);
+      Navigator.of(tester.element(find.text(l10n.cockpitArchive))).pop();
+      await tester.pumpAndSettle();
+      statuses.add(selected(interrupted: true));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
+      live.history(3);
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
+      expect(find.text('FT-65').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.cockpitDay));
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(find.text('FT-65'))).brightness,
+        Brightness.light,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip(l10n.cockpitExit));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(844, 2400);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Radio display'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, l10n.vrn76Frequency),
+      );
+      await tester.pumpAndSettle();
+      expect(await settings.loadVrn76HiddenFields(), {'frequency'});
+      Future<void> toggle(String label) async {
+        await tester.tap(find.widgetWithText(SwitchListTile, label));
+        await tester.pumpAndSettle();
+      }
+
+      Future<double> checkWidth({bool verify = false}) async {
+        Navigator.of(tester.element(find.byType(Vrn76DisplayScreen))).pop();
+        await tester.pumpAndSettle();
+        tester.view.physicalSize = const Size(844, 360);
+        statuses.add(selected());
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.text('JA1ABC').hitTestable(), findsOneWidget);
+        expect(find.text('438.5125 MHz').hitTestable(), findsOneWidget);
+        expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
+        if (verify) {
+          final template = find.text('N76 · ${l10n.radioSim}');
+          if (settings.style.match) {
+            expect(template, findsOneWidget);
+            statuses.add(selected(known: false));
+            await tester.pumpAndSettle();
+            expect(find.text(l10n.radioGeneric), findsOneWidget);
+            statuses.add(selected(offline: true, interrupted: true));
+            await tester.pumpAndSettle();
+            expect(find.text('438.5125 MHz'), findsNothing);
+            expect(find.text('14.250 MHz'), findsOneWidget);
+            expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
+            statuses.add(selected());
+            await tester.pumpAndSettle();
+            expect(template, findsOneWidget);
+          } else {
+            expect(find.text(l10n.radioGeneric), findsOneWidget);
+          }
+          expect(scope.read(recordingSessionProvider).isRecording, isTrue);
+          expect(
+            scope
+                .read(qsoCaptureProvider)
+                .requireValue
+                .currentDraft
+                .frequency
+                .value,
+            '14.250',
+          );
+        }
+        final width = tester
+            .getSize(
+              find.ancestor(
+                of: find.text(l10n.liveTranscript),
+                matching: find.byType(Card),
+              ),
+            )
+            .width;
+        await tester.tap(find.byTooltip(l10n.cockpitExit));
+        await tester.pumpAndSettle();
+        tester.view.physicalSize = const Size(844, 2400);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Radio display'));
+        await tester.pumpAndSettle();
+        return width;
+      }
+
+      for (final label in [
+        l10n.vrn76Frequency,
+        l10n.vrn76Number,
+        l10n.vrn76Name,
+        l10n.vrn76Updated,
+      ]) {
+        await toggle(label);
+      }
+      final normalWidth = await checkWidth();
+      await tester.tap(find.text(l10n.radioSim));
+      await tester.pumpAndSettle();
+      expect(settings.style, (simulated: true, match: false));
+      await checkWidth(verify: true);
+      await tester.tap(find.text(l10n.radioMatch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.radioBoard));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.radioMatch), findsNothing);
+      await tester.tap(find.text(l10n.radioSim));
+      await tester.pumpAndSettle();
+      expect(settings.style, (simulated: true, match: true));
+      await checkWidth(verify: true);
+      await toggle(l10n.vrn76Signal);
+      final lessWidth = await checkWidth();
+      expect(lessWidth, greaterThan(normalWidth));
+      for (final label in [
+        l10n.vrn76Battery,
+        l10n.vrn76Side,
+        l10n.rig,
+        l10n.qth,
+        l10n.antenna,
+      ]) {
+        await toggle(label);
+      }
+      expect(await checkWidth(), greaterThan(lessWidth));
+      final tiles = tester.widgetList<SwitchListTile>(
+        find.byType(SwitchListTile),
+      );
+      final labels = tiles
+          .where((tile) => tile.value)
+          .map((tile) => (tile.title as Text).data!)
+          .toList();
+      for (final label in labels) {
+        await tester.tap(find.widgetWithText(SwitchListTile, label));
+        await tester.pump();
+      }
+      expect((await settings.loadVrn76HiddenFields()).length, 14);
+      await tester.tap(
+        find.byTooltip(
+          MaterialLocalizations.of(
+            tester.element(find.byType(Vrn76DisplayScreen)),
+          ).backButtonTooltip,
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(844, 360);
+      statuses.add(selected());
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('438.5125 MHz'), findsNothing);
+      expect(find.text('FT-65'), findsNothing);
+      expect(find.byType(Card), findsOneWidget);
+      expect(find.text(l10n.endRecording).hitTestable(), findsOneWidget);
+      statuses.add(selected(interrupted: true));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.vrn76LinkGap).hitTestable(), findsOneWidget);
+      expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'night default, daylight memory, system back and resizing preserve capture',
     (tester) async {
@@ -78,6 +372,57 @@ void main() {
       expect(find.textContaining('Recognizing…'), findsNothing);
       expect(find.textContaining('00:01'), findsOneWidget);
       expect(find.text('JA1ABC final report'), findsOneWidget);
+      live.history(18);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Go to earliest'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 1').hitTestable(), findsOneWidget);
+      live.history(21, partial: true);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 3 unread'), findsOneWidget);
+      live.history(21);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 3 unread'), findsOneWidget);
+      live.history(21);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 3 unread'), findsOneWidget);
+      expect(find.text('Stable sentence 1').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Go to latest, 3 unread'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 21').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Go to earliest'));
+      await tester.pumpAndSettle();
+      live.history(125);
+      await tester.pumpAndSettle();
+      expect(find.text('99+'), findsOneWidget);
+      expect(find.byTooltip('Go to latest, 104 unread'), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(
+          find.ancestor(
+            of: find.text('Stable sentence 123'),
+            matching: find.byType(ListTile),
+          ),
+        ),
+        alignment: 1,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 2 unread'), findsOneWidget);
+      await tester.drag(
+        find.text('Stable sentence 123'),
+        const Offset(0, -450),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Following'), findsOneWidget);
+      await tester.tap(find.byTooltip('Go to earliest'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest'), findsOneWidget);
+      live.history(126);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Go to latest, 1 unread'), findsOneWidget);
+      live.freshSegment();
+      await tester.pumpAndSettle();
+      expect(find.text('Stable sentence 126'), findsNothing);
+      expect(find.byIcon(Icons.vertical_align_bottom), findsNothing);
       live.history(18);
       await tester.pumpAndSettle();
       final transcriptScroll = find.ancestor(
@@ -332,9 +677,11 @@ Widget _fixture(
   ProviderContainer scope,
   QsoCockpit cockpit, {
   double scale = 1,
+  Locale? locale,
 }) => UncontrolledProviderScope(
   container: scope,
   child: MaterialApp(
+    locale: locale,
     theme: buildAppTheme(Brightness.light),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -347,11 +694,22 @@ Widget _fixture(
     home: Builder(
       builder: (context) => Scaffold(
         body: Center(
-          child: TextButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).push<void>(MaterialPageRoute(builder: (_) => cockpit)),
-            child: const Text('Open'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.of(
+                  context,
+                ).push<void>(MaterialPageRoute(builder: (_) => cockpit)),
+                child: const Text('Open'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => const Vrn76DisplayScreen()),
+                ),
+                child: const Text('Radio display'),
+              ),
+            ],
           ),
         ),
       ),
@@ -372,13 +730,48 @@ QsoDraft _draft(DateTime time) => QsoDraft(
 
 class _DisplaySettings extends SettingsRepository {
   _DisplaySettings() : super(AppDatabase());
+  @override
+  Future<({bool simulated, bool match})> loadRadioStyle() async => style;
+  ({bool simulated, bool match}) style = (simulated: false, match: false);
+  @override
+  Future<void> saveRadioStyle(({bool simulated, bool match}) value) async {
+    style = value;
+  }
+
   bool daylight = false;
+  final hidden = <String>{};
 
   @override
   Future<bool> loadCockpitDaylight() async => daylight;
 
   @override
   Future<void> saveCockpitDaylight(bool enabled) async => daylight = enabled;
+
+  @override
+  Future<Set<String>> loadVrn76HiddenFields() async => {...hidden};
+
+  @override
+  Future<void> setVrn76FieldVisible(String field, bool visible) async {
+    if (visible) {
+      hidden.remove(field);
+    } else {
+      hidden.add(field);
+    }
+  }
+}
+
+extension on RecordingSessionNotifier {
+  void buildForTest(ProviderContainer scope, DateTime started) {
+    scope.read(recordingSessionProvider);
+    setSession(
+      RecordingSessionState(
+        isRecording: true,
+        elapsed: const Duration(seconds: 42),
+        mode: TranscriptionMode.streaming,
+        startedAt: started,
+      ),
+    );
+  }
 }
 
 class _ControlledStation extends StationCapture {
@@ -400,7 +793,14 @@ class _TestCapture extends QsoCaptureNotifier {
   void connection(LiveRecognitionStatus status) =>
       state = AsyncData(state.requireValue.copyWith(recognitionStatus: status));
 
-  void history(int count) => state = AsyncData(
+  void freshSegment() => state = AsyncData(
+    QsoCaptureState(
+      currentDraft: draft.copyWith(id: 'new-segment'),
+      recognitionStatus: LiveRecognitionStatus.live,
+    ),
+  );
+
+  void history(int count, {bool partial = false}) => state = AsyncData(
     QsoCaptureState(
       currentDraft: draft,
       recognitionStatus: LiveRecognitionStatus.live,
@@ -408,8 +808,11 @@ class _TestCapture extends QsoCaptureNotifier {
         for (var index = 1; index <= count; index++)
           TranscriptSegment(
             speaker: TranscriptSpeaker.other,
-            text: 'Stable sentence $index',
-            isFinal: true,
+            id: 'sentence-$index',
+            text: partial && index == count
+                ? 'Partial text'
+                : 'Stable sentence $index',
+            isFinal: !partial || index != count,
           ),
       ],
     ),

@@ -121,6 +121,35 @@ class SettingsRepository {
   Future<void> saveCockpitDaylight(bool enabled) =>
       _saveSetting('cockpitDaylight', enabled.toString());
 
+  Future<({bool simulated, bool match})> loadRadioStyle() async {
+    final values = await _loadSettingsMap();
+    return (
+      simulated: values['radioSimulated'] == 'true',
+      match: values['radioMatch'] == 'true',
+    );
+  }
+
+  Future<void> saveRadioStyle(({bool simulated, bool match}) style) =>
+      _saveMany({
+        'radioSimulated': style.simulated.toString(),
+        'radioMatch': style.match.toString(),
+      });
+
+  Future<Set<String>> loadVrn76HiddenFields() async {
+    final values = await _loadSettingsMap();
+    const prefix = 'vrn76Display.';
+    return {
+      for (final field in const ['number', 'name', 'updated'])
+        if (!values.containsKey('$prefix$field')) field,
+      for (final entry in values.entries)
+        if (entry.key.startsWith(prefix) && entry.value == 'false')
+          entry.key.substring(prefix.length),
+    };
+  }
+
+  Future<void> setVrn76FieldVisible(String field, bool visible) =>
+      _saveSetting('vrn76Display.$field', visible.toString());
+
   Future<({bool wifiOnly, bool paused})> loadCloudBackfillPolicy() async {
     final values = await _loadSettingsMap();
     return (

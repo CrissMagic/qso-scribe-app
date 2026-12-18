@@ -98,6 +98,384 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @vrn76Title.
+  ///
+  /// In en, this message translates to:
+  /// **'VR-N76 Bluetooth RX'**
+  String get vrn76Title;
+
+  /// No description provided for @vrn76Setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your paired VR-N76. Pair it in Android Bluetooth settings first.'**
+  String get vrn76Setup;
+
+  /// No description provided for @vrn76Choose.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired device'**
+  String get vrn76Choose;
+
+  /// No description provided for @vrn76Unnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed paired device'**
+  String get vrn76Unnamed;
+
+  /// No description provided for @vrn76NoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'No paired Bluetooth Classic devices. Pair your VR-N76 in Android settings.'**
+  String get vrn76NoDevices;
+
+  /// No description provided for @vrn76Connect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get vrn76Connect;
+
+  /// No description provided for @vrn76ConnectRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect and record'**
+  String get vrn76ConnectRecord;
+
+  /// No description provided for @vrn76Reconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get vrn76Reconnect;
+
+  /// No description provided for @vrn76Disconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get vrn76Disconnect;
+
+  /// No description provided for @vrn76UsePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Use phone microphone'**
+  String get vrn76UsePhone;
+
+  /// No description provided for @vrn76Monitor.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen on phone'**
+  String get vrn76Monitor;
+
+  /// No description provided for @vrn76AllowLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow cloud real-time transcription for this connection'**
+  String get vrn76AllowLive;
+
+  /// No description provided for @vrn76LiveHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'When enabled, starting recording can send received audio to your configured real-time provider.'**
+  String get vrn76LiveHelp;
+
+  /// No description provided for @vrn76CaptureLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Record locally · transcribe after recording'**
+  String get vrn76CaptureLocal;
+
+  /// No description provided for @vrn76CaptureNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming radio audio may only include the other station.'**
+  String get vrn76CaptureNote;
+
+  /// No description provided for @vrn76Source.
+  ///
+  /// In en, this message translates to:
+  /// **'VR-N76 · Bluetooth RX'**
+  String get vrn76Source;
+
+  /// No description provided for @vrn76Connecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to radio…'**
+  String get vrn76Connecting;
+
+  /// No description provided for @vrn76Waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected · waiting for audio'**
+  String get vrn76Waiting;
+
+  /// No description provided for @vrn76Receiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving Bluetooth audio'**
+  String get vrn76Receiving;
+
+  /// No description provided for @vrn76Disconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio audio disconnected'**
+  String get vrn76Disconnected;
+
+  /// No description provided for @vrn76NotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect the VR-N76 audio service before recording.'**
+  String get vrn76NotConnected;
+
+  /// No description provided for @vrn76LinkGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio connection broke. Audio before the gap stays in its recording segment.'**
+  String get vrn76LinkGap;
+
+  /// No description provided for @vrn76DecodedGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Some received audio frames could not be decoded.'**
+  String get vrn76DecodedGap;
+
+  /// No description provided for @vrn76Unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth Classic is unavailable on this Android device.'**
+  String get vrn76Unsupported;
+
+  /// No description provided for @vrn76Denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Nearby devices in Android app permissions to connect.'**
+  String get vrn76Denied;
+
+  /// No description provided for @vrn76Off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Bluetooth in Android settings.'**
+  String get vrn76Off;
+
+  /// No description provided for @vrn76Busy.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio service did not open. Check that the radio is on and release the audio or control connection in HT if it is occupied, then retry.'**
+  String get vrn76Busy;
+
+  /// No description provided for @vrn76Unpaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a device that is still paired in Android.'**
+  String get vrn76Unpaired;
+
+  /// No description provided for @vrn76TryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio connection failed. Try again.'**
+  String get vrn76TryAgain;
+
+  /// No description provided for @vrn76Diagnostic.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy connection diagnostics'**
+  String get vrn76Diagnostic;
+
+  /// No description provided for @vrn76Copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection diagnostics copied'**
+  String get vrn76Copied;
+
+  /// No description provided for @vrn76Display.
+  ///
+  /// In en, this message translates to:
+  /// **'Cockpit'**
+  String get vrn76Display;
+
+  /// No description provided for @radioStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio display style'**
+  String get radioStyle;
+
+  /// No description provided for @radioBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get radioBoard;
+
+  /// No description provided for @radioSim.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulated radio'**
+  String get radioSim;
+
+  /// No description provided for @radioMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Match the connected radio model'**
+  String get radioMatch;
+
+  /// No description provided for @radioHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only generic display, also used for unmatched models. Bluetooth support is unchanged.'**
+  String get radioHint;
+
+  /// No description provided for @radioGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Generic'**
+  String get radioGeneric;
+
+  /// No description provided for @radioRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Log frequency'**
+  String get radioRecord;
+
+  /// No description provided for @cockpitUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to latest, {count} unread'**
+  String cockpitUnread(Object count);
+
+  /// No description provided for @cockpitEarliest.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to earliest'**
+  String get cockpitEarliest;
+
+  /// No description provided for @vrn76DisplayHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which radio readings and conversation fields appear in the cockpit.'**
+  String get vrn76DisplayHelp;
+
+  /// No description provided for @vrn76Readings.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings'**
+  String get vrn76Readings;
+
+  /// No description provided for @vrn76Counterparty.
+  ///
+  /// In en, this message translates to:
+  /// **'Other station'**
+  String get vrn76Counterparty;
+
+  /// No description provided for @vrn76Frequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive frequency'**
+  String get vrn76Frequency;
+
+  /// No description provided for @vrn76Number.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel number'**
+  String get vrn76Number;
+
+  /// No description provided for @vrn76Name.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel name'**
+  String get vrn76Name;
+
+  /// No description provided for @vrn76Side.
+  ///
+  /// In en, this message translates to:
+  /// **'A/B and dual watch'**
+  String get vrn76Side;
+
+  /// No description provided for @vrn76Battery.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio battery'**
+  String get vrn76Battery;
+
+  /// No description provided for @vrn76Signal.
+  ///
+  /// In en, this message translates to:
+  /// **'RF receive signal'**
+  String get vrn76Signal;
+
+  /// No description provided for @vrn76Connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection and audio level'**
+  String get vrn76Connection;
+
+  /// No description provided for @vrn76Updated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last tuning update'**
+  String get vrn76Updated;
+
+  /// No description provided for @vrn76NoReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get vrn76NoReading;
+
+  /// No description provided for @vrn76ControlWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for tuning data'**
+  String get vrn76ControlWaiting;
+
+  /// No description provided for @vrn76ControlUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings unavailable'**
+  String get vrn76ControlUnavailable;
+
+  /// No description provided for @vrn76Vfo.
+  ///
+  /// In en, this message translates to:
+  /// **'VFO'**
+  String get vrn76Vfo;
+
+  /// No description provided for @vrn76Selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get vrn76Selected;
+
+  /// No description provided for @vrn76ActiveRx.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving'**
+  String get vrn76ActiveRx;
+
+  /// No description provided for @vrn76Dual.
+  ///
+  /// In en, this message translates to:
+  /// **'Dual watch'**
+  String get vrn76Dual;
+
+  /// No description provided for @vrn76RxUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive side unknown'**
+  String get vrn76RxUnknown;
+
+  /// No description provided for @vrn76Level.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get vrn76Level;
+
+  /// No description provided for @vrn76Conflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicting transcript evidence'**
+  String get vrn76Conflict;
+
+  /// No description provided for @vrn76CounterpartyLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Record locally and transcribe on-device during review.'**
+  String get vrn76CounterpartyLocal;
+
   /// No description provided for @quickRecap.
   ///
   /// In en, this message translates to:

@@ -22,6 +22,7 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
     private var localSpeech: LocalSpeech? = null
+    private var vrn76: Vrn76Receiver? = null
     private data class BackupTransfer(
         val file: File,
         val exporting: Boolean,
@@ -45,6 +46,8 @@ class MainActivity : FlutterActivity() {
     private var cloudNetwork: CloudNetwork? = null
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        vrn76?.dispose()
+        vrn76 = null
         localSpeech?.close()
         localSpeech = null
         cloudNetwork?.dispose()
@@ -54,6 +57,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        vrn76 = Vrn76Receiver(this, flutterEngine.dartExecutor.binaryMessenger)
         cloudNetwork = CloudNetwork(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         localSpeech = LocalSpeech(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/display")
@@ -164,6 +168,15 @@ class MainActivity : FlutterActivity() {
             if (previous.statusBarVisible) controller.show(statusBars) else controller.hide(statusBars)
             if (previous.navigationBarVisible) controller.show(navigationBars) else controller.hide(navigationBars)
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        vrn76?.onPermission(requestCode)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
