@@ -249,7 +249,7 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
         final height = math.min(limits.maxWidth * (large ? .87 : .93), 390.0);
         final projection = _MapProjection(
           bounds,
-          Size(limits.maxWidth, height),
+          Size(limits.maxWidth - 2, height - 2),
         );
         final clusters = _worldClusters(stations, projection).toList();
         final collapsed = clusters.expand((group) => group.stations).toSet();
@@ -279,6 +279,77 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
           for (final cluster in clusters)
             projection.project(cluster.focus): () => _openCluster(cluster),
         };
+        final origins = <Offset, QsoMapLocation>{};
+        for (final log in summary.logs.reversed) {
+          if (log.origin case final origin?) {
+            origins.putIfAbsent(projection.project(origin.point), () => origin);
+          }
+        }
+        final cells = _view == _MapView.grid && focus != null
+            ? _mapGridCells(projection, summary)
+            : const <_MapGridCell>[];
+        final viewport = Offset.zero & projection.size;
+        final glyphs = [
+          for (final point in origins.keys)
+            _mapGlyphBounds(point, _originGlyphSize),
+          for (final point in markers.keys)
+            _mapGlyphBounds(point, _stationGlyphSize),
+          for (final cluster in clusters)
+            _mapGlyphBounds(
+              projection.project(cluster.focus),
+              _clusterGlyphSize,
+            ),
+        ];
+        final labels = <_MapLabel>[
+          for (final cell in cells)
+            if ((cell.contacted || cell.highlighted) &&
+                viewport.overlaps(cell.rect))
+              (
+                text: cell.grid,
+                anchor: cell.rect,
+                preferred: Alignment.topCenter,
+                grid: true,
+              ),
+          if (summary.lastOrigin?.origin case final origin?)
+            if (viewport.contains(projection.project(origin.point)))
+              (
+                text: l10n.qsoMapOriginMarker,
+                anchor: _mapGlyphBounds(
+                  projection.project(origin.point),
+                  _originGlyphSize,
+                ),
+                preferred: Alignment.bottomLeft,
+                grid: false,
+              ),
+          for (final cluster in clusters)
+            if (cluster.east)
+              (
+                text: l10n.qsoMapEastAsia,
+                anchor: _mapGlyphBounds(
+                  projection.project(cluster.focus),
+                  _clusterGlyphSize,
+                ),
+                preferred: Alignment.topCenter,
+                grid: false,
+              ),
+          for (final entry in markers.entries)
+            if (viewport.contains(entry.key))
+              if (_view == _MapView.region)
+                (
+                  text: entry.value.call,
+                  anchor: _mapGlyphBounds(entry.key, _stationGlyphSize),
+                  preferred: Alignment.centerRight,
+                  grid: false,
+                )
+              else if (_view == _MapView.world &&
+                  entry.value.logs.contains(summary.farthest))
+                (
+                  text: '${entry.value.call} · ${l10n.qsoMapFarthest}',
+                  anchor: _mapGlyphBounds(entry.key, _stationGlyphSize),
+                  preferred: Alignment.topRight,
+                  grid: false,
+                ),
+        ];
         VoidCallback nearestAction(Offset point, VoidCallback fallback) {
           var best = double.infinity;
           var action = fallback;
@@ -319,11 +390,8 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
                           palette: palette,
                           stations: stations,
                           summary: summary,
-                          grid: _view == _MapView.grid,
-                          origin: summary.lastOrigin,
-                          originLabel: l10n.qsoMapOriginMarker,
-                          textDirection: Directionality.of(context),
-                          showGrid: _view == _MapView.grid && focus != null,
+                          origins: origins,
+                          cells: cells,
                         ),
                       ),
                     ),
@@ -334,7 +402,6 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
                         projection.size,
                         palette,
                         summary.farthest,
-                        hideLabel: large && _view == _MapView.region,
                         nearestAction: nearestAction,
                       ),
                     for (final cluster in clusters)
@@ -344,82 +411,96 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
                         palette,
                         nearestAction,
                       ),
-                    Positioned(
-                      left: 8,
-                      top: 0,
-                      right: 30,
-                      child: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        child: TextButton.icon(
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            minimumSize: const Size(48, 36),
-                            foregroundColor: palette.colors.onSurfaceVariant,
+                    Positioned.fill(
+                      child: CustomMultiChildLayout(
+                        key: const ValueKey('qso-map-labels'),
+                        delegate: _MapLabelLayout(labels, glyphs),
+                        children: [
+                          LayoutId(
+                            id: _MapOverlay.caption,
+                            child: _mapCaption(
+                              summary,
+                              stations,
+                              palette,
+                              east,
+                            ),
                           ),
-                          icon: const Icon(
-                            Icons.location_on_outlined,
-                            size: 15,
+                          LayoutId(
+                            id: _MapOverlay.north,
+                            child: IgnorePointer(
+                              child: ExcludeSemantics(
+                                child: Text(
+                                  'N\n↑',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .appMicroLabel
+                                      .copyWith(height: 1.05),
+                                ),
+                              ),
+                            ),
                           ),
-                          onPressed: () =>
-                              _showStations(l10n.qsoMapLocated, stations),
-                          label: Text(switch (_view) {
-                            _MapView.world => l10n.qsoMapWorldCount(
-                              summary.located.length,
+                          if (_view != _MapView.grid ||
+                              summary.logs.any((log) => log.estimated))
+                            LayoutId(
+                              id: _MapOverlay.legend,
+                              child: IgnorePointer(
+                                child: _MapLegend(palette: palette),
+                              ),
                             ),
-                            _MapView.region => l10n.qsoMapVisibleCount(
-                              east
-                                  ? '${l10n.qsoMapRegion} · ${l10n.qsoMapEastAsia}'
-                                  : l10n.qsoMapRegion,
-                              stations.length,
-                              summary.located.length,
+                          if (outlines.hasError)
+                            LayoutId(
+                              id: _MapOverlay.retry,
+                              child: IconButton(
+                                tooltip: l10n.qsoMapOutlineRetry,
+                                onPressed: () =>
+                                    ref.invalidate(_mapOutlinesProvider),
+                                icon: const Icon(Icons.refresh),
+                              ),
                             ),
-                            _MapView.grid => l10n.qsoMapVisibleCount(
-                              l10n.qsoMapGrid,
-                              stations.length,
-                              summary.located.length,
-                            ),
-                          }, style: Theme.of(context).textTheme.appMetadata),
-                        ),
+                          for (final (index, label) in labels.indexed)
+                            LayoutId(id: index, child: _MapLabelText(label)),
+                        ],
                       ),
                     ),
-                    Positioned(
-                      right: 10,
-                      top: 10,
-                      child: ExcludeSemantics(
-                        child: Text(
-                          'N\n↑',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.appMicroLabel.copyWith(height: 1.05),
-                        ),
-                      ),
-                    ),
-                    if (_view != _MapView.grid ||
-                        summary.logs.any((log) => log.estimated))
-                      Positioned(
-                        left: 9,
-                        bottom: 9,
-                        right: 9,
-                        child: Align(
-                          alignment: AlignmentDirectional.bottomStart,
-                          child: _MapLegend(palette: palette),
-                        ),
-                      ),
-                    if (outlines.hasError)
-                      Positioned(
-                        right: 4,
-                        bottom: 2,
-                        child: IconButton(
-                          tooltip: l10n.qsoMapOutlineRetry,
-                          onPressed: () => ref.invalidate(_mapOutlinesProvider),
-                          icon: const Icon(Icons.refresh),
-                        ),
-                      ),
                   ],
                 ),
         );
       },
+    );
+  }
+
+  Widget _mapCaption(
+    MapSummary summary,
+    List<MapStation> stations,
+    _MapPalette palette,
+    bool east,
+  ) {
+    final l10n = context.l10n;
+    final label = switch (_view) {
+      _MapView.world => l10n.qsoMapWorldCount(summary.located.length),
+      _MapView.region => l10n.qsoMapVisibleCount(
+        east
+            ? '${l10n.qsoMapRegion} · ${l10n.qsoMapEastAsia}'
+            : l10n.qsoMapRegion,
+        stations.length,
+        summary.located.length,
+      ),
+      _MapView.grid => l10n.qsoMapVisibleCount(
+        l10n.qsoMapGrid,
+        stations.length,
+        summary.located.length,
+      ),
+    };
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        minimumSize: const Size(48, 36),
+        foregroundColor: palette.colors.onSurfaceVariant,
+      ),
+      icon: const Icon(Icons.location_on_outlined, size: 15),
+      onPressed: () => _showStations(l10n.qsoMapLocated, stations),
+      label: Text(label, style: Theme.of(context).textTheme.appMetadata),
     );
   }
 
@@ -467,12 +548,11 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
       label: cluster.listOnly
           ? l10n.qsoMapCoincidentStations(cluster.stations.length)
           : l10n.qsoMapExpandCluster(cluster.stations.length),
-      caption: cluster.east ? l10n.qsoMapEastAsia : null,
       onTap: () => _openCluster(cluster),
       nearestAction: nearestAction,
       marker: Container(
-        width: 29,
-        height: 29,
+        width: _clusterGlyphSize,
+        height: _clusterGlyphSize,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: colors.primaryContainer,
@@ -510,7 +590,6 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     Size size,
     _MapPalette palette,
     MapContact? farthest, {
-    required bool hideLabel,
     required _MapTapResolver nearestAction,
   }) {
     final isFarthest = station.logs.contains(farthest);
@@ -523,15 +602,10 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
         station.call,
         station.logs.length,
       ),
-      caption: isFarthest && _view == _MapView.world
-          ? '${station.call} · ${context.l10n.qsoMapFarthest}'
-          : _view == _MapView.region && !hideLabel
-          ? station.call
-          : null,
       onTap: () => _showStation(station),
       nearestAction: nearestAction,
       marker: CustomPaint(
-        size: const Size.square(24),
+        size: const Size.square(_stationGlyphSize),
         painter: _StationMarker(
           color,
           palette.colors.surface,
@@ -549,7 +623,6 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     required VoidCallback onTap,
     required _MapTapResolver nearestAction,
     required Widget marker,
-    String? caption,
   }) {
     // The glyph stays at the geographic position even at the edge of the map.
     final left = (location.dx - 24)
@@ -582,35 +655,10 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
           },
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  left: location.dx - left - 16,
-                  top: location.dy - top - 16,
-                  width: 32,
-                  height: 32,
-                  child: Center(child: marker),
-                ),
-                if (caption != null)
-                  Positioned(
-                    left: location.dx > size.width * .78 ? null : 31,
-                    right: location.dx > size.width * .78 ? 28 : null,
-                    top: 7,
-                    child: Text(
-                      caption,
-                      maxLines: 1,
-                      style: Theme.of(context).textTheme.appMicroLabel.copyWith(
-                        shadows: [
-                          Shadow(
-                            color: Theme.of(context).colorScheme.surface,
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
+            child: Transform.translate(
+              offset: location - Offset(left + 24, top + 24),
+              transformHitTests: false,
+              child: Center(child: marker),
             ),
           ),
         ),

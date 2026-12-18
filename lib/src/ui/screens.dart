@@ -63,6 +63,7 @@ part 'vrn76_controls.dart';
 part 'radio_display.dart';
 part 'qso_map_screen.dart';
 part 'qso_map_canvas.dart';
+part 'qso_map_labels.dart';
 part 'qso_map_panels.dart';
 part 'qso_map_report.dart';
 

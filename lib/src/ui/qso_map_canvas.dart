@@ -197,22 +197,16 @@ class _FootprintPainter extends CustomPainter {
     required this.palette,
     required this.stations,
     required this.summary,
-    required this.grid,
-    required this.origin,
-    required this.originLabel,
-    required this.textDirection,
-    required this.showGrid,
+    required this.origins,
+    required this.cells,
   });
 
   final _GeoBounds bounds;
   final _MapPalette palette;
   final List<MapStation> stations;
   final MapSummary summary;
-  final bool grid;
-  final MapContact? origin;
-  final String originLabel;
-  final TextDirection textDirection;
-  final bool showGrid;
+  final Map<Offset, QsoMapLocation> origins;
+  final List<_MapGridCell> cells;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -220,41 +214,15 @@ class _FootprintPainter extends CustomPainter {
     final paint = Paint()..strokeWidth = .75;
     final primary = palette.colors.primary;
     canvas.clipRect(Offset.zero & size);
-    if (grid && showGrid) {
-      final originGrid = origin?.origin?.grid;
-      for (
-        var lon = (bounds.west / 2).floor() * 2;
-        lon < bounds.east;
-        lon += 2
-      ) {
-        for (var lat = bounds.south.floor(); lat < bounds.north; lat++) {
-          if (lat < -90 || lat >= 90) continue;
-          final cell = GeoPoint(lat + .5, wrapLongitude(lon + 1));
-          final rect = Rect.fromPoints(
-            projection.raw(lat.toDouble(), lon.toDouble()),
-            projection.raw(lat + 1, lon + 2),
-          );
-          final contacted = summary.grids.contains(cell.grid);
-          final highlight =
-              cell.grid == originGrid || summary.newGrids.contains(cell.grid);
-          if (contacted || highlight) {
-            paint.color = primary.withValues(alpha: highlight ? .21 : .10);
-            paint.style = PaintingStyle.fill;
-            canvas.drawRect(rect, paint);
-            _mapLabel(
-              canvas,
-              cell.grid,
-              rect.topCenter.translate(0, 1),
-              textDirection,
-              palette,
-              fontSize: 8,
-            );
-          }
-          paint.color = palette.guides;
-          paint.style = PaintingStyle.stroke;
-          canvas.drawRect(rect, paint);
-        }
+    for (final cell in cells) {
+      if (cell.contacted || cell.highlighted) {
+        paint.color = primary.withValues(alpha: cell.highlighted ? .21 : .10);
+        paint.style = PaintingStyle.fill;
+        canvas.drawRect(cell.rect, paint);
       }
+      paint.color = palette.guides;
+      paint.style = PaintingStyle.stroke;
+      canvas.drawRect(cell.rect, paint);
     }
     final drawn = <(double, double, double, double, bool)>{};
     final contacts = stations.expand((station) => station.logs).toList();
@@ -287,16 +255,11 @@ class _FootprintPainter extends CustomPainter {
         canvas.drawPath(line.shift(Offset(shift * projection.scale, 0)), paint);
       }
     }
-    final originPoints = <(double, double)>{};
-    for (final log in summary.logs.reversed) {
-      final location = log.origin;
-      if (location == null) continue;
-      final point = location.point;
-      if (!originPoints.add((point.latitude, point.longitude))) continue;
-      final offset = projection.project(point);
-      final color = location.estimated ? palette.estimate : primary;
+    for (final entry in origins.entries) {
+      final offset = entry.key;
+      final color = entry.value.estimated ? palette.estimate : primary;
       final rect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: offset, width: 14, height: 14),
+        _mapGlyphBounds(offset, _originGlyphSize),
         const Radius.circular(3),
       );
       canvas.drawRRect(rect, Paint()..color = color);
@@ -318,15 +281,6 @@ class _FootprintPainter extends CustomPainter {
         false,
         symbol..style = PaintingStyle.stroke,
       );
-      if (log == origin && (Offset.zero & size).contains(offset)) {
-        _mapLabel(
-          canvas,
-          originLabel,
-          offset.translate(-20, 9),
-          textDirection,
-          palette,
-        );
-      }
     }
   }
 
@@ -334,8 +288,47 @@ class _FootprintPainter extends CustomPainter {
   bool shouldRepaint(_FootprintPainter oldDelegate) =>
       oldDelegate.bounds != bounds ||
       oldDelegate.summary != summary ||
-      oldDelegate.grid != grid ||
+      oldDelegate.cells != cells ||
       oldDelegate.palette.land != palette.land;
+}
+
+const _originGlyphSize = 14.0;
+const _stationGlyphSize = 24.0;
+const _clusterGlyphSize = 29.0;
+
+Rect _mapGlyphBounds(Offset center, double size) =>
+    Rect.fromCenter(center: center, width: size, height: size);
+
+typedef _MapGridCell = ({
+  String grid,
+  Rect rect,
+  bool contacted,
+  bool highlighted,
+});
+
+List<_MapGridCell> _mapGridCells(
+  _MapProjection projection,
+  MapSummary summary,
+) {
+  final bounds = projection.bounds;
+  final originGrid = summary.lastOrigin?.origin?.grid;
+  final cells = <_MapGridCell>[];
+  for (var lon = (bounds.west / 2).floor() * 2; lon < bounds.east; lon += 2) {
+    for (var lat = bounds.south.floor(); lat < bounds.north; lat++) {
+      if (lat < -90 || lat >= 90) continue;
+      final grid = GeoPoint(lat + .5, wrapLongitude(lon + 1)).grid;
+      cells.add((
+        grid: grid,
+        rect: Rect.fromPoints(
+          projection.raw(lat.toDouble(), lon.toDouble()),
+          projection.raw(lat + 1, lon + 2),
+        ),
+        contacted: summary.grids.contains(grid),
+        highlighted: grid == originGrid || summary.newGrids.contains(grid),
+      ));
+    }
+  }
+  return cells;
 }
 
 Path _routePath(_MapProjection projection, List<GeoPoint> points) {
@@ -366,29 +359,4 @@ Path _dashedPath(Path path) {
     }
   }
   return dashed;
-}
-
-void _mapLabel(
-  Canvas canvas,
-  String label,
-  Offset center,
-  TextDirection direction,
-  _MapPalette palette, {
-  double fontSize = 10,
-}) {
-  final text = TextPainter(
-    text: TextSpan(
-      text: label,
-      style: TextStyle(
-        color: palette.colors.onSurface,
-        fontSize: fontSize,
-        fontWeight: FontWeight.w600,
-        shadows: [Shadow(color: palette.colors.surface, blurRadius: 3)],
-      ),
-    ),
-    maxLines: 1,
-    textDirection: direction,
-  )..layout();
-  text.paint(canvas, center.translate(-text.width / 2, 0));
-  text.dispose();
 }
