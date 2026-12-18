@@ -251,8 +251,47 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
           bounds,
           Size(limits.maxWidth, height),
         );
-        final clusters = _worldClusters(stations, projection);
+        final clusters = _worldClusters(stations, projection).toList();
         final collapsed = clusters.expand((group) => group.stations).toSet();
+        final positions = <Offset, List<MapStation>>{};
+        for (final station in stations) {
+          if (collapsed.contains(station)) continue;
+          final offset = projection.project(station.location!.point);
+          (positions[offset] ??= []).add(station);
+        }
+        final markers = <Offset, MapStation>{};
+        for (final entry in positions.entries) {
+          if (entry.value.length == 1) {
+            markers[entry.key] = entry.value.single;
+          } else {
+            clusters.add(
+              _MapCluster(
+                entry.value,
+                entry.value.first.location!.point,
+                listOnly: true,
+              ),
+            );
+          }
+        }
+        final actions = <Offset, VoidCallback>{
+          for (final entry in markers.entries)
+            entry.key: () => _showStation(entry.value),
+          for (final cluster in clusters)
+            projection.project(cluster.focus): () => _openCluster(cluster),
+        };
+        VoidCallback nearestAction(Offset point, VoidCallback fallback) {
+          var best = double.infinity;
+          var action = fallback;
+          for (final candidate in actions.entries) {
+            final distance = (point - candidate.key).distanceSquared;
+            if (distance < best) {
+              best = distance;
+              action = candidate.value;
+            }
+          }
+          return action;
+        }
+
         return Container(
           height: math.max(height, summary.located.isEmpty ? 256.0 : 0),
           clipBehavior: Clip.antiAlias,
@@ -288,18 +327,23 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
                         ),
                       ),
                     ),
-                    for (final station in stations)
-                      if (!collapsed.contains(station))
-                        _marker(
-                          station,
-                          projection.project(station.location!.point),
-                          projection.size,
-                          palette,
-                          summary.farthest,
-                          hideLabel: large && _view == _MapView.region,
-                        ),
+                    for (final entry in markers.entries)
+                      _marker(
+                        entry.value,
+                        entry.key,
+                        projection.size,
+                        palette,
+                        summary.farthest,
+                        hideLabel: large && _view == _MapView.region,
+                        nearestAction: nearestAction,
+                      ),
                     for (final cluster in clusters)
-                      _clusterMarker(cluster, projection, palette),
+                      _clusterMarker(
+                        cluster,
+                        projection,
+                        palette,
+                        nearestAction,
+                      ),
                     Positioned(
                       left: 8,
                       top: 0,
@@ -412,6 +456,7 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     _MapCluster cluster,
     _MapProjection projection,
     _MapPalette palette,
+    _MapTapResolver nearestAction,
   ) {
     final l10n = context.l10n;
     final colors = palette.colors;
@@ -419,13 +464,12 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     return _mapMarkerButton(
       location: at,
       size: projection.size,
-      label: l10n.qsoMapExpandCluster(cluster.stations.length),
+      label: cluster.listOnly
+          ? l10n.qsoMapCoincidentStations(cluster.stations.length)
+          : l10n.qsoMapExpandCluster(cluster.stations.length),
       caption: cluster.east ? l10n.qsoMapEastAsia : null,
-      onTap: () => setState(() {
-        _regionFocus = cluster.focus;
-        _eastAsiaFocus = cluster.east;
-        _view = _MapView.region;
-      }),
+      onTap: () => _openCluster(cluster),
+      nearestAction: nearestAction,
       marker: Container(
         width: 29,
         height: 29,
@@ -448,6 +492,18 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     );
   }
 
+  void _openCluster(_MapCluster cluster) {
+    if (cluster.listOnly) {
+      _showStations(context.l10n.qsoMapLocated, cluster.stations);
+      return;
+    }
+    setState(() {
+      _regionFocus = cluster.focus;
+      _eastAsiaFocus = cluster.east;
+      _view = _MapView.region;
+    });
+  }
+
   Widget _marker(
     MapStation station,
     Offset at,
@@ -455,6 +511,7 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     _MapPalette palette,
     MapContact? farthest, {
     required bool hideLabel,
+    required _MapTapResolver nearestAction,
   }) {
     final isFarthest = station.logs.contains(farthest);
     final estimates = station.location!.estimated;
@@ -472,6 +529,7 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
           ? station.call
           : null,
       onTap: () => _showStation(station),
+      nearestAction: nearestAction,
       marker: CustomPaint(
         size: const Size.square(24),
         painter: _StationMarker(
@@ -489,6 +547,7 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     required Size size,
     required String label,
     required VoidCallback onTap,
+    required _MapTapResolver nearestAction,
     required Widget marker,
     String? caption,
   }) {
@@ -499,6 +558,7 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
     final top = (location.dy - 24)
         .clamp(0.0, math.max(0.0, size.height - 48))
         .toDouble();
+    VoidCallback? pointerAction;
     return Positioned(
       left: left,
       top: top,
@@ -508,7 +568,18 @@ class _QsoMapScreenState extends ConsumerState<QsoMapScreen> {
         button: true,
         label: label,
         child: InkWell(
-          onTap: onTap,
+          // Touch targets overlap in dense areas. Resolve against the visible
+          // glyphs so a neighboring target cannot capture the wrong station.
+          onTapDown: (details) => pointerAction = nearestAction(
+            details.localPosition + Offset(left, top),
+            onTap,
+          ),
+          onTapCancel: () => pointerAction = null,
+          onTap: () {
+            final action = pointerAction ?? onTap;
+            pointerAction = null;
+            action();
+          },
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(
             child: Stack(
@@ -754,11 +825,20 @@ final _mapLogbookProvider = Provider<AsyncValue<MapLogbook>>(
 );
 
 class _MapCluster {
-  const _MapCluster(this.stations, this.focus, {this.east = false});
+  const _MapCluster(
+    this.stations,
+    this.focus, {
+    this.east = false,
+    this.listOnly = false,
+  });
   final List<MapStation> stations;
   final GeoPoint focus;
   final bool east;
+  final bool listOnly;
 }
+
+typedef _MapTapResolver =
+    VoidCallback Function(Offset point, VoidCallback fallback);
 
 class _MapViewButton extends StatelessWidget {
   const _MapViewButton({

@@ -99,6 +99,12 @@
     }
   },
   "qsoMapExpandCluster": "Open region for {count} stations",
+  "qsoMapCoincidentStations": "List {count} stations at this position",
+  "@qsoMapCoincidentStations": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "@qsoMapExpandCluster": {
     "placeholders": {
       "count": {
@@ -106,7 +112,7 @@
       }
     }
   },
-  "qsoMapStationAction": "{call}, open {count} logs",
+  "qsoMapStationAction": "{call}, open {count, plural, =1{1 log} other{{count} logs}}",
   "@qsoMapStationAction": {
     "placeholders": {
       "call": {

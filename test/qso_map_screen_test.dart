@@ -21,6 +21,13 @@ void main() {
       expect(find.text('World · 11 stations'), findsOneWidget);
       expect(find.text('18,038 km'), findsOneWidget);
       expect(find.text('New +5'), findsOneWidget);
+      // London's painted position lies inside the neighboring hit target.
+      await tester.tapAt(
+        tester.getCenter(find.bySemanticsLabel('G4DEMO, open 1 log')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('G4DEMO'), findsOneWidget);
+      await _tap(tester, find.text('Done'));
       await _tap(tester, find.bySemanticsLabel('Open region for 5 stations'));
       semantics.dispose();
       expect(find.text('Region · East Asia · 5 / 11 stations'), findsOneWidget);

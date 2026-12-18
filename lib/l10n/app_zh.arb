@@ -65,6 +65,7 @@
   "qsoMapWorldCount": "世界 · {count} 个站点",
   "qsoMapVisibleCount": "{view} · {visible} / {total} 台",
   "qsoMapExpandCluster": "展开区域内 {count} 个站点",
+  "qsoMapCoincidentStations": "查看此位置的 {count} 个站点",
   "qsoMapStationAction": "{call}，查看 {count} 条日志",
   "qsoMapNewGrids": "本次 +{count}",
   "qsoMapRelatedLogs": "对应日志 · {count} 次",

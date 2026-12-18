@@ -494,10 +494,16 @@ abstract class AppLocalizations {
   /// **'Open region for {count} stations'**
   String qsoMapExpandCluster(int count);
 
+  /// No description provided for @qsoMapCoincidentStations.
+  ///
+  /// In en, this message translates to:
+  /// **'List {count} stations at this position'**
+  String qsoMapCoincidentStations(int count);
+
   /// No description provided for @qsoMapStationAction.
   ///
   /// In en, this message translates to:
-  /// **'{call}, open {count} logs'**
+  /// **'{call}, open {count, plural, =1{1 log} other{{count} logs}}'**
   String qsoMapStationAction(String call, int count);
 
   /// No description provided for @qsoMapNewGrids.

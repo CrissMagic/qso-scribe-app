@@ -241,8 +241,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String qsoMapCoincidentStations(int count) {
+    return 'List $count stations at this position';
+  }
+
+  @override
   String qsoMapStationAction(String call, int count) {
-    return '$call, open $count logs';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count logs',
+      one: '1 log',
+    );
+    return '$call, open $_temp0';
   }
 
   @override

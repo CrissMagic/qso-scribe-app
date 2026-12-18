@@ -218,6 +218,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String qsoMapCoincidentStations(int count) {
+    return '查看此位置的 $count 个站点';
+  }
+
+  @override
   String qsoMapStationAction(String call, int count) {
     return '$call，查看 $count 条日志';
   }
