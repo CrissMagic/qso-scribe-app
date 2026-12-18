@@ -12,8 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vrn76Title => 'VR-N76 Bluetooth RX';
 
   @override
-  String get vrn76Setup =>
-      'Choose your paired VR-N76. Pair it in Android Bluetooth settings first.';
+  String get vrn76LoadingDevices => 'Loading paired devices…';
 
   @override
   String get vrn76Choose => 'Paired device';
@@ -27,6 +26,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vrn76Connect => 'Connect';
+
+  @override
+  String get vrn76ConnectOnly => 'Connect only';
+
+  @override
+  String get vrn76ReconnectOnly => 'Reconnect only';
 
   @override
   String get vrn76ConnectRecord => 'Connect and record';
@@ -1605,7 +1610,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get powerOptions => 'Power options';
 
   @override
-  String get powerOptionsHint => 'One value per line, e.g. 5W, 10W, 50W, 100W';
+  String get powerOptionWatts => 'Power';
+
+  @override
+  String get addPowerOption => 'Add power';
+
+  @override
+  String get editPowerOption => 'Edit power';
+
+  @override
+  String get savePowerOption => 'Apply edit';
+
+  @override
+  String get cancelPowerEdit => 'Cancel edit';
+
+  @override
+  String get powerOptionInvalid => 'Enter a power greater than 0, such as 0.5.';
+
+  @override
+  String get powerOptionDuplicate => 'This power is already listed.';
+
+  @override
+  String editPowerOptionValue(String value) {
+    return 'Edit power $value';
+  }
+
+  @override
+  String deletePowerOptionValue(String value) {
+    return 'Remove power $value';
+  }
+
+  @override
+  String get editEquipment => 'Edit equipment';
+
+  @override
+  String get equipmentNameRequired => 'Enter an equipment name.';
+
+  @override
+  String get equipmentNameDuplicate => 'This equipment name is already used.';
+
+  @override
+  String get equipmentSaveFailed => 'Could not save equipment. Try again.';
 
   @override
   String get addEquipment => 'Add equipment';

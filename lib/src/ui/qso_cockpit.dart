@@ -25,7 +25,7 @@ Future<bool> _confirmStationEnd(BuildContext context) async {
   final l10n = context.l10n;
   return await showDialog<bool>(
         context: context,
-        builder: (dialog) => AlertDialog(
+        builder: (dialog) => _AppDialog(
           title: Text(l10n.cockpitEndQuestion),
           content: Text(l10n.cockpitEndDetail),
           actions: [
@@ -34,6 +34,7 @@ Future<bool> _confirmStationEnd(BuildContext context) async {
               child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
             ),
             FilledButton(
+              style: _dangerDialogAction(dialog),
               onPressed: () => Navigator.of(dialog).pop(true),
               child: Text(l10n.stationEnd),
             ),

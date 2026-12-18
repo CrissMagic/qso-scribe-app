@@ -78,7 +78,11 @@ void main() {
   test(
     'partial batch persists success, rejection and unknown across reopen',
     () async {
-      final original = [fixture('1'), fixture('2'), fixture('3')];
+      final original = [
+        fixture('1').copyWith(power: const QsoField(value: '0.5W')),
+        fixture('2').copyWith(power: const QsoField(value: '5')),
+        fixture('3').copyWith(power: const QsoField(value: '200mW')),
+      ];
       for (final qso in original) {
         await logs.saveQso(qso);
       }
@@ -143,6 +147,12 @@ void main() {
       expect(requests.last, contains('N0FIX2'));
       expect(retry[1].candidate.sync?.status, LogbookUploadStatus.succeeded);
       expect((await candidate('1')).sync!.id, success.id);
+      for (final qso in original) {
+        final saved = (await logs.findQso(qso.id!))!;
+        expect(saved.power?.value, qso.power?.value);
+        expect(saved.status, qso.status);
+        expect(toAdifRecord(saved), toAdifRecord(qso));
+      }
 
       await logs.saveQso(
         preview.first.qso.copyWith(notes: const QsoField(value: 'edited')),

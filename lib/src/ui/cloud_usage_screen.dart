@@ -215,7 +215,7 @@ class _TokenUsageScreenState extends ConsumerState<TokenUsageScreen> {
   Future<void> _clearAll() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => _AppDialog(
         title: Text(context.l10n.clearRecords),
         content: Text(context.l10n.clearRecordsConfirm),
         actions: [
@@ -224,6 +224,7 @@ class _TokenUsageScreenState extends ConsumerState<TokenUsageScreen> {
             child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
           ),
           FilledButton(
+            style: _dangerDialogAction(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.l10n.clearRecords),
           ),
@@ -254,9 +255,8 @@ class _BudgetDialogState extends State<_BudgetDialog> {
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
-    return AlertDialog(
+    return _AppDialog(
       title: Text(strings.usageBudget),
-      scrollable: true,
       content: Form(
         key: _form,
         child: Column(

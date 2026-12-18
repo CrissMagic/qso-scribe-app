@@ -12,7 +12,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vrn76Title => 'VR-N76 蓝牙直收';
 
   @override
-  String get vrn76Setup => '选择你自己的已配对 VR-N76。请先在 Android 蓝牙设置中配对。';
+  String get vrn76LoadingDevices => '正在读取已配对设备…';
 
   @override
   String get vrn76Choose => '已配对设备';
@@ -25,6 +25,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vrn76Connect => '连接';
+
+  @override
+  String get vrn76ConnectOnly => '仅连接';
+
+  @override
+  String get vrn76ReconnectOnly => '仅重新连接';
 
   @override
   String get vrn76ConnectRecord => '连接并记录';
@@ -1509,7 +1515,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get powerOptions => '功率选项';
 
   @override
-  String get powerOptionsHint => '每行一个值，例如 5W、10W、50W、100W';
+  String get powerOptionWatts => '功率';
+
+  @override
+  String get addPowerOption => '添加功率';
+
+  @override
+  String get editPowerOption => '编辑功率';
+
+  @override
+  String get savePowerOption => '应用修改';
+
+  @override
+  String get cancelPowerEdit => '取消编辑';
+
+  @override
+  String get powerOptionInvalid => '请输入大于 0 的功率，例如 0.5。';
+
+  @override
+  String get powerOptionDuplicate => '此功率已在列表中。';
+
+  @override
+  String editPowerOptionValue(String value) {
+    return '编辑功率 $value';
+  }
+
+  @override
+  String deletePowerOptionValue(String value) {
+    return '移除功率 $value';
+  }
+
+  @override
+  String get editEquipment => '编辑设备';
+
+  @override
+  String get equipmentNameRequired => '请输入设备名称。';
+
+  @override
+  String get equipmentNameDuplicate => '已有同名设备。';
+
+  @override
+  String get equipmentSaveFailed => '未能保存设备，请重试。';
 
   @override
   String get addEquipment => '添加设备';

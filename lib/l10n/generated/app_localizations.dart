@@ -104,11 +104,11 @@ abstract class AppLocalizations {
   /// **'VR-N76 Bluetooth RX'**
   String get vrn76Title;
 
-  /// No description provided for @vrn76Setup.
+  /// No description provided for @vrn76LoadingDevices.
   ///
   /// In en, this message translates to:
-  /// **'Choose your paired VR-N76. Pair it in Android Bluetooth settings first.'**
-  String get vrn76Setup;
+  /// **'Loading paired devices…'**
+  String get vrn76LoadingDevices;
 
   /// No description provided for @vrn76Choose.
   ///
@@ -133,6 +133,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect'**
   String get vrn76Connect;
+
+  /// No description provided for @vrn76ConnectOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect only'**
+  String get vrn76ConnectOnly;
+
+  /// No description provided for @vrn76ReconnectOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect only'**
+  String get vrn76ReconnectOnly;
 
   /// No description provided for @vrn76ConnectRecord.
   ///
@@ -3038,11 +3050,83 @@ abstract class AppLocalizations {
   /// **'Power options'**
   String get powerOptions;
 
-  /// No description provided for @powerOptionsHint.
+  /// No description provided for @powerOptionWatts.
   ///
   /// In en, this message translates to:
-  /// **'One value per line, e.g. 5W, 10W, 50W, 100W'**
-  String get powerOptionsHint;
+  /// **'Power'**
+  String get powerOptionWatts;
+
+  /// No description provided for @addPowerOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Add power'**
+  String get addPowerOption;
+
+  /// No description provided for @editPowerOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit power'**
+  String get editPowerOption;
+
+  /// No description provided for @savePowerOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply edit'**
+  String get savePowerOption;
+
+  /// No description provided for @cancelPowerEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel edit'**
+  String get cancelPowerEdit;
+
+  /// No description provided for @powerOptionInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a power greater than 0, such as 0.5.'**
+  String get powerOptionInvalid;
+
+  /// No description provided for @powerOptionDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'This power is already listed.'**
+  String get powerOptionDuplicate;
+
+  /// No description provided for @editPowerOptionValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit power {value}'**
+  String editPowerOptionValue(String value);
+
+  /// No description provided for @deletePowerOptionValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove power {value}'**
+  String deletePowerOptionValue(String value);
+
+  /// No description provided for @editEquipment.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit equipment'**
+  String get editEquipment;
+
+  /// No description provided for @equipmentNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an equipment name.'**
+  String get equipmentNameRequired;
+
+  /// No description provided for @equipmentNameDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'This equipment name is already used.'**
+  String get equipmentNameDuplicate;
+
+  /// No description provided for @equipmentSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save equipment. Try again.'**
+  String get equipmentSaveFailed;
 
   /// No description provided for @addEquipment.
   ///

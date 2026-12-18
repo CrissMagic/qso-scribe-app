@@ -8,6 +8,7 @@ import '../domain/app_models.dart';
 import '../domain/qrz_upload.dart';
 import '../services/qrz_batch_upload.dart';
 import '../state/app_state.dart';
+import 'app_action_pair.dart';
 import 'theme.dart';
 
 class QrzBatchScreen extends ConsumerStatefulWidget {
@@ -361,29 +362,36 @@ class _QrzBatchScreenState extends ConsumerState<QrzBatchScreen> {
               AppLayout.gutter,
               AppLayout.smallGap,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (primaryLabel != null)
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, AppLayout.primaryActionHeight),
-                    ),
-                    onPressed: onPrimary,
-                    child: Text(primaryLabel, textAlign: TextAlign.center),
-                  ),
-                if (primaryLabel != null && secondaryLabel != null)
-                  const SizedBox(height: AppLayout.smallGap),
-                if (secondaryLabel != null)
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, AppLayout.controlHeight),
-                    ),
-                    onPressed: onSecondary,
-                    child: Text(secondaryLabel, textAlign: TextAlign.center),
-                  ),
-              ],
-            ),
+            child: switch ((secondaryLabel, primaryLabel)) {
+              (final secondary?, final primary?) => LayoutBuilder(
+                builder: (context, constraints) => OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  spacing: AppLayout.smallGap,
+                  children: AppActionPair(
+                    secondaryLabel: secondary,
+                    onSecondary: onSecondary,
+                    primaryLabel: primary,
+                    onPrimary: onPrimary,
+                    primaryHeight: AppLayout.primaryActionHeight,
+                  ).build(context, constraints.maxWidth),
+                ),
+              ),
+              (_, final primary?) => FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, AppLayout.primaryActionHeight),
+                ),
+                onPressed: onPrimary,
+                child: Text(primary, textAlign: TextAlign.center),
+              ),
+              (final secondary?, _) => OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, AppLayout.controlHeight),
+                ),
+                onPressed: onSecondary,
+                child: Text(secondary, textAlign: TextAlign.center),
+              ),
+              _ => const SizedBox.shrink(),
+            },
           ),
       ],
     );

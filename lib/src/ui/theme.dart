@@ -419,6 +419,16 @@ ThemeData buildAppTheme(Brightness brightness) {
         color: colorScheme.onSurface,
       ),
     ),
+    datePickerTheme: const DatePickerThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(AppLayout.modalRadius),
+      ),
+    ),
+    timePickerTheme: const TimePickerThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(AppLayout.modalRadius),
+      ),
+    ),
     bottomSheetTheme: const BottomSheetThemeData(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: AppLayout.modalRadius),

@@ -488,7 +488,7 @@ class _StationProgress extends ConsumerWidget {
         : l10n.stationJoinConfirm;
     final consent = await showDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => _AppDialog(
         title: Text(title),
         content: Text(message),
         actions: [

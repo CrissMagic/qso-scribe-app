@@ -39,10 +39,12 @@ import '../services/vrn76/vrn76_receiver.dart';
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
 import '../state/station_session_state.dart';
+import 'app_action_pair.dart';
 import 'band_colors.dart';
 import 'qrz_batch_screen.dart';
 import 'theme.dart';
 
+part 'app_dialog.dart';
 part 'import_screen.dart';
 part 'adif_import_screen.dart';
 part 'callsign_history_screen.dart';
@@ -937,7 +939,7 @@ Future<void> _handleCompletedQso(
             if (callsign.isNotEmpty) callsign,
             _statusLabel(dialogContext, draft.status),
           ].join(' · ');
-          return AlertDialog(
+          return _AppDialog(
             title: Text(dialogContext.l10n.qsoReview),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1157,12 +1159,19 @@ class _RealtimeDraftCard extends ConsumerWidget {
     WidgetRef ref,
     _RealtimeDraftField item,
   ) async {
-    final controller = TextEditingController(text: item.field.value);
+    var edited = item.field.value;
     final value = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('${dialogContext.l10n.editField}: ${item.label}'),
-        content: TextField(controller: controller, autofocus: true),
+      builder: (dialogContext) => _AppDialog(
+        title: Text(dialogContext.l10n.editField),
+        content: TextFormField(
+          initialValue: item.field.value,
+          autofocus: true,
+          decoration: InputDecoration(labelText: item.label),
+          textInputAction: TextInputAction.done,
+          onChanged: (value) => edited = value,
+          onFieldSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
@@ -1171,14 +1180,13 @@ class _RealtimeDraftCard extends ConsumerWidget {
             ),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            onPressed: () => Navigator.of(dialogContext).pop(edited),
             child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
           ),
         ],
       ),
     );
-    controller.dispose();
-    if (value == null) {
+    if (value == null || !context.mounted) {
       return;
     }
     ref
@@ -2043,7 +2051,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       }
       await showDialog<void>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => _AppDialog(
           title: Text('${l10n.exportHistory} / ${l10n.status}: ${l10n.failed}'),
           content: SelectableText(
             '${l10n.exportedTo}: $exportedPath\n\n'
@@ -2895,9 +2903,8 @@ class _StationEquipmentScreenState
               for (int i = 0; i < equipment.length; i++) ...[
                 _EquipmentTile(
                   equipment: equipment[i],
-                  onEdit: () =>
-                      _showEquipmentDialog(index: i, equipment: equipment[i]),
-                  onDelete: () => _deleteEquipment(i),
+                  onEdit: () => _showEquipmentDialog(equipment: equipment[i]),
+                  onDelete: () => _deleteEquipment(equipment[i]),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -2916,10 +2923,7 @@ class _StationEquipmentScreenState
     );
   }
 
-  Future<void> _showEquipmentDialog({
-    int? index,
-    StationEquipment? equipment,
-  }) async {
+  Future<void> _showEquipmentDialog({StationEquipment? equipment}) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => EquipmentFormScreen(equipment: equipment),
@@ -2933,18 +2937,24 @@ class _StationEquipmentScreenState
     }
   }
 
-  Future<void> _deleteEquipment(int index) async {
+  Future<void> _deleteEquipment(StationEquipment equipment) async {
+    final l10n = context.l10n;
     final confirmed = await _confirmDestructiveAction(
       context,
-      title: context.l10n.delete,
-      message: context.l10n.stationEquipment,
+      title: l10n.delete,
+      message: equipment.name,
     );
-    if (!confirmed) return;
-    final current = ref
-        .read(stationEquipmentProvider)
-        .maybeWhen(data: (v) => v, orElse: () => <StationEquipment>[]);
-    final updated = [...current]..removeAt(index);
-    await ref.read(stationEquipmentProvider.notifier).save(updated);
+    if (!confirmed || !mounted) return;
+    try {
+      final current = await ref.read(stationEquipmentProvider.future);
+      if (!mounted) return;
+      final index = current.indexWhere((e) => identical(e, equipment));
+      if (index < 0) return;
+      final updated = [...current]..removeAt(index);
+      await ref.read(stationEquipmentProvider.notifier).save(updated);
+    } catch (_) {
+      if (mounted) showTopNotice(context, l10n.equipmentSaveFailed);
+    }
   }
 }
 
@@ -2958,10 +2968,42 @@ class EquipmentFormScreen extends ConsumerStatefulWidget {
       _EquipmentFormScreenState();
 }
 
+final _decimalPower = RegExp(r'^(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)$');
+final _powerUnit = RegExp(r'\s*[wW]$');
+final _leadingPowerZeros = RegExp(r'^0+');
+final _trailingPowerZeros = RegExp(r'0+$');
+
+// Compare decimal text exactly so distinct presets never round to one value.
+String? _parsePowerWatts(String value, {bool allowUnit = false}) {
+  var number = value.trim();
+  if (allowUnit) number = number.replaceFirst(_powerUnit, '');
+  if (!_decimalPower.hasMatch(number)) return null;
+  final parts = number.replaceAll(',', '.').split('.');
+  final whole = parts.first.replaceFirst(_leadingPowerZeros, '');
+  final fraction = parts.length == 2
+      ? parts.last.replaceFirst(_trailingPowerZeros, '')
+      : '';
+  final integer = whole.isEmpty ? '0' : whole;
+  return fraction.isEmpty ? integer : '$integer.$fraction';
+}
+
+String _powerOptionLabel(String value, {bool keepUnitTogether = false}) {
+  final watts = _parsePowerWatts(value, allowUnit: true);
+  if (watts == null) return value;
+  final separator = keepUnitTogether ? '\u00a0' : ' ';
+  return '$watts${separator}W';
+}
+
 class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _antennaController;
-  late final TextEditingController _powerController;
+  final _powerController = TextEditingController();
+  final _powerFocus = FocusNode();
+  late final List<String> _powerOptions;
+  int? _editingPower;
+  String? _powerError;
+  String? _nameError;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -2969,9 +3011,7 @@ class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
     final eq = widget.equipment;
     _nameController = TextEditingController(text: eq?.name ?? '');
     _antennaController = TextEditingController(text: eq?.antenna ?? '');
-    _powerController = TextEditingController(
-      text: eq?.powerOptions.join('\n') ?? '',
-    );
+    _powerOptions = [...?eq?.powerOptions];
   }
 
   @override
@@ -2979,65 +3019,221 @@ class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
     _nameController.dispose();
     _antennaController.dispose();
     _powerController.dispose();
+    _powerFocus.dispose();
     super.dispose();
+  }
+
+  bool _submitPower() {
+    if (_saving) return false;
+    final l10n = context.l10n;
+    final index = _editingPower;
+    final watts = _parsePowerWatts(_powerController.text);
+    if (watts == null || watts == '0') {
+      setState(() => _powerError = l10n.powerOptionInvalid);
+      _powerFocus.requestFocus();
+      return false;
+    }
+    final unchanged =
+        index != null &&
+        watts == _parsePowerWatts(_powerOptions[index], allowUnit: true);
+    if (!unchanged &&
+        _powerOptions.indexed.any(
+          (entry) =>
+              entry.$1 != index &&
+              _parsePowerWatts(entry.$2, allowUnit: true) == watts,
+        )) {
+      setState(() => _powerError = l10n.powerOptionDuplicate);
+      _powerFocus.requestFocus();
+      return false;
+    }
+    setState(() {
+      if (index == null) {
+        _powerOptions.add('$watts W');
+      } else if (!unchanged) {
+        _powerOptions[index] = '$watts W';
+      }
+      _resetPowerInput();
+    });
+    return true;
+  }
+
+  void _resetPowerInput() {
+    _editingPower = null;
+    _powerError = null;
+    _powerController.clear();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isEdit = widget.equipment != null;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEdit ? l10n.editProvider : l10n.addEquipment),
+    final editing = _editingPower != null;
+    final powerActionStyle = IconButton.styleFrom(
+      minimumSize: const Size.square(AppLayout.controlHeight),
+    );
+    final powerField = TextField(
+      controller: _powerController,
+      focusNode: _powerFocus,
+      enabled: !_saving,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submitPower(),
+      onChanged: (_) {
+        if (_powerError != null) setState(() => _powerError = null);
+      },
+      decoration: InputDecoration(
+        labelText: editing ? l10n.editPowerOption : l10n.powerOptionWatts,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        suffixText: 'W',
+        errorText: _powerError,
+        errorMaxLines: 3,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: _nameController,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(
-                    labelText: l10n.equipmentName,
-                    hintText: l10n.equipmentNameHint,
-                    prefixIcon: const Icon(Icons.radio),
+    );
+    final submitPower = OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, AppLayout.controlHeight),
+      ),
+      onPressed: _saving ? null : _submitPower,
+      child: Text(editing ? l10n.savePowerOption : l10n.addPowerOption),
+    );
+
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.equipment == null ? l10n.addEquipment : l10n.editEquipment,
+          ),
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppLayout.gutter,
+            AppLayout.groupGap,
+            AppLayout.gutter,
+            AppLayout.sectionGap,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppLayout.groupGap,
+                children: [
+                  TextField(
+                    controller: _nameController,
+                    enabled: !_saving,
+                    textCapitalization: TextCapitalization.characters,
+                    onChanged: (_) {
+                      if (_nameError != null) setState(() => _nameError = null);
+                    },
+                    decoration: InputDecoration(
+                      labelText: l10n.equipmentName,
+                      hintText: l10n.equipmentNameHint,
+                      prefixIcon: const Icon(Icons.radio),
+                      errorText: _nameError,
+                      errorMaxLines: 3,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _antennaController,
-                  decoration: InputDecoration(
-                    labelText: l10n.antennaName,
-                    hintText: l10n.antennaNameHint,
-                    prefixIcon: const Icon(Icons.cell_tower),
+                  TextField(
+                    controller: _antennaController,
+                    enabled: !_saving,
+                    decoration: InputDecoration(
+                      labelText: l10n.antennaName,
+                      hintText: l10n.antennaNameHint,
+                      prefixIcon: const Icon(Icons.cell_tower),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _powerController,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    labelText: l10n.powerOptions,
-                    hintText: l10n.powerOptionsHint,
-                    prefixIcon: const Icon(Icons.electrical_services),
-                    alignLabelWithHint: true,
+                  Text(
+                    l10n.powerOptions,
+                    style: Theme.of(context).textTheme.appSectionTitle,
                   ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _save,
-                    icon: const Icon(Icons.save),
-                    label: Text(l10n.confirmAndSave),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(14) / 14;
+                      if (constraints.maxWidth / scale < 330) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          spacing: AppLayout.smallGap,
+                          children: [powerField, submitPower],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppLayout.smallGap,
+                        children: [
+                          Expanded(child: powerField),
+                          submitPower,
+                        ],
+                      );
+                    },
                   ),
-                ),
-              ],
+                  if (editing)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => setState(_resetPowerInput),
+                        child: Text(l10n.cancelPowerEdit),
+                      ),
+                    ),
+                  if (_powerOptions.isNotEmpty)
+                    Card(
+                      child: Column(
+                        children: [
+                          for (final (index, label)
+                              in _powerOptions
+                                  .map(_powerOptionLabel)
+                                  .indexed) ...[
+                            if (index > 0) const Divider(height: 1),
+                            ListTile(
+                              selected: index == _editingPower,
+                              title: Text(label.trim().isEmpty ? '—' : label),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    style: powerActionStyle,
+                                    tooltip: l10n.editPowerOptionValue(label),
+                                    onPressed: _saving
+                                        ? null
+                                        : () => _editPower(index),
+                                    icon: const Icon(Icons.edit_outlined),
+                                  ),
+                                  IconButton(
+                                    style: powerActionStyle,
+                                    tooltip: l10n.deletePowerOptionValue(label),
+                                    onPressed: _saving
+                                        ? null
+                                        : () => _deletePower(index),
+                                    icon: const Icon(Icons.delete_outline),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: AppLayout.smallGap),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          0,
+                          AppLayout.primaryActionHeight,
+                        ),
+                      ),
+                      onPressed: _saving ? null : _save,
+                      icon: const Icon(Icons.save),
+                      label: Text(
+                        _saving ? l10n.processing : l10n.confirmAndSave,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -3045,38 +3241,84 @@ class _EquipmentFormScreenState extends ConsumerState<EquipmentFormScreen> {
     );
   }
 
-  Future<void> _save() async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.equipmentName)));
+  void _editPower(int index) {
+    if (index == _editingPower) {
+      _powerFocus.requestFocus();
       return;
     }
-    final powerLines = _powerController.text
-        .split('\n')
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
-    final equipment = StationEquipment(
-      name: name,
-      antenna: _antennaController.text.trim(),
-      powerOptions: powerLines,
-    );
-
-    final current = ref
-        .read(stationEquipmentProvider)
-        .maybeWhen(data: (v) => v, orElse: () => <StationEquipment>[]);
-    final List<StationEquipment> updated;
-    final existingIndex = current.indexWhere((e) => e.name == name);
-    if (existingIndex >= 0) {
-      updated = [...current]..[existingIndex] = equipment;
-    } else {
-      updated = [...current, equipment];
+    if ((_powerController.text.trim().isNotEmpty || _editingPower != null) &&
+        !_submitPower()) {
+      return;
     }
-    await ref.read(stationEquipmentProvider.notifier).save(updated);
-    if (mounted) {
-      Navigator.of(context).pop(true);
+    setState(() {
+      _editingPower = index;
+      _powerError = null;
+      final watts =
+          _parsePowerWatts(_powerOptions[index], allowUnit: true) ?? '';
+      _powerController.value = TextEditingValue(
+        text: watts,
+        selection: TextSelection(baseOffset: 0, extentOffset: watts.length),
+      );
+    });
+    _powerFocus.requestFocus();
+  }
+
+  void _deletePower(int index) {
+    setState(() {
+      _powerOptions.removeAt(index);
+      final editing = _editingPower;
+      if (editing == index) {
+        _resetPowerInput();
+      } else if (editing != null && editing > index) {
+        _editingPower = editing - 1;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final l10n = context.l10n;
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _nameError = l10n.equipmentNameRequired);
+      return;
+    }
+    if ((_powerController.text.trim().isNotEmpty || _editingPower != null) &&
+        !_submitPower()) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final current = await ref.read(stationEquipmentProvider.future);
+      if (!mounted) return;
+      final original = widget.equipment;
+      final index = current.indexWhere((e) => e.name == original?.name);
+      if (original != null && index < 0) {
+        throw StateError('equipment_not_found');
+      }
+      if (current.indexed.any(
+        (entry) => entry.$1 != index && entry.$2.name == name,
+      )) {
+        setState(() => _nameError = l10n.equipmentNameDuplicate);
+        return;
+      }
+      final equipment = StationEquipment(
+        name: name,
+        antenna: _antennaController.text.trim(),
+        powerOptions: List.unmodifiable(_powerOptions),
+      );
+      final updated = [...current];
+      if (index < 0) {
+        updated.add(equipment);
+      } else {
+        updated[index] = equipment;
+      }
+      await ref.read(stationEquipmentProvider.notifier).save(updated);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) showTopNotice(context, l10n.equipmentSaveFailed);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 }
@@ -3097,7 +3339,9 @@ class _EquipmentTile extends StatelessWidget {
     final l10n = context.l10n;
     final powerText = equipment.powerOptions.isEmpty
         ? '-'
-        : equipment.powerOptions.join(', ');
+        : equipment.powerOptions
+              .map((value) => _powerOptionLabel(value, keepUnitTogether: true))
+              .join(', ');
     return ListTile(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(6),
@@ -3116,7 +3360,7 @@ class _EquipmentTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: l10n.editProvider,
+            tooltip: l10n.editEquipment,
             onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined),
           ),
@@ -3528,6 +3772,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   late final TextEditingController _rigController;
   late final TextEditingController _antennaController;
   late final TextEditingController _powerController;
+  String? _powerPresetValue;
   late final TextEditingController _notesController;
   StationEquipment? _selectedEquipment;
   late DateTime? _dateTime;
@@ -4038,7 +4283,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                       _rigController.text = equipment.name;
                       _antennaController.text = equipment.antenna;
                       if (equipment.powerOptions.isNotEmpty) {
-                        _powerController.text = equipment.powerOptions.first;
+                        _setPowerField(
+                          equipment.powerOptions.first,
+                          preset: true,
+                        );
                       }
                     }
                   });
@@ -4068,7 +4316,14 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 child: _PowerDropdown(
                   controller: _powerController,
                   powerOptions: _selectedEquipment?.powerOptions ?? const [],
-                  onChanged: (_) => _markFieldEdited(QsoFieldKey.power),
+                  onSelected: (value) {
+                    _setPowerField(value, preset: true);
+                    _markFieldEdited(QsoFieldKey.power);
+                  },
+                  onChanged: (_) {
+                    _powerPresetValue = null;
+                    _markFieldEdited(QsoFieldKey.power);
+                  },
                 ),
               ),
             ],
@@ -4404,7 +4659,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       _qthController.text = draft.qth?.value ?? '';
       _rigController.text = draft.rig?.value ?? '';
       _antennaController.text = draft.antenna?.value ?? '';
-      _powerController.text = draft.power?.value ?? '';
+      _setPowerField(draft.power?.value);
     });
   }
 
@@ -4491,7 +4746,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       ),
       power: _buildOptionalField(
         draft.power,
-        _powerController.text,
+        _powerPresetValue ?? _powerController.text,
         QsoFieldKey.power,
       ),
       audioPath: _audioPath,
@@ -4581,6 +4836,12 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     return original;
   }
 
+  void _setPowerField(String? value, {bool preset = false}) {
+    _powerPresetValue = preset ? value : null;
+    final text = value ?? '';
+    _powerController.text = preset ? _powerOptionLabel(text) : text;
+  }
+
   void _markFieldEdited(QsoFieldKey key) {
     setState(() => _editedFields.add(key));
   }
@@ -4667,7 +4928,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         _qthController.text = draft.qth?.value ?? '';
         _rigController.text = draft.rig?.value ?? '';
         _antennaController.text = draft.antenna?.value ?? '';
-        _powerController.text = draft.power?.value ?? '';
+        _setPowerField(draft.power?.value);
         _notesController.text = draft.notes?.value ?? '';
         _dateTime = draft.dateTime.value;
         _band = draft.band.value.trim().isEmpty
@@ -4695,7 +4956,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           local ||
           (await showDialog<bool>(
                 context: context,
-                builder: (dialog) => AlertDialog(
+                builder: (dialog) => _AppDialog(
                   title: Text(l10n.processRecording),
                   content: Text(l10n.processRecordingConsent),
                   actions: [
@@ -4729,7 +4990,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         _qthController.text = draft.qth?.value ?? '';
         _rigController.text = draft.rig?.value ?? '';
         _antennaController.text = draft.antenna?.value ?? '';
-        _powerController.text = draft.power?.value ?? '';
+        _setPowerField(draft.power?.value);
         _notesController.text = draft.notes?.value ?? '';
         _dateTime = draft.dateTime.value;
         _band = draft.band.value.isEmpty ? null : draft.band.value;
@@ -6778,12 +7039,14 @@ class _PowerDropdown extends StatelessWidget {
   const _PowerDropdown({
     required this.controller,
     required this.powerOptions,
-    this.onChanged,
+    required this.onChanged,
+    required this.onSelected,
   });
 
   final TextEditingController controller;
   final List<String> powerOptions;
-  final ValueChanged<String>? onChanged;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -6797,13 +7060,13 @@ class _PowerDropdown extends StatelessWidget {
         suffixIcon: powerOptions.isEmpty
             ? null
             : PopupMenuButton<String>(
-                onSelected: (value) {
-                  controller.text = value;
-                  onChanged?.call(value);
-                },
+                onSelected: onSelected,
                 itemBuilder: (_) => [
                   for (final option in powerOptions)
-                    PopupMenuItem(value: option, child: Text(option)),
+                    PopupMenuItem(
+                      value: option,
+                      child: Text(_powerOptionLabel(option)),
+                    ),
                 ],
               ),
       ),
@@ -6970,7 +7233,7 @@ Future<bool> _confirmDestructiveAction(
   if (!context.mounted) return false;
   final result = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (dialogContext) => _AppDialog(
       title: Text(title),
       content: Text(message),
       actions: [
@@ -6981,10 +7244,7 @@ Future<bool> _confirmDestructiveAction(
           ),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(dialogContext).colorScheme.error,
-            foregroundColor: Theme.of(dialogContext).colorScheme.onError,
-          ),
+          style: _dangerDialogAction(dialogContext),
           onPressed: () {
             HapticFeedback.selectionClick();
             Navigator.of(dialogContext).pop(true);
