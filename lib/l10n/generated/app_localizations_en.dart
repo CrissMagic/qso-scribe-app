@@ -3118,6 +3118,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String satelliteDirectionValue(String direction, String value) {
-    return '$direction ? $value';
+    return '$direction · $value';
   }
 }

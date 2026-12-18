@@ -5607,7 +5607,7 @@ abstract class AppLocalizations {
   /// No description provided for @satelliteDirectionValue.
   ///
   /// In en, this message translates to:
-  /// **'{direction} ? {value}'**
+  /// **'{direction} · {value}'**
   String satelliteDirectionValue(String direction, String value);
 }
 
