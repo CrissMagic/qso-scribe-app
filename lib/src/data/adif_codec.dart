@@ -67,10 +67,15 @@ bool _hasFieldTemplate(QsoDraft qso) =>
 (String, String?) _recordMode(QsoDraft qso, {required bool standard}) {
   final mode = qso.mode.value;
   final submode = qso.adifDetails?.submode;
-  final upper = mode.toUpperCase();
-  return standard && (upper == 'USB' || upper == 'LSB')
-      ? ('SSB', upper)
-      : (mode, submode);
+  if (!standard) return (mode, submode);
+  final normalized = mode.trim().toUpperCase();
+  return switch (normalized) {
+    'USB' || 'LSB' => ('SSB', normalized),
+    'FT4' || 'MFSK16' => ('MFSK', normalized),
+    'PSK31' => ('PSK', 'PSK31'),
+    'DV' => ('DIGITALVOICE', submode),
+    _ => (normalized, submode),
+  };
 }
 
 Iterable<String> _potaFields(String? value, {required bool own}) sync* {

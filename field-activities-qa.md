@@ -13,7 +13,7 @@
 | --- | --- |
 | 我方、对方 POTA | 分别写入 `MY_POTA_REF`、`POTA_REF`。同时按 POTA 上传器约定写入 `MY_SIG`/`MY_SIG_INFO` 和 `SIG`/`SIG_INFO`。标准字段保留多公园列表及 ISO 区划，兼容字段写入首个公园的基础编号。美国和加拿大的已填区划同时提供给 `MY_STATE`。 |
 | 我方、对方 SOTA | 分别写入 `MY_SOTA_REF`、`SOTA_REF`，按每端实际填写情况输出。 |
-| 呼号、时间、模式 | 本台呼号写入 `STATION_CALLSIGN`。时间使用 UTC。文件里 USB 和 LSB 的 `MODE` 为 `SSB`，边带写入 `SUBMODE`。 |
+| 呼号、时间、模式 | 本台呼号写入 `STATION_CALLSIGN`。时间使用 UTC。USB、LSB、FT4、MFSK16 和 PSK31 按 ADIF 的主模式与子模式分别写入。 |
 | 本地场次和活动编号 | ADIF 保存应用定义的活动编号和模板。SQLite 与备份保留完整场次关联。同一通联的不同参考编号可以导入，重复导入同一条会显示为重复。 |
 
 参考编号在设备上验证格式。编号是否存在、当前可用或符合活动规则由所属项目判定。POTA 上传器按兼容字段识别单个公园。多公园活动的标准 ADIF 数据可保留全部参考编号，按 POTA 的多公园规则另备各活动日志。

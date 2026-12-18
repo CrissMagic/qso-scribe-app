@@ -294,6 +294,34 @@ void main() {
     expect(parsed[2].qso!.mapDetails.hasPota, isFalse);
     expect(parsed[3].qso!.mapDetails.pota, 'US-0005');
   });
+
+  test('writes digital activity modes with their ADIF parent modes', () {
+    final at = DateTime.utc(2026, 12, 14);
+    final session = StationSession(
+      id: 'digital-fixture',
+      startedAt: at,
+      parameters: const StationParameters(
+        frequency: '14.074',
+        activation: StationActivation(FieldProgram.pota, reference: 'US-0005'),
+      ),
+      allowCloud: false,
+    );
+    for (final (local, standard, submode) in [
+      ('FT4', 'MFSK', 'FT4'),
+      ('MFSK16', 'MFSK', 'MFSK16'),
+      ('PSK31', 'PSK', 'PSK31'),
+      ('DV', 'DIGITALVOICE', null),
+      ('FT8', 'FT8', null),
+    ]) {
+      final log = _qso(session, at).copyWith(mode: QsoField(value: local));
+      final decoded = decodeAdif(
+        utf8.encode(toAdifRecord(log, includeMapDetails: true)),
+      ).single.qso!;
+      expect(decoded.mode.value, standard);
+      expect(decoded.adifDetails?.submode, submode);
+      expect(adifFingerprint(decoded), adifFingerprint(log));
+    }
+  });
 }
 
 QsoDraft _qso(StationSession station, DateTime at) => station
