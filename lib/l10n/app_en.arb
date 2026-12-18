@@ -1,4 +1,234 @@
 {
+  "qsoMapTitle": "QSO map",
+  "qsoMapReport": "Report preview",
+  "qsoMapLoadFailed": "Could not load confirmed logs.",
+  "qsoMapWorld": "World",
+  "qsoMapRegion": "Region",
+  "qsoMapGrid": "Grid",
+  "qsoMapEastAsia": "East Asia",
+  "qsoMapLocated": "Stations in view",
+  "qsoMapUnknown": "Unknown location",
+  "qsoMapEmpty": "No contacts yet",
+  "qsoMapEmptyHint": "Confirm and save QSOs to see contacts, distances and grids here.",
+  "qsoMapNoResults": "No matching contacts",
+  "qsoMapNoResultsHint": "Clear the filters to see contacts from all logs.",
+  "qsoMapUnknownHint": "Logs without a contact location are excluded from distances and grids.",
+  "qsoMapUnknownAction": "View missing locations",
+  "qsoMapBackToImport": "Import logs",
+  "qsoMapMissingOrigin": "Distances need the station location recorded with each QSO.",
+  "qsoMapDistanceNote": "Great-circle lines show contact relationships. Metrics use all matching logs.",
+  "qsoMapGridNote": "Maidenhead cells span 2° longitude × 1° latitude. Metrics use all matching logs.",
+  "qsoMapFarthest": "Farthest",
+  "qsoMapFirst": "First contacts",
+  "qsoMapFirstNote": "First in confirmed logs",
+  "qsoMapStationUnit": "stations",
+  "qsoMapGridUnit": "grids",
+  "qsoMapProgress": "Grid progress",
+  "qsoMapLogLocation": "Logged location",
+  "qsoMapGridEstimate": "Grid estimate",
+  "qsoMapOutlineRetry": "Reload offline map",
+  "qsoMapFilters": "Filter contacts",
+  "qsoMapFilterHint": "Activity, time, band, mode and rig update the map and statistics together.",
+  "qsoMapActivity": "Activity",
+  "qsoMapTime": "Time",
+  "qsoMapThisSession": "Station session",
+  "qsoMapAllTime": "All time",
+  "qsoMapDates": "Date range",
+  "qsoMapDone": "Done",
+  "qsoMapNewGrid": "New grid",
+  "qsoMapLogFields": "Map log details",
+  "qsoMapLocationHint": "Enter a 4-, 6- or 8-character Maidenhead grid, or decimal latitude and longitude separated by a comma. Leave unknown fields blank.",
+  "qsoMapStationLocationHint": "For the map, enter a Maidenhead grid or decimal latitude, longitude.",
+  "qsoMapInvalidLocation": "Enter a valid grid or latitude, longitude.",
+  "qsoMapContactLocation": "Contact location",
+  "qsoMapOrigin": "Station location",
+  "qsoMapOriginMarker": "Station",
+  "qsoMapDxccCode": "DXCC entity code",
+  "qsoMapStationReport": "Station report",
+  "qsoMapMonthReport": "Monthly report",
+  "qsoMapYearReport": "Annual report",
+  "qsoMapReportHint": "Monthly and annual periods use device local time. Activity, band, mode and rig filters still apply.",
+  "qsoMapCurrentFilter": "Current map selection",
+  "qsoMapSaveReport": "Save file",
+  "qsoMapShare": "Share",
+  "qsoMapPrivacy": "Privacy preview",
+  "qsoMapHideCoordinates": "Hide precise coordinates",
+  "qsoMapFourGrid": "Four-character grids only",
+  "qsoMapShowCoordinates": "Include exact coordinates stored in the logs",
+  "qsoMapHideCalls": "Hide callsigns",
+  "qsoMapConfirmed": "Confirmed QSOs",
+  "qsoMapBusiest": "Busiest hours",
+  "qsoMapReportSaved": "Report saved.",
+  "qsoMapReportFailed": "Could not complete the report action.",
+  "qsoMapContacts": "{count, plural, =1{1 QSO} other{{count} QSOs}}",
+  "@qsoMapContacts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapUnknownCount": "{count} stations lack locations and are excluded from distances and grids",
+  "@qsoMapUnknownCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapWorldCount": "World · {count, plural, =1{1 station} other{{count} stations}}",
+  "@qsoMapWorldCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapVisibleCount": "{view} · {visible} / {total} stations",
+  "@qsoMapVisibleCount": {
+    "placeholders": {
+      "view": {
+        "type": "String"
+      },
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapExpandCluster": "Open region for {count} stations",
+  "@qsoMapExpandCluster": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapStationAction": "{call}, open {count} logs",
+  "@qsoMapStationAction": {
+    "placeholders": {
+      "call": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapNewGrids": "New +{count}",
+  "@qsoMapNewGrids": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapRelatedLogs": "Matching logs · {count}",
+  "@qsoMapRelatedLogs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapOriginSource": "Station location · {source} · {grid}",
+  "@qsoMapOriginSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "grid": {
+        "type": "String"
+      }
+    }
+  },
+  "qsoMapDistanceLog": "Distance for the QSO on {time}",
+  "@qsoMapDistanceLog": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "qsoMapApproxDistance": "About {distance} km",
+  "@qsoMapApproxDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "qsoMapApply": "View {count} QSOs",
+  "@qsoMapApply": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapReportTotals": "{total} QSOs · {first} first contacts · {grids} grids · {newGrids} new",
+  "@qsoMapReportTotals": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "first": {
+        "type": "int"
+      },
+      "grids": {
+        "type": "int"
+      },
+      "newGrids": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapEntityEvidence": "DXCC · {count} recorded entities ({codes}) · {missing} QSOs lack a code",
+  "@qsoMapEntityEvidence": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "codes": {
+        "type": "String"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapRemoteGrids": "Contact grids · {grids}",
+  "@qsoMapRemoteGrids": {
+    "placeholders": {
+      "grids": {
+        "type": "String"
+      }
+    }
+  },
+  "qsoMapHoursEvidence": "Busiest local hours · {hours} ({zone}) · {count} QSOs",
+  "@qsoMapHoursEvidence": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "zone": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qsoMapCallList": "Callsigns · {calls}",
+  "@qsoMapCallList": {
+    "placeholders": {
+      "calls": {
+        "type": "String"
+      }
+    }
+  },
   "vrn76Title": "VR-N76 Bluetooth RX",
   "vrn76LoadingDevices": "Loading paired devices…",
   "vrn76Choose": "Paired device",

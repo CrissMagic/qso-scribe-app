@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../domain/qso_geography.dart';
 import '../services/qso_segment_review.dart';
 import '../services/wav_audio.dart';
 import 'adif_codec.dart';
@@ -876,6 +877,7 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
             if (details.contactRig != null) 'contactRig': details.contactRig,
           },
         if (qso.locallyTranscribed) 'locallyTranscribed': true,
+        if (!qso.mapDetails.isEmpty) 'mapDetails': qso.mapDetails.toJson(),
         if (qso.vrn76Audio) 'audioSource': 'vrn76',
         if (qso.recordingRange case final range?)
           'recordingRange': [range.startMs, range.endMs, range.durationMs],
@@ -1000,6 +1002,7 @@ QsoDraft decodeQsoRow(
             submode: adifDetails['submode'] as String?,
             contactRig: adifDetails['contactRig'] as String?,
           ),
+    mapDetails: QsoMapDetails.fromJson(metadata?['mapDetails']),
   );
 }
 

@@ -98,6 +98,474 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @qsoMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'QSO map'**
+  String get qsoMapTitle;
+
+  /// No description provided for @qsoMapReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report preview'**
+  String get qsoMapReport;
+
+  /// No description provided for @qsoMapLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load confirmed logs.'**
+  String get qsoMapLoadFailed;
+
+  /// No description provided for @qsoMapWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'World'**
+  String get qsoMapWorld;
+
+  /// No description provided for @qsoMapRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Region'**
+  String get qsoMapRegion;
+
+  /// No description provided for @qsoMapGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get qsoMapGrid;
+
+  /// No description provided for @qsoMapEastAsia.
+  ///
+  /// In en, this message translates to:
+  /// **'East Asia'**
+  String get qsoMapEastAsia;
+
+  /// No description provided for @qsoMapLocated.
+  ///
+  /// In en, this message translates to:
+  /// **'Stations in view'**
+  String get qsoMapLocated;
+
+  /// No description provided for @qsoMapUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown location'**
+  String get qsoMapUnknown;
+
+  /// No description provided for @qsoMapEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts yet'**
+  String get qsoMapEmpty;
+
+  /// No description provided for @qsoMapEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and save QSOs to see contacts, distances and grids here.'**
+  String get qsoMapEmptyHint;
+
+  /// No description provided for @qsoMapNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching contacts'**
+  String get qsoMapNoResults;
+
+  /// No description provided for @qsoMapNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the filters to see contacts from all logs.'**
+  String get qsoMapNoResultsHint;
+
+  /// No description provided for @qsoMapUnknownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs without a contact location are excluded from distances and grids.'**
+  String get qsoMapUnknownHint;
+
+  /// No description provided for @qsoMapUnknownAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View missing locations'**
+  String get qsoMapUnknownAction;
+
+  /// No description provided for @qsoMapBackToImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import logs'**
+  String get qsoMapBackToImport;
+
+  /// No description provided for @qsoMapMissingOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Distances need the station location recorded with each QSO.'**
+  String get qsoMapMissingOrigin;
+
+  /// No description provided for @qsoMapDistanceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Great-circle lines show contact relationships. Metrics use all matching logs.'**
+  String get qsoMapDistanceNote;
+
+  /// No description provided for @qsoMapGridNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Maidenhead cells span 2° longitude × 1° latitude. Metrics use all matching logs.'**
+  String get qsoMapGridNote;
+
+  /// No description provided for @qsoMapFarthest.
+  ///
+  /// In en, this message translates to:
+  /// **'Farthest'**
+  String get qsoMapFarthest;
+
+  /// No description provided for @qsoMapFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First contacts'**
+  String get qsoMapFirst;
+
+  /// No description provided for @qsoMapFirstNote.
+  ///
+  /// In en, this message translates to:
+  /// **'First in confirmed logs'**
+  String get qsoMapFirstNote;
+
+  /// No description provided for @qsoMapStationUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'stations'**
+  String get qsoMapStationUnit;
+
+  /// No description provided for @qsoMapGridUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'grids'**
+  String get qsoMapGridUnit;
+
+  /// No description provided for @qsoMapProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid progress'**
+  String get qsoMapProgress;
+
+  /// No description provided for @qsoMapLogLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged location'**
+  String get qsoMapLogLocation;
+
+  /// No description provided for @qsoMapGridEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid estimate'**
+  String get qsoMapGridEstimate;
+
+  /// No description provided for @qsoMapOutlineRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload offline map'**
+  String get qsoMapOutlineRetry;
+
+  /// No description provided for @qsoMapFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter contacts'**
+  String get qsoMapFilters;
+
+  /// No description provided for @qsoMapFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity, time, band, mode and rig update the map and statistics together.'**
+  String get qsoMapFilterHint;
+
+  /// No description provided for @qsoMapActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get qsoMapActivity;
+
+  /// No description provided for @qsoMapTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get qsoMapTime;
+
+  /// No description provided for @qsoMapThisSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Station session'**
+  String get qsoMapThisSession;
+
+  /// No description provided for @qsoMapAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get qsoMapAllTime;
+
+  /// No description provided for @qsoMapDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Date range'**
+  String get qsoMapDates;
+
+  /// No description provided for @qsoMapDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get qsoMapDone;
+
+  /// No description provided for @qsoMapNewGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'New grid'**
+  String get qsoMapNewGrid;
+
+  /// No description provided for @qsoMapLogFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Map log details'**
+  String get qsoMapLogFields;
+
+  /// No description provided for @qsoMapLocationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a 4-, 6- or 8-character Maidenhead grid, or decimal latitude and longitude separated by a comma. Leave unknown fields blank.'**
+  String get qsoMapLocationHint;
+
+  /// No description provided for @qsoMapStationLocationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For the map, enter a Maidenhead grid or decimal latitude, longitude.'**
+  String get qsoMapStationLocationHint;
+
+  /// No description provided for @qsoMapInvalidLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid grid or latitude, longitude.'**
+  String get qsoMapInvalidLocation;
+
+  /// No description provided for @qsoMapContactLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact location'**
+  String get qsoMapContactLocation;
+
+  /// No description provided for @qsoMapOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Station location'**
+  String get qsoMapOrigin;
+
+  /// No description provided for @qsoMapOriginMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Station'**
+  String get qsoMapOriginMarker;
+
+  /// No description provided for @qsoMapDxccCode.
+  ///
+  /// In en, this message translates to:
+  /// **'DXCC entity code'**
+  String get qsoMapDxccCode;
+
+  /// No description provided for @qsoMapStationReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Station report'**
+  String get qsoMapStationReport;
+
+  /// No description provided for @qsoMapMonthReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly report'**
+  String get qsoMapMonthReport;
+
+  /// No description provided for @qsoMapYearReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual report'**
+  String get qsoMapYearReport;
+
+  /// No description provided for @qsoMapReportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly and annual periods use device local time. Activity, band, mode and rig filters still apply.'**
+  String get qsoMapReportHint;
+
+  /// No description provided for @qsoMapCurrentFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Current map selection'**
+  String get qsoMapCurrentFilter;
+
+  /// No description provided for @qsoMapSaveReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Save file'**
+  String get qsoMapSaveReport;
+
+  /// No description provided for @qsoMapShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get qsoMapShare;
+
+  /// No description provided for @qsoMapPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy preview'**
+  String get qsoMapPrivacy;
+
+  /// No description provided for @qsoMapHideCoordinates.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide precise coordinates'**
+  String get qsoMapHideCoordinates;
+
+  /// No description provided for @qsoMapFourGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Four-character grids only'**
+  String get qsoMapFourGrid;
+
+  /// No description provided for @qsoMapShowCoordinates.
+  ///
+  /// In en, this message translates to:
+  /// **'Include exact coordinates stored in the logs'**
+  String get qsoMapShowCoordinates;
+
+  /// No description provided for @qsoMapHideCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide callsigns'**
+  String get qsoMapHideCalls;
+
+  /// No description provided for @qsoMapConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed QSOs'**
+  String get qsoMapConfirmed;
+
+  /// No description provided for @qsoMapBusiest.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest hours'**
+  String get qsoMapBusiest;
+
+  /// No description provided for @qsoMapReportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Report saved.'**
+  String get qsoMapReportSaved;
+
+  /// No description provided for @qsoMapReportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the report action.'**
+  String get qsoMapReportFailed;
+
+  /// No description provided for @qsoMapContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 QSO} other{{count} QSOs}}'**
+  String qsoMapContacts(int count);
+
+  /// No description provided for @qsoMapUnknownCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} stations lack locations and are excluded from distances and grids'**
+  String qsoMapUnknownCount(int count);
+
+  /// No description provided for @qsoMapWorldCount.
+  ///
+  /// In en, this message translates to:
+  /// **'World · {count, plural, =1{1 station} other{{count} stations}}'**
+  String qsoMapWorldCount(int count);
+
+  /// No description provided for @qsoMapVisibleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{view} · {visible} / {total} stations'**
+  String qsoMapVisibleCount(String view, int visible, int total);
+
+  /// No description provided for @qsoMapExpandCluster.
+  ///
+  /// In en, this message translates to:
+  /// **'Open region for {count} stations'**
+  String qsoMapExpandCluster(int count);
+
+  /// No description provided for @qsoMapStationAction.
+  ///
+  /// In en, this message translates to:
+  /// **'{call}, open {count} logs'**
+  String qsoMapStationAction(String call, int count);
+
+  /// No description provided for @qsoMapNewGrids.
+  ///
+  /// In en, this message translates to:
+  /// **'New +{count}'**
+  String qsoMapNewGrids(int count);
+
+  /// No description provided for @qsoMapRelatedLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching logs · {count}'**
+  String qsoMapRelatedLogs(int count);
+
+  /// No description provided for @qsoMapOriginSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Station location · {source} · {grid}'**
+  String qsoMapOriginSource(String source, String grid);
+
+  /// No description provided for @qsoMapDistanceLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance for the QSO on {time}'**
+  String qsoMapDistanceLog(String time);
+
+  /// No description provided for @qsoMapApproxDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'About {distance} km'**
+  String qsoMapApproxDistance(String distance);
+
+  /// No description provided for @qsoMapApply.
+  ///
+  /// In en, this message translates to:
+  /// **'View {count} QSOs'**
+  String qsoMapApply(int count);
+
+  /// No description provided for @qsoMapReportTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} QSOs · {first} first contacts · {grids} grids · {newGrids} new'**
+  String qsoMapReportTotals(int total, int first, int grids, int newGrids);
+
+  /// No description provided for @qsoMapEntityEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'DXCC · {count} recorded entities ({codes}) · {missing} QSOs lack a code'**
+  String qsoMapEntityEvidence(int count, String codes, int missing);
+
+  /// No description provided for @qsoMapRemoteGrids.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact grids · {grids}'**
+  String qsoMapRemoteGrids(String grids);
+
+  /// No description provided for @qsoMapHoursEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest local hours · {hours} ({zone}) · {count} QSOs'**
+  String qsoMapHoursEvidence(String hours, String zone, int count);
+
+  /// No description provided for @qsoMapCallList.
+  ///
+  /// In en, this message translates to:
+  /// **'Callsigns · {calls}'**
+  String qsoMapCallList(String calls);
+
   /// No description provided for @vrn76Title.
   ///
   /// In en, this message translates to:

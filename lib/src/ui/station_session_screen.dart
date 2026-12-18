@@ -724,7 +724,11 @@ class _StationProfileFormState extends State<_StationProfileForm> {
               const SizedBox(height: AppLayout.groupGap),
               TextFormField(
                 controller: _location,
-                decoration: InputDecoration(labelText: l10n.stationLocation),
+                decoration: InputDecoration(
+                  labelText: l10n.stationLocation,
+                  helperText: l10n.qsoMapStationLocationHint,
+                  helperMaxLines: 3,
+                ),
               ),
               const SizedBox(height: AppLayout.groupGap),
             ],

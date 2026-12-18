@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'qso_geography.dart';
+
 enum AppLocaleMode { system, zh, en }
 
 enum TranscriptionMode { streaming, afterQso, localAfterQso }
@@ -244,6 +246,7 @@ class QsoDraft {
     this.stationLocation,
     this.recordedAt,
     this.adifDetails,
+    this.mapDetails = const QsoMapDetails(),
     this.recordingRange,
   });
 
@@ -278,6 +281,7 @@ class QsoDraft {
   final String? stationLocation;
   final DateTime? recordedAt;
   final AdifDetails? adifDetails;
+  final QsoMapDetails mapDetails;
 
   /// A window into a shared original recording, in original audio coordinates.
   final RecordingRange? recordingRange;
@@ -391,6 +395,7 @@ class QsoDraft {
     bool clearAntenna = false,
     bool clearPower = false,
     AdifDetails? adifDetails,
+    QsoMapDetails? mapDetails,
     DateTime? recordedAt,
     RecordingRange? recordingRange,
     bool clearRecordingRange = false,
@@ -448,6 +453,7 @@ class QsoDraft {
       stationSessionId: stationSessionId,
       stationLocation: stationLocation,
       adifDetails: adifDetails ?? this.adifDetails,
+      mapDetails: mapDetails ?? this.mapDetails,
       recordedAt: recordedAt ?? this.recordedAt,
       recordingRange: clearRecordingRange
           ? null

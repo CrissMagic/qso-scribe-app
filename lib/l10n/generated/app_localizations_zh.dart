@@ -9,6 +9,275 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get qsoMapTitle => '通联地图';
+
+  @override
+  String get qsoMapReport => '通联报告 · 预览';
+
+  @override
+  String get qsoMapLoadFailed => '无法加载已确认日志。';
+
+  @override
+  String get qsoMapWorld => '世界';
+
+  @override
+  String get qsoMapRegion => '区域';
+
+  @override
+  String get qsoMapGrid => '网格';
+
+  @override
+  String get qsoMapEastAsia => '东亚';
+
+  @override
+  String get qsoMapLocated => '视野内的站点';
+
+  @override
+  String get qsoMapUnknown => '位置未知';
+
+  @override
+  String get qsoMapEmpty => '还没有通联足迹';
+
+  @override
+  String get qsoMapEmptyHint => '确认并保存 QSO 后，这里会画出通联足迹、距离和网格。';
+
+  @override
+  String get qsoMapNoResults => '没有符合筛选的通联';
+
+  @override
+  String get qsoMapNoResultsHint => '清除筛选可查看所有已确认通联。';
+
+  @override
+  String get qsoMapUnknownHint => '缺少对方位置的日志不参与距离和网格统计。';
+
+  @override
+  String get qsoMapUnknownAction => '查看未知位置';
+
+  @override
+  String get qsoMapBackToImport => '返回日志导入';
+
+  @override
+  String get qsoMapMissingOrigin => '计算距离需要该次 QSO 的架台位置。';
+
+  @override
+  String get qsoMapDistanceNote => '连线表示通联关系，距离按大圆计算。指标使用全部筛选结果。';
+
+  @override
+  String get qsoMapGridNote => 'Maidenhead 网格间隔为经度 2° × 纬度 1°。指标使用全部筛选结果。';
+
+  @override
+  String get qsoMapFarthest => '最远一台';
+
+  @override
+  String get qsoMapFirst => '首次联系';
+
+  @override
+  String get qsoMapFirstNote => '按已确认历史';
+
+  @override
+  String get qsoMapStationUnit => '台';
+
+  @override
+  String get qsoMapGridUnit => '个';
+
+  @override
+  String get qsoMapProgress => '网格进度';
+
+  @override
+  String get qsoMapLogLocation => '日志位置';
+
+  @override
+  String get qsoMapGridEstimate => '网格估算';
+
+  @override
+  String get qsoMapOutlineRetry => '重试加载离线地图';
+
+  @override
+  String get qsoMapFilters => '筛选通联';
+
+  @override
+  String get qsoMapFilterHint => '活动、时间、波段、模式和设备会同时更新地图与统计。';
+
+  @override
+  String get qsoMapActivity => '活动';
+
+  @override
+  String get qsoMapTime => '时间';
+
+  @override
+  String get qsoMapThisSession => '本次架台';
+
+  @override
+  String get qsoMapAllTime => '全部时间';
+
+  @override
+  String get qsoMapDates => '日期范围';
+
+  @override
+  String get qsoMapDone => '完成';
+
+  @override
+  String get qsoMapNewGrid => '新网格';
+
+  @override
+  String get qsoMapLogFields => '通联地图资料';
+
+  @override
+  String get qsoMapLocationHint =>
+      '可填 4、6 或 8 字符 Maidenhead 网格，或用逗号分隔的十进制纬度、经度。未知可留空。';
+
+  @override
+  String get qsoMapStationLocationHint => '地图支持 Maidenhead 网格或十进制纬度、经度。';
+
+  @override
+  String get qsoMapInvalidLocation => '请输入有效网格或纬度、经度。';
+
+  @override
+  String get qsoMapContactLocation => '对方位置';
+
+  @override
+  String get qsoMapOrigin => '架台位置';
+
+  @override
+  String get qsoMapOriginMarker => '架台';
+
+  @override
+  String get qsoMapDxccCode => 'DXCC 实体编号';
+
+  @override
+  String get qsoMapStationReport => '架台报告';
+
+  @override
+  String get qsoMapMonthReport => '月度报告';
+
+  @override
+  String get qsoMapYearReport => '年度报告';
+
+  @override
+  String get qsoMapReportHint => '月度和年度按设备当地时间统计，继续应用活动、波段、模式和设备筛选。';
+
+  @override
+  String get qsoMapCurrentFilter => '地图当前筛选';
+
+  @override
+  String get qsoMapSaveReport => '保存文件';
+
+  @override
+  String get qsoMapShare => '分享';
+
+  @override
+  String get qsoMapPrivacy => '分享前隐私预览';
+
+  @override
+  String get qsoMapHideCoordinates => '隐藏精确坐标';
+
+  @override
+  String get qsoMapFourGrid => '仅显示 4 字符网格';
+
+  @override
+  String get qsoMapShowCoordinates => '包含日志中记录的精确坐标';
+
+  @override
+  String get qsoMapHideCalls => '隐藏呼号';
+
+  @override
+  String get qsoMapConfirmed => '已确认 QSO';
+
+  @override
+  String get qsoMapBusiest => '最活跃时段';
+
+  @override
+  String get qsoMapReportSaved => '报告已保存。';
+
+  @override
+  String get qsoMapReportFailed => '未能完成报告操作。';
+
+  @override
+  String qsoMapContacts(int count) {
+    return '$count 次通联';
+  }
+
+  @override
+  String qsoMapUnknownCount(int count) {
+    return '$count 个站点位置未知，不计入距离与网格';
+  }
+
+  @override
+  String qsoMapWorldCount(int count) {
+    return '世界 · $count 个站点';
+  }
+
+  @override
+  String qsoMapVisibleCount(String view, int visible, int total) {
+    return '$view · $visible / $total 台';
+  }
+
+  @override
+  String qsoMapExpandCluster(int count) {
+    return '展开区域内 $count 个站点';
+  }
+
+  @override
+  String qsoMapStationAction(String call, int count) {
+    return '$call，查看 $count 条日志';
+  }
+
+  @override
+  String qsoMapNewGrids(int count) {
+    return '本次 +$count';
+  }
+
+  @override
+  String qsoMapRelatedLogs(int count) {
+    return '对应日志 · $count 次';
+  }
+
+  @override
+  String qsoMapOriginSource(String source, String grid) {
+    return '架台位置 · $source · $grid';
+  }
+
+  @override
+  String qsoMapDistanceLog(String time) {
+    return '距离对应 $time 的通联';
+  }
+
+  @override
+  String qsoMapApproxDistance(String distance) {
+    return '约 $distance km';
+  }
+
+  @override
+  String qsoMapApply(int count) {
+    return '查看 $count 次通联';
+  }
+
+  @override
+  String qsoMapReportTotals(int total, int first, int grids, int newGrids) {
+    return '$total 次通联 · $first 台首次联系 · $grids 个网格 · 新增 $newGrids';
+  }
+
+  @override
+  String qsoMapEntityEvidence(int count, String codes, int missing) {
+    return 'DXCC · 已记录 $count 个实体（$codes）· $missing 次通联缺少编号';
+  }
+
+  @override
+  String qsoMapRemoteGrids(String grids) {
+    return '对方网格 · $grids';
+  }
+
+  @override
+  String qsoMapHoursEvidence(String hours, String zone, int count) {
+    return '当地最活跃时段 · $hours（$zone）· $count 次通联';
+  }
+
+  @override
+  String qsoMapCallList(String calls) {
+    return '通联呼号 · $calls';
+  }
+
+  @override
   String get vrn76Title => 'VR-N76 蓝牙直收';
 
   @override

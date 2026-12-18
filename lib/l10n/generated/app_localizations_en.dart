@@ -9,6 +9,298 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get qsoMapTitle => 'QSO map';
+
+  @override
+  String get qsoMapReport => 'Report preview';
+
+  @override
+  String get qsoMapLoadFailed => 'Could not load confirmed logs.';
+
+  @override
+  String get qsoMapWorld => 'World';
+
+  @override
+  String get qsoMapRegion => 'Region';
+
+  @override
+  String get qsoMapGrid => 'Grid';
+
+  @override
+  String get qsoMapEastAsia => 'East Asia';
+
+  @override
+  String get qsoMapLocated => 'Stations in view';
+
+  @override
+  String get qsoMapUnknown => 'Unknown location';
+
+  @override
+  String get qsoMapEmpty => 'No contacts yet';
+
+  @override
+  String get qsoMapEmptyHint =>
+      'Confirm and save QSOs to see contacts, distances and grids here.';
+
+  @override
+  String get qsoMapNoResults => 'No matching contacts';
+
+  @override
+  String get qsoMapNoResultsHint =>
+      'Clear the filters to see contacts from all logs.';
+
+  @override
+  String get qsoMapUnknownHint =>
+      'Logs without a contact location are excluded from distances and grids.';
+
+  @override
+  String get qsoMapUnknownAction => 'View missing locations';
+
+  @override
+  String get qsoMapBackToImport => 'Import logs';
+
+  @override
+  String get qsoMapMissingOrigin =>
+      'Distances need the station location recorded with each QSO.';
+
+  @override
+  String get qsoMapDistanceNote =>
+      'Great-circle lines show contact relationships. Metrics use all matching logs.';
+
+  @override
+  String get qsoMapGridNote =>
+      'Maidenhead cells span 2° longitude × 1° latitude. Metrics use all matching logs.';
+
+  @override
+  String get qsoMapFarthest => 'Farthest';
+
+  @override
+  String get qsoMapFirst => 'First contacts';
+
+  @override
+  String get qsoMapFirstNote => 'First in confirmed logs';
+
+  @override
+  String get qsoMapStationUnit => 'stations';
+
+  @override
+  String get qsoMapGridUnit => 'grids';
+
+  @override
+  String get qsoMapProgress => 'Grid progress';
+
+  @override
+  String get qsoMapLogLocation => 'Logged location';
+
+  @override
+  String get qsoMapGridEstimate => 'Grid estimate';
+
+  @override
+  String get qsoMapOutlineRetry => 'Reload offline map';
+
+  @override
+  String get qsoMapFilters => 'Filter contacts';
+
+  @override
+  String get qsoMapFilterHint =>
+      'Activity, time, band, mode and rig update the map and statistics together.';
+
+  @override
+  String get qsoMapActivity => 'Activity';
+
+  @override
+  String get qsoMapTime => 'Time';
+
+  @override
+  String get qsoMapThisSession => 'Station session';
+
+  @override
+  String get qsoMapAllTime => 'All time';
+
+  @override
+  String get qsoMapDates => 'Date range';
+
+  @override
+  String get qsoMapDone => 'Done';
+
+  @override
+  String get qsoMapNewGrid => 'New grid';
+
+  @override
+  String get qsoMapLogFields => 'Map log details';
+
+  @override
+  String get qsoMapLocationHint =>
+      'Enter a 4-, 6- or 8-character Maidenhead grid, or decimal latitude and longitude separated by a comma. Leave unknown fields blank.';
+
+  @override
+  String get qsoMapStationLocationHint =>
+      'For the map, enter a Maidenhead grid or decimal latitude, longitude.';
+
+  @override
+  String get qsoMapInvalidLocation =>
+      'Enter a valid grid or latitude, longitude.';
+
+  @override
+  String get qsoMapContactLocation => 'Contact location';
+
+  @override
+  String get qsoMapOrigin => 'Station location';
+
+  @override
+  String get qsoMapOriginMarker => 'Station';
+
+  @override
+  String get qsoMapDxccCode => 'DXCC entity code';
+
+  @override
+  String get qsoMapStationReport => 'Station report';
+
+  @override
+  String get qsoMapMonthReport => 'Monthly report';
+
+  @override
+  String get qsoMapYearReport => 'Annual report';
+
+  @override
+  String get qsoMapReportHint =>
+      'Monthly and annual periods use device local time. Activity, band, mode and rig filters still apply.';
+
+  @override
+  String get qsoMapCurrentFilter => 'Current map selection';
+
+  @override
+  String get qsoMapSaveReport => 'Save file';
+
+  @override
+  String get qsoMapShare => 'Share';
+
+  @override
+  String get qsoMapPrivacy => 'Privacy preview';
+
+  @override
+  String get qsoMapHideCoordinates => 'Hide precise coordinates';
+
+  @override
+  String get qsoMapFourGrid => 'Four-character grids only';
+
+  @override
+  String get qsoMapShowCoordinates =>
+      'Include exact coordinates stored in the logs';
+
+  @override
+  String get qsoMapHideCalls => 'Hide callsigns';
+
+  @override
+  String get qsoMapConfirmed => 'Confirmed QSOs';
+
+  @override
+  String get qsoMapBusiest => 'Busiest hours';
+
+  @override
+  String get qsoMapReportSaved => 'Report saved.';
+
+  @override
+  String get qsoMapReportFailed => 'Could not complete the report action.';
+
+  @override
+  String qsoMapContacts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count QSOs',
+      one: '1 QSO',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String qsoMapUnknownCount(int count) {
+    return '$count stations lack locations and are excluded from distances and grids';
+  }
+
+  @override
+  String qsoMapWorldCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stations',
+      one: '1 station',
+    );
+    return 'World · $_temp0';
+  }
+
+  @override
+  String qsoMapVisibleCount(String view, int visible, int total) {
+    return '$view · $visible / $total stations';
+  }
+
+  @override
+  String qsoMapExpandCluster(int count) {
+    return 'Open region for $count stations';
+  }
+
+  @override
+  String qsoMapStationAction(String call, int count) {
+    return '$call, open $count logs';
+  }
+
+  @override
+  String qsoMapNewGrids(int count) {
+    return 'New +$count';
+  }
+
+  @override
+  String qsoMapRelatedLogs(int count) {
+    return 'Matching logs · $count';
+  }
+
+  @override
+  String qsoMapOriginSource(String source, String grid) {
+    return 'Station location · $source · $grid';
+  }
+
+  @override
+  String qsoMapDistanceLog(String time) {
+    return 'Distance for the QSO on $time';
+  }
+
+  @override
+  String qsoMapApproxDistance(String distance) {
+    return 'About $distance km';
+  }
+
+  @override
+  String qsoMapApply(int count) {
+    return 'View $count QSOs';
+  }
+
+  @override
+  String qsoMapReportTotals(int total, int first, int grids, int newGrids) {
+    return '$total QSOs · $first first contacts · $grids grids · $newGrids new';
+  }
+
+  @override
+  String qsoMapEntityEvidence(int count, String codes, int missing) {
+    return 'DXCC · $count recorded entities ($codes) · $missing QSOs lack a code';
+  }
+
+  @override
+  String qsoMapRemoteGrids(String grids) {
+    return 'Contact grids · $grids';
+  }
+
+  @override
+  String qsoMapHoursEvidence(String hours, String zone, int count) {
+    return 'Busiest local hours · $hours ($zone) · $count QSOs';
+  }
+
+  @override
+  String qsoMapCallList(String calls) {
+    return 'Callsigns · $calls';
+  }
+
+  @override
   String get vrn76Title => 'VR-N76 Bluetooth RX';
 
   @override

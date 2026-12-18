@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
@@ -10,7 +11,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -25,6 +26,8 @@ import '../domain/cloud_usage.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
 import '../domain/qso_radio.dart';
+import '../domain/qso_geography.dart';
+import '../domain/qso_map.dart';
 import '../domain/qrz_upload.dart';
 import '../services/cloud_meter.dart';
 import '../services/cloud_network.dart';
@@ -58,6 +61,10 @@ part 'station_session_screen.dart';
 part 'qso_cockpit.dart';
 part 'vrn76_controls.dart';
 part 'radio_display.dart';
+part 'qso_map_screen.dart';
+part 'qso_map_canvas.dart';
+part 'qso_map_panels.dart';
+part 'qso_map_report.dart';
 
 extension L10nX on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -253,6 +260,7 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
   final _openedTabs = {0};
+  bool _showQsoMap = false;
   bool _recordLocked = false;
   bool _startupUpdateCheckStarted = false;
   bool _showingBudget = false;
@@ -436,14 +444,30 @@ class _MainShellState extends ConsumerState<MainShell> {
       RecordScreen(
         onLockChanged: (value) => setState(() => _recordLocked = value),
       ),
-      _openedTabs.contains(1) ? const LogsScreen() : const SizedBox.shrink(),
+      _openedTabs.contains(1)
+          ? IndexedStack(
+              index: _showQsoMap ? 1 : 0,
+              children: [
+                LogsScreen(onOpenMap: () => setState(() => _showQsoMap = true)),
+                if (_showQsoMap)
+                  QsoMapScreen(
+                    onBack: () => setState(() => _showQsoMap = false),
+                  ),
+              ],
+            )
+          : const SizedBox.shrink(),
       _openedTabs.contains(2)
           ? const SettingsScreen()
           : const SizedBox.shrink(),
     ];
 
     return PopScope(
-      canPop: !locked,
+      canPop: !locked && !(_index == 1 && _showQsoMap),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !locked && _index == 1 && _showQsoMap) {
+          setState(() => _showQsoMap = false);
+        }
+      },
       child: Scaffold(
         body: IndexedStack(index: _index, children: pages),
         bottomNavigationBar: NavigationBar(
@@ -455,6 +479,7 @@ class _MainShellState extends ConsumerState<MainShell> {
               : (value) => setState(() {
                   _index = value;
                   _openedTabs.add(value);
+                  if (value == 1) _showQsoMap = false;
                 }),
           destinations: [
             NavigationDestination(
@@ -1396,7 +1421,9 @@ class _RecordControls extends ConsumerWidget {
 enum _FilterDimension { status, band, mode }
 
 class LogsScreen extends ConsumerStatefulWidget {
-  const LogsScreen({super.key});
+  const LogsScreen({super.key, this.onOpenMap});
+
+  final VoidCallback? onOpenMap;
 
   @override
   ConsumerState<LogsScreen> createState() => _LogsScreenState();
@@ -1474,6 +1501,21 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
       appBar: AppBar(
         title: Text(l10n.logs),
         actions: [
+          IconButton(
+            tooltip: l10n.qsoMapTitle,
+            onPressed:
+                widget.onOpenMap ??
+                () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => QsoMapScreen(
+                        onBack: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  );
+                },
+            icon: const Icon(Icons.map_outlined),
+          ),
           TextButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const ImportScreen()),
@@ -3761,6 +3803,7 @@ class QsoReviewScreen extends ConsumerStatefulWidget {
 class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   LogStatus get status => _baseDraft.status;
   late QsoDraft _baseDraft;
+  QsoMapDetails? _editedMapDetails;
   final Set<QsoFieldKey> _editedFields = {};
   final Set<QsoFieldKey> _reviewedFields = {};
   late final TextEditingController _callsignController;
@@ -3857,7 +3900,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 _baseDraft.recordingStatus == null &&
                 !(_rawTranscript?.trim().isNotEmpty ?? false)));
     final hasUnsavedEdits =
-        _editedFields.isNotEmpty || _reviewedFields.isNotEmpty;
+        _editedFields.isNotEmpty ||
+        _reviewedFields.isNotEmpty ||
+        _editedMapDetails != null;
     final frequencyError = _frequencyErrorText(_frequencyController.text, l10n);
     final callsignError = _manualCallsignError(l10n);
     final canConfirm =
@@ -4251,6 +4296,27 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   sourceText: _baseDraft.qth?.sourceText,
                   onReviewed: () => _markFieldReviewed(QsoFieldKey.qth),
                   onChanged: (_) => _markFieldEdited(QsoFieldKey.qth),
+                ),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final details = await showDialog<QsoMapDetails>(
+                            context: context,
+                            builder: (_) => _MapDetailsDialog(
+                              details: current.mapDetails,
+                              stationLocation: current.stationLocation,
+                            ),
+                          );
+                          if (mounted && details != null) {
+                            setState(() => _editedMapDetails = details);
+                          }
+                        },
+                  icon: const Icon(Icons.location_on_outlined),
+                  label: Text(l10n.qsoMapLogFields),
                 ),
               ),
             ],
@@ -4764,6 +4830,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       manualEntry: draft.manualEntry,
       stationSessionId: draft.stationSessionId,
       stationLocation: draft.stationLocation,
+      mapDetails: _editedMapDetails ?? draft.mapDetails,
       recordedAt: draft.recordedAt,
       adifDetails: adif == null
           ? null
