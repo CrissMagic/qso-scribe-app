@@ -45,6 +45,8 @@ import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_control.dart'
     show Vrn76Channel, RadioTemplate, Vrn76Reading;
 import '../services/vrn76/vrn76_receiver.dart';
+import '../services/vrn76/vrn76_counterparty.dart';
+import '../domain/qso_spoken_values.dart' show callsignIdentities;
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
 import '../state/station_session_state.dart';

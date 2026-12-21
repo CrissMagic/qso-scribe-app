@@ -4,6 +4,52 @@ import 'package:qso_scribe_app/src/services/vrn76/vrn76_counterparty.dart';
 
 void main() {
   test(
+    'partial equipment is reversible and stable antenna details accumulate',
+    () {
+      final turns = [
+        _heard('我在深圳南山，用 FT-65'),
+        _heard('天线是原装短天线，给你五九'),
+        _heard('天线长度约 20 厘米'),
+        _heard('更正，手台是八重洲 FT-七零D', finalText: false),
+      ];
+      QsoDraft read({bool preview = false}) => applyVrn76Counterparty(
+        _draft,
+        turns,
+        ignoredCallsigns: {},
+        includePartial: preview,
+      );
+      expect(read().rig?.value, 'FT-65');
+      expect(read(preview: true).rig?.value, '八重洲 FT-70D');
+      expect(read().antenna?.value, '原装短天线 · 天线长度约 20 厘米');
+      expect(read().receivedRst.value, '59');
+    },
+  );
+
+  test(
+    'microphone rejects unattributed equipment, repetitions and self turns',
+    () {
+      final result = applyVrn76Counterparty(
+        _draft,
+        [
+          _heard('我用 VR-N76'),
+          _heard('我是 BH4ABC，我在深圳南山，用八重洲 FT-六五'),
+          _heard('天线是 Diamond SRH77CA，给你五九', speaker: TranscriptSpeaker.other),
+          _heard('你说用 UV-5R，天线是室外天线', speaker: TranscriptSpeaker.other),
+          _heard('My rig is IC-705.', speaker: TranscriptSpeaker.self),
+          _heard('同频插话，我是 K1NEW，我用 IC-7300'),
+          _heard('天线是长线天线'),
+        ],
+        receiveOnly: false,
+        ignoredCallsigns: {'BH4OWN'},
+      );
+      expect(result.callsign.value, 'BH4ABC');
+      expect(result.rig?.value, '八重洲 FT-65');
+      expect(result.antenna?.value, 'Diamond SRH77CA');
+      expect(result.receivedRst.value, '59');
+    },
+  );
+
+  test(
     'directed report is received, multiple turns retain the same station',
     () {
       final draft = applyVrn76Counterparty(
@@ -79,12 +125,11 @@ void main() {
   });
 }
 
-TranscriptSegment _heard(String text, {bool finalText = true}) =>
-    TranscriptSegment(
-      text: text,
-      isFinal: finalText,
-      speaker: TranscriptSpeaker.unknown,
-    );
+TranscriptSegment _heard(
+  String text, {
+  bool finalText = true,
+  TranscriptSpeaker speaker = TranscriptSpeaker.unknown,
+}) => TranscriptSegment(text: text, isFinal: finalText, speaker: speaker);
 
 const _draft = QsoDraft(
   callsign: QsoField(value: ''),

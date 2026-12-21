@@ -1168,7 +1168,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         ref.read(vrn76ReceiverProvider).countAsrFrame();
       }
     } catch (error) {
-      _handleStreamingError(error);
+      if (identical(_streamingProvider, provider)) _handleStreamingError(error);
     }
   }
 
@@ -1397,7 +1397,6 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
     return segment.copyWith(
       id: id,
-      speaker: TranscriptSpeaker.unknown,
       duration: duration,
       startOffset: segment.startOffset ?? startOffset,
       endOffset: segment.endOffset ?? endOffset,
@@ -1472,12 +1471,10 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
           clearNotes: trimmed.isEmpty,
         ),
         QsoFieldKey.rig => draft.copyWith(
-          rig: editedOptional(draft.rig),
-          clearRig: trimmed.isEmpty,
+          rig: edited(draft.rig ?? const QsoField(value: '')),
         ),
         QsoFieldKey.antenna => draft.copyWith(
-          antenna: editedOptional(draft.antenna),
-          clearAntenna: trimmed.isEmpty,
+          antenna: edited(draft.antenna ?? const QsoField(value: '')),
         ),
         QsoFieldKey.power => draft.copyWith(
           power: editedOptional(draft.power),

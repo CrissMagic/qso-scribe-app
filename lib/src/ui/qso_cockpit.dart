@@ -243,23 +243,33 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         builder: (context) {
           final style = ref.watch(_styleProvider).value;
           final simulated = style?.simulated == true;
-          final hidden = radioSelected || simulated
-              ? ref.watch(_vrn76DisplayProvider).value ?? const <String>{}
-              : const <String>{};
+          final hidden =
+              ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
           final readings = _vrn76ReadingLabels(l10n).keys
               .where((key) => key != 'connection' && !hidden.contains(key))
               .length;
-          final peer = capturing ? draft : records.lastOrNull;
+          final savedPeer = capturing ? draft : records.lastOrNull;
+          final segments =
+              capture?.transcriptSegments ?? const <TranscriptSegment>[];
+          final peer = draft != null && segments.any((item) => item.hasText)
+              ? applyVrn76Counterparty(
+                  draft,
+                  segments,
+                  ignoredCallsigns: callsignIdentities(
+                    ref.watch(callsignProvider),
+                  ),
+                  receiveOnly: draft.vrn76Audio,
+                  includePartial: true,
+                )
+              : savedPeer;
           final fields = _vrn76PeerFields(
             peer,
-          ).entries.where((item) => !hidden.contains(item.key)).toList();
-          final showPeer =
-              !radioSelected ||
-              fields.any(
-                    (item) => item.value?.value.trim().isNotEmpty == true,
-                  ) &&
-                  (mode == TranscriptionMode.streaming ||
-                      peer?.rawTranscript != null);
+          ).keys.where((key) => !hidden.contains(key)).length;
+          final showContact =
+              fields > 0 &&
+              (capturing && mode == TranscriptionMode.streaming ||
+                  savedPeer?.rawTranscript?.trim().isNotEmpty == true);
+          final showPeer = showContact || !radioSelected;
           final showCurrent =
               !radioSelected ||
               readings > 0 ||
@@ -268,7 +278,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
               radio.audioCode != null ||
               recorder.errorMessage != null;
           final leftFlex = radioSelected ? 20 + readings : 24;
-          final rightFlex = radioSelected ? 20 + fields.length * 2 : 28;
+          final rightFlex = showContact ? 26 + fields : 28;
           final current = radioSelected
               ? Card(
                   child: SingleChildScrollView(
@@ -310,6 +320,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                   label: segmentLabel,
                   recorderStatus: recorderStatus,
                   draft: draft,
+                  showsContact: showContact,
                   parameters:
                       onAir?.parameters ??
                       active?.parameters ??
@@ -346,9 +357,9 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             elapsed: recorder.elapsed,
             station: station,
             clock: ref.read(recordingClockProvider),
-            compact: radioSelected,
+            compact: radioSelected || showContact,
           );
-          final right = radioSelected
+          final right = showContact
               ? Card(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(10),
@@ -380,13 +391,23 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                           Expanded(
                             child: radioSelected
                                 ? overview
-                                : Text(
-                                    l10n.cockpitTitle,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.appSectionTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                : Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          l10n.cockpitTitle,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.appSectionTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (showContact) ...[
+                                        const SizedBox(width: 8),
+                                        Expanded(child: overview),
+                                      ],
+                                    ],
                                   ),
                           ),
                           _Vrn76Action(
@@ -608,6 +629,7 @@ class _CockpitCurrent extends StatelessWidget {
     required this.label,
     required this.recorderStatus,
     this.draft,
+    required this.showsContact,
     required this.parameters,
     this.status,
   });
@@ -616,6 +638,7 @@ class _CockpitCurrent extends StatelessWidget {
   final String label;
   final String recorderStatus;
   final QsoDraft? draft;
+  final bool showsContact;
   final StationParameters parameters;
   final String? status;
 
@@ -658,14 +681,15 @@ class _CockpitCurrent extends StatelessWidget {
                 ],
               ],
             ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                value(draft?.callsign.value),
-                style: theme.textTheme.appPageTitle.appMonospace,
+            if (!showsContact)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  value(draft?.callsign.value),
+                  style: theme.textTheme.appPageTitle.appMonospace,
+                ),
               ),
-            ),
             if (simulated != null) ...[
               if (!simulated!.contains('frequency'))
                 _RadioScreen(
@@ -698,20 +722,21 @@ class _CockpitCurrent extends StatelessWidget {
               const _CockpitInput(),
             if (status != null) _CockpitWarning(status!),
             const SizedBox(height: 4),
-            Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              children: [
-                Text(
-                  '${l10n.sentRst} ${value(draft?.sentRst.value)}',
-                  style: theme.textTheme.appSupporting,
-                ),
-                Text(
-                  '${l10n.receivedRst} ${value(draft?.receivedRst.value)}',
-                  style: theme.textTheme.appSupporting,
-                ),
-              ],
-            ),
+            if (!showsContact)
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    '${l10n.sentRst} ${value(draft?.sentRst.value)}',
+                    style: theme.textTheme.appSupporting,
+                  ),
+                  Text(
+                    '${l10n.receivedRst} ${value(draft?.receivedRst.value)}',
+                    style: theme.textTheme.appSupporting,
+                  ),
+                ],
+              ),
             if (parameters.name.isNotEmpty)
               Text(
                 parameters.name,
@@ -1314,6 +1339,15 @@ class _CockpitArchive extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppLayout.gutter),
           children: [
+            if (_vrn76PeerFields(
+              current,
+            ).values.any((field) => field?.value.trim().isNotEmpty == true))
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: _Vrn76Peer(draft: current),
+                ),
+              ),
             if (current.transcriptSegments.isEmpty)
               Text(current.rawTranscript ?? l10n.noRawTranscript),
             for (final segment in current.transcriptSegments)

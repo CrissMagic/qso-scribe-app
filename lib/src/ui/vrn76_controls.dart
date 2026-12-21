@@ -845,49 +845,52 @@ class _Vrn76Peer extends ConsumerWidget {
     final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
     final labels = _vrn76PeerLabels(l10n);
     final fields = _vrn76PeerFields(draft);
-    Widget field(String key, {IconData? icon, bool report = false}) {
+    Widget field(String key, {bool report = false}) {
       final field = fields[key];
       final label = labels[key]!;
       final value = field?.value.isNotEmpty == true ? field!.value : '—';
       final conflict =
           (field?.confidence ?? 1) < 0.5 && field?.sourceText != null;
       return Tooltip(
-        message: '$label · $value',
+        message: [
+          '$label · $value',
+          if (conflict) l10n.vrn76Conflict,
+          if (field?.sourceText case final source?) source,
+        ].join('\n'),
         excludeFromSemantics: true,
         child: Row(
           spacing: 5,
           children: [
-            if (icon != null)
-              Icon(
-                icon,
-                semanticLabel: label,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            if (!report && key != 'callsign')
+              Text(label, style: theme.textTheme.appSupporting),
             Expanded(
-              child: FittedBox(
-                alignment: AlignmentDirectional.centerStart,
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  spacing: 5,
-                  children: [
-                    if (report)
-                      Text(label, style: theme.textTheme.appSupporting),
-                    Text(
+              child: report
+                  ? FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        spacing: 4,
+                        children: [
+                          Text(label, style: theme.textTheme.appSupporting),
+                          Text(
+                            value,
+                            style: theme.textTheme.appMetricValue.appTabular,
+                          ),
+                        ],
+                      ),
+                    )
+                  : Text(
                       value,
+                      maxLines: key == 'antenna' ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
                       style: key == 'callsign'
-                          ? theme.textTheme.appPageTitle.appMonospace
-                          : report
-                          ? theme.textTheme.appMetricValue.appTabular
+                          ? theme.textTheme.appMetricValue.appMonospace
                           : theme.textTheme.appCompactTitle,
                     ),
-                  ],
-                ),
-              ),
             ),
             if (conflict)
               Tooltip(
-                message: l10n.vrn76Conflict,
+                message: '${l10n.vrn76Conflict}\n${field!.sourceText}',
                 child: Icon(
                   Icons.help_outline,
                   size: 18,
@@ -900,7 +903,7 @@ class _Vrn76Peer extends ConsumerWidget {
     }
 
     return Column(
-      spacing: 6,
+      spacing: 4,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.vrn76Counterparty, style: theme.textTheme.appSupporting),
@@ -914,14 +917,8 @@ class _Vrn76Peer extends ConsumerWidget {
                   Expanded(child: field(key, report: true)),
             ],
           ),
-        for (final entry in const {
-          'qth': Icons.place_outlined,
-          'rig': Icons.radio,
-          'antenna': Icons.cell_tower,
-        }.entries)
-          if (!hidden.contains(entry.key) &&
-              fields[entry.key]?.value.isNotEmpty == true)
-            field(entry.key, icon: entry.value),
+        for (final key in ['qth', 'rig', 'antenna'])
+          if (!hidden.contains(key)) field(key),
       ],
     );
   }

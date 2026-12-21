@@ -8,6 +8,8 @@ import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/domain/service_contracts.dart';
+import 'package:qso_scribe_app/src/services/station_realtime_capture.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
@@ -16,6 +18,74 @@ import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets(
+    'Chinese cockpit updates its equipment rows from subtitle events',
+    (tester) async {
+      _viewport(tester, const Size(844, 360));
+      final started = DateTime.utc(2026);
+      final recorder = RecordingSessionNotifier();
+      final source = _CockpitSpeech();
+      final live = _TestCapture(
+        _draft(started).copyWith(
+          sentRst: const QsoField(value: '57'),
+          receivedRst: const QsoField(value: ''),
+        ),
+      );
+      final scope = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(_DisplaySettings()),
+          recordingSessionProvider.overrideWith(() => recorder),
+          qsoCaptureProvider.overrideWith(() => live),
+        ],
+      );
+      addTearDown(scope.dispose);
+      recorder.buildForTest(scope, started);
+      await tester.pumpWidget(
+        _fixture(
+          scope,
+          const QsoCockpit(mode: TranscriptionMode.streaming),
+          locale: const Locale('zh'),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      late final StationRealtimeCapture transport;
+      transport = StationRealtimeCapture(
+        resolve: () async => source,
+        onChange: () => live.showLive(transport.visible),
+        onStable: (_) {},
+      );
+      await tester.pump();
+      source.sentence('我在深圳南山，用 FT-65', id: '1');
+      await tester.pump();
+      final rig = find.text('FT-65').hitTestable();
+      expect(rig, findsOneWidget);
+      final rigPosition = tester.getTopLeft(rig);
+      expect(rigPosition.dx, greaterThan(550));
+      expect(find.text('深圳南山'), findsOneWidget);
+
+      source.sentence('天线是原装短天线，给你五九', id: '2', isFinal: false);
+      await tester.pump();
+      expect(find.text('原装短天线').hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(rig), rigPosition);
+      expect(find.text('59').hitTestable(), findsOneWidget);
+      expect(transport.stable, hasLength(1));
+
+      source.sentence('天线是原装短天线，给你五九', id: '2');
+      source.sentence('更正，我用八重洲 FT-七零D', id: '3');
+      source.sentence('同频插话，这里是 K1NEW，我用 IC-7300', id: '4');
+      await tester.pump();
+      expect(find.text('八重洲 FT-70D').hitTestable(), findsOneWidget);
+      expect(find.text('IC-7300'), findsNothing);
+      expect(find.text('59').hitTestable(), findsOneWidget);
+      await tester.runAsync(transport.finish);
+      live.freshSegment();
+      await tester.pump();
+      expect(find.text('八重洲 FT-70D'), findsNothing);
+      expect(find.text('原装短天线'), findsNothing);
+    },
+  );
+
   testWidgets('radio cockpit shows the reason for a local realtime fallback', (
     tester,
   ) async {
@@ -922,6 +992,10 @@ class _TestCapture extends QsoCaptureNotifier {
 
   void finalizeSentence() => state = AsyncData(_state(true));
 
+  void showLive(List<TranscriptSegment> segments) => state = AsyncData(
+    state.requireValue.copyWith(transcriptSegments: segments),
+  );
+
   void connection(LiveRecognitionStatus status) =>
       state = AsyncData(state.requireValue.copyWith(recognitionStatus: status));
 
@@ -970,4 +1044,29 @@ class _TestCapture extends QsoCaptureNotifier {
       ),
     ],
   );
+}
+
+class _CockpitSpeech implements SpeechTranscriptionProvider {
+  final _events = StreamController<TranscriptSegment>.broadcast(sync: true);
+
+  @override
+  Stream<TranscriptSegment> get transcriptEvents => _events.stream;
+  @override
+  Future<void> startSession() async {}
+  @override
+  Future<void> sendAudioFrame(AudioFrame frame) async {}
+  @override
+  Future<void> stop() async {
+    unawaited(_events.close());
+  }
+
+  void sentence(String text, {required String id, bool isFinal = true}) =>
+      _events.add(
+        TranscriptSegment(
+          id: id,
+          speaker: TranscriptSpeaker.other,
+          text: text,
+          isFinal: isFinal,
+        ),
+      );
 }
