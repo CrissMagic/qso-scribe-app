@@ -3374,6 +3374,96 @@ abstract class AppLocalizations {
   /// **'Filters'**
   String get filterSummary;
 
+  /// No description provided for @reviewUnsavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your edits before leaving?'**
+  String get reviewUnsavedTitle;
+
+  /// No description provided for @recordingOpenAppPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app permissions'**
+  String get recordingOpenAppPermissions;
+
+  /// No description provided for @cockpitCounterpartyPower.
+  ///
+  /// In en, this message translates to:
+  /// **'TX power'**
+  String get cockpitCounterpartyPower;
+
+  /// No description provided for @reviewKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get reviewKeepEditing;
+
+  /// No description provided for @reviewDiscardEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard edits'**
+  String get reviewDiscardEdits;
+
+  /// No description provided for @reviewChooseDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date and time'**
+  String get reviewChooseDateTime;
+
+  /// No description provided for @reviewFillField.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a value to review this field'**
+  String get reviewFillField;
+
+  /// No description provided for @exportConfirmedPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed, awaiting export'**
+  String get exportConfirmedPending;
+
+  /// No description provided for @exportHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load export history.'**
+  String get exportHistoryLoadFailed;
+
+  /// No description provided for @exportWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the export. Try again.'**
+  String get exportWriteFailed;
+
+  /// No description provided for @exportFileNameUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier export'**
+  String get exportFileNameUnavailable;
+
+  /// No description provided for @exportOpenFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open exported file'**
+  String get exportOpenFile;
+
+  /// No description provided for @exportOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The exported file could not be opened.'**
+  String get exportOpenFailed;
+
+  /// No description provided for @exportHistoryWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {fileName}. The export history could not be updated.'**
+  String exportHistoryWriteFailed(String fileName);
+
+  /// No description provided for @exportBandFromFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Band derived from frequency'**
+  String get exportBandFromFrequency;
+
   /// No description provided for @generatedLog.
   ///
   /// In en, this message translates to:
@@ -5433,7 +5523,7 @@ abstract class AppLocalizations {
   /// No description provided for @localAsrRecordHelp.
   ///
   /// In en, this message translates to:
-  /// **'Open a saved recording and choose Transcribe on device. This mode works after recording.'**
+  /// **'With the model installed, recordings are transcribed on this device after saving. Open the saved recording to retry.'**
   String get localAsrRecordHelp;
 
   /// No description provided for @localAsrRequirements.

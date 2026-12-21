@@ -24,6 +24,15 @@ class _LocalSpeech extends LocalSpeechService {
   Completer<List<TranscriptSegment>>? response;
 
   @override
+  bool get isAndroid => true;
+
+  @override
+  Future<Map<String, Object?>> modelStatus() async => {
+    'installed': true,
+    'supported': true,
+  };
+
+  @override
   Future<List<TranscriptSegment>> transcribe(String path) async {
     paths.add(path);
     if (!started.isCompleted) started.complete();
@@ -66,6 +75,65 @@ void main() {
     status: path == 'second.wav' ? LogStatus.failed : LogStatus.needsReview,
     audioPath: path,
     recordingStatus: state,
+  );
+
+  test(
+    'selected local mode imports a WAV directly into review without cloud',
+    () async {
+      final source = File(p.join(directory.path, 'incoming.wav'));
+      await source.writeAsBytes([
+        ...wavHeader(dataLength: 4, sampleRate: 16000, channels: 1),
+        0,
+        0,
+        1,
+        0,
+      ]);
+      final speech = _LocalSpeech()
+        ..response = (Completer<List<TranscriptSegment>>()
+          ..complete([
+            const TranscriptSegment(
+              text: 'CQ from N0TEST',
+              speaker: TranscriptSpeaker.unknown,
+              isFinal: true,
+            ),
+          ]));
+      final artifacts = QsoArtifactService(
+        appDirectoryProvider: () async => directory,
+      );
+      final scope = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          localSpeechServiceProvider.overrideWithValue(speech),
+          qsoArtifactServiceProvider.overrideWithValue(artifacts),
+          qsoIntakeServiceProvider.overrideWithValue(
+            QsoIntakeService(
+              createDraftFromAudio:
+                  ({required audioPath, qsoStartedAt}) async =>
+                      throw StateError('cloud accessed'),
+              createDraftFromText: (_, {dateTime, audioPath}) async =>
+                  throw StateError('cloud accessed'),
+              loadSettings: () async => const AppSettings.defaults(),
+              artifactService: artifacts,
+            ),
+          ),
+        ],
+      );
+      addTearDown(scope.dispose);
+      await scope
+          .read(appSettingsProvider.notifier)
+          .setTranscriptionMode(TranscriptionMode.localAfterQso);
+      await scope.read(importJobsProvider.future);
+      final jobs = scope.read(importJobsProvider.notifier);
+      expect(await jobs.shouldUseLocalAudioImport(source.path), isTrue);
+      final imported = await jobs.prepareAudioImport(source.path, local: true);
+      expect(imported.draft.status, LogStatus.needsReview);
+      expect(imported.draft.rawTranscript, 'CQ from N0TEST');
+      expect(imported.draft.locallyTranscribed, isTrue);
+      expect(await File(imported.draft.audioPath!).exists(), isTrue);
+      expect(await source.exists(), isTrue);
+      expect(await repository.listQsos(), isEmpty);
+      expect(speech.paths, [imported.draft.audioPath]);
+    },
   );
 
   test(

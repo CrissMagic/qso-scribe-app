@@ -6,13 +6,13 @@ RegExp _pattern(String pattern) => RegExp(pattern, caseSensitive: false);
 const _digits = '0-9零〇洞一幺二两三四五六七八九拐勾';
 final _model = _pattern(
   r'^(?:(八重洲|艾可慕|艾可姆|建伍|泉盛|宝锋|宝峰|威诺|摩托罗拉|Yaesu|Icom|Kenwood|Quansheng|Baofeng|Motorola)\s*)?'
-  r'([a-z]{1,10})([ -]?)(['
+  r'([a-z]{1,10}(?:-[a-z]{1,6})?)([ -]?)(['
   '$_digits'
   r'](?:[ -]?['
   '$_digits'
   r']){0,6})([a-z]{0,4}(?:[-/][a-z0-9]+)?)(?=$|[\s手电台机型款])',
 );
-final _turnBreak = RegExp(r'[，,。！？；;!?\n]+|\.(?=\s|$)');
+final _turnBreak = RegExp(r'[，,。！；;!\n]+|\.(?=\s|$)|(?<=[?？])');
 final _interruption = _pattern(
   r'^(?:[\[【]?(?:同频插话|有人插话|插话|第三[台站方]|另一[台站]|third station|another station)|break break\b|CQ\b|QRZ\b)',
 );
@@ -26,13 +26,32 @@ final _correction = _pattern(
   r'^(?:我(?:刚才)?说错了|说错了|更正|纠正|correction\b|I meant\b)\s*[:：]?\s*',
 );
 final _antennaParameter = _pattern(
-  r'^(?:(?:天线(?:长度|增益|高度)?|长度|增益|架高)(?:是|为)?\s*约?\s*|约|(?:antenna (?:length|gain|height)(?: is)?|length(?: is)?|gain(?: is)?|height(?: is)?|about)\s+)?\d+(?:\.\d+)?\s*(?:米|厘米|英尺|m|cm|ft|dBi|dBd)(?:\s*(?:长|高|long|high))?$',
+  r'^(?:(?:天线(?:长度|增益|高度)?|长度|增益|架高)(?:是|为)?\s*约?\s*|(?:antenna (?:length|gain|height)(?: is)?|length(?: is)?|gain(?: is)?|height(?: is)?)\s+)\d+(?:\.\d+)?\s*(?:米|厘米|英尺|m|cm|ft|dBi|dBd)(?:\s*(?:长|高|long|high))?$',
 );
 final _callIntroduction = _pattern(
   r'^(?:(.+?)\s+)?(?:我的呼号(?:是|为)?|这里是|我是|本台是|this is\b|my call(?:sign)? is\b)\s*(.+)',
 );
 final _invalidAntenna = _pattern(
   r'^(?:什么|哪[个种]|不知道|没有听清|不确定|what|which|unknown|not sure)|(?:吗|么)$',
+);
+final _transmitPower = _pattern(
+  r"^(?:(?:我(?:现在|这边)?(?:正)?(?:用|开|打|发射)|(?:我的)?(?:实际)?发射功率|我(?:现在|这边)?的功率)\s*(?:是|为|用|设在)?\s*|(?:my (?:transmit |output )?power is|(?:I am|I'm) (?:running|transmitting at|using)|I (?:run|transmit at|use))\s+)(.+)$",
+);
+final _powerChange = _pattern(
+  r"^(?:现在(?:改成|改为|调到|降到|升到)|改(?:成|为)|(?:now )?(?:I've |I )?(?:changed|switched|dropped|raised) (?:it )?to)\s*(.+)$",
+);
+final _powerValue = _pattern(
+  r'^(.+?)\s*(毫瓦|千瓦|瓦(?:特)?|milliwatts?|kilowatts?|watts?|mW|kW|W)\s*(?:了|发射|output|on transmit)?$',
+);
+final _numericPower = _pattern(r'^\d+(?:\.\d+)?$');
+final _spokenPowerDigits = _pattern(
+  r'^(?:['
+  '$_digits'
+  r'十百千 ]+|[a-z]+(?:\s+[a-z]+)*)$',
+);
+final _spokenDecimal = _pattern(r'\s*(?:点|\bpoint\b)\s*');
+final _excludedPower = _pattern(
+  r'(?:额定|最大|最高|耐受|承受|峰值|天线|要不要|可以|能到|能用|如果|\b(?:rated|rating|max(?:imum)?|peak|antenna|could|can|would|up to)\b)',
 );
 
 final _fields = <QsoFieldKey, RegExp>{
@@ -59,6 +78,13 @@ QsoDraft applyVrn76Counterparty(
   QsoDraft draft,
   Iterable<TranscriptSegment> segments, {
   required Set<String> ignoredCallsigns,
+}) =>
+    readCounterparty(draft, segments, ignoredCallsigns: ignoredCallsigns).draft;
+
+({QsoDraft draft, QsoField<String>? transmitPower}) readCounterparty(
+  QsoDraft draft,
+  Iterable<TranscriptSegment> segments, {
+  required Set<String> ignoredCallsigns,
   bool receiveOnly = true,
   bool includePartial = false,
 }) {
@@ -73,6 +99,7 @@ QsoDraft applyVrn76Counterparty(
     var correction = false;
     for (final raw in segment.text.split(_turnBreak)) {
       var clause = raw.trim();
+      if (clause.endsWith('?') || clause.endsWith('？')) continue;
       if (_interruption.hasMatch(clause) || _ownRadio.hasMatch(clause)) {
         blocked = true;
         break;
@@ -126,6 +153,29 @@ QsoDraft applyVrn76Counterparty(
         clause = cue.group(2)!.substring(call.$2).trim();
       }
       if (blocked || (!receiveOnly && !attributed)) continue;
+      final previousPower = values[QsoFieldKey.power];
+      final changedPower = previousPower == null
+          ? null
+          : _powerChange.firstMatch(clause);
+      final reportedPower = _transmitPower.firstMatch(clause);
+      final powerText =
+          changedPower?.group(1) ??
+          reportedPower?.group(1) ??
+          (correction && previousPower != null ? clause : null);
+      if (powerText != null && !_excludedPower.hasMatch(clause)) {
+        final power = _readPower(powerText);
+        if (power != null) {
+          _record(
+            values,
+            QsoFieldKey.power,
+            power,
+            segment.text,
+            correction || changedPower != null,
+          );
+          correction = false;
+          continue;
+        }
+      }
       final antenna = values[QsoFieldKey.antenna];
       if (antenna != null && _antennaParameter.hasMatch(clause)) {
         if (!antenna.value.split(' · ').contains(clause)) {
@@ -176,26 +226,29 @@ QsoDraft applyVrn76Counterparty(
   final qth = field(QsoFieldKey.qth, draft.qth, keepOnMicrophone: true);
   final rig = field(QsoFieldKey.rig, draft.rig);
   final antenna = field(QsoFieldKey.antenna, draft.antenna);
-  return draft.copyWith(
-    callsign:
-        field(QsoFieldKey.callsign, draft.callsign, keepOnMicrophone: true) ??
-        blank,
-    qth: qth,
-    clearQth: qth == null,
-    rig: rig,
-    clearRig: rig == null,
-    antenna: antenna,
-    clearAntenna: antenna == null,
-    sentRst:
-        field(QsoFieldKey.sentRst, draft.sentRst, keepOnMicrophone: true) ??
-        blank,
-    receivedRst:
-        field(
-          QsoFieldKey.receivedRst,
-          draft.receivedRst,
-          keepOnMicrophone: true,
-        ) ??
-        blank,
+  return (
+    draft: draft.copyWith(
+      callsign:
+          field(QsoFieldKey.callsign, draft.callsign, keepOnMicrophone: true) ??
+          blank,
+      qth: qth,
+      clearQth: qth == null,
+      rig: rig,
+      clearRig: rig == null,
+      antenna: antenna,
+      clearAntenna: antenna == null,
+      sentRst:
+          field(QsoFieldKey.sentRst, draft.sentRst, keepOnMicrophone: true) ??
+          blank,
+      receivedRst:
+          field(
+            QsoFieldKey.receivedRst,
+            draft.receivedRst,
+            keepOnMicrophone: true,
+          ) ??
+          blank,
+    ),
+    transmitPower: values[QsoFieldKey.power],
   );
 }
 
@@ -210,7 +263,41 @@ String? _radioModel(String raw) {
   final separator = match.group(3)!.isEmpty ? '' : '-';
   final model =
       '${match.group(2)!.toUpperCase()}$separator$digits${match.group(5)!.toUpperCase()}';
-  return [if (match.group(1) case final brand?) brand, model].join(' ');
+  return [?match.group(1), model].join(' ');
+}
+
+String? _readPower(String raw) {
+  final match = _powerValue.firstMatch(raw.trim());
+  if (match == null) return null;
+  final number = match.group(1)!.trim();
+  String? amount;
+  if (_numericPower.hasMatch(number)) {
+    amount = number;
+  } else {
+    final parts = number.split(_spokenDecimal);
+    if (parts.length > 2 || !parts.every(_spokenPowerDigits.hasMatch)) {
+      return null;
+    }
+    final digits = parts.map(readRadioNumber).toList();
+    if (!digits.contains(null)) amount = digits.join('.');
+  }
+  if (amount == null || double.parse(amount) <= 0) return null;
+  final unit = switch (match.group(2)!.toLowerCase()) {
+    '毫瓦' || 'mw' || 'milliwatt' || 'milliwatts' => 'mW',
+    '千瓦' || 'kw' || 'kilowatt' || 'kilowatts' => 'kW',
+    _ => 'W',
+  };
+  return '$amount $unit';
+}
+
+double _powerInWatts(String power) {
+  final parts = power.split(' ');
+  final amount = double.parse(parts.first);
+  return switch (parts.last) {
+    'mW' => amount / 1000,
+    'kW' => amount * 1000,
+    _ => amount,
+  };
 }
 
 void _record(
@@ -227,7 +314,9 @@ void _record(
       confidence: 0.7,
       sourceText: _joinEvidence(correction ? before?.sourceText : null, source),
     );
-  } else if (before.value.toLowerCase() != value.toLowerCase()) {
+  } else if (key == QsoFieldKey.power
+      ? _powerInWatts(before.value) != _powerInWatts(value)
+      : before.value.toLowerCase() != value.toLowerCase()) {
     values[key] = before.copyWith(
       confidence: 0.45,
       sourceText: _joinEvidence(before.sourceText, source),

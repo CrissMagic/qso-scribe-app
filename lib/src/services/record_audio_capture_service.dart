@@ -69,33 +69,47 @@ class RecordAudioCaptureService implements AudioCaptureService {
       throw StateError('microphone_permission_denied');
     }
 
-    final time = startedAt ?? _clock();
-    late final Stream<Uint8List> stream;
+    late final DateTime time;
+    var capturingInput = false;
     try {
-      final next = await _prepareAudio(
-        time,
-        journal == null ? null : (path) => journal(path, time),
-      );
-      _audioPath = next.path;
-      _audioFile = next.file;
+      final stream = recorder == null
+          ? radio!.pcm
+          : await recorder.startStream(
+              RecordConfig(
+                encoder: AudioEncoder.pcm16bits,
+                sampleRate: sampleRate,
+                numChannels: channels,
+                streamBufferSize: 4096,
+              ),
+            );
+      capturingInput = recorder != null;
       if (recorder == null) {
         if (!radio!.connected) throw StateError('vrn76_not_connected');
         radio.beginRecording();
-        stream = radio.pcm;
         _radioInterruptions = radio.interruptions.listen(
           (_) => _signalInterruption(),
         );
-      } else {
-        stream = await recorder.startStream(
-          RecordConfig(
-            encoder: AudioEncoder.pcm16bits,
-            sampleRate: sampleRate,
-            numChannels: channels,
-            streamBufferSize: 4096,
-          ),
-        );
       }
+      final activeAt = startedAt ?? _clock();
+      time = activeAt;
+      // Buffer the first frames while opening the file and saving its journal.
+      _subscription = stream.listen(
+        _writeFrame,
+        onError: (Object _) => _signalInterruption(),
+        onDone: _signalInterruption,
+      )..pause();
+      final next = await _prepareAudio(
+        activeAt,
+        journal == null ? null : (path) => journal(path, activeAt),
+      );
+      _audioPath = next.path;
+      _audioFile = next.file;
     } catch (_) {
+      await _subscription?.cancel();
+      _subscription = null;
+      await _radioInterruptions?.cancel();
+      _radioInterruptions = null;
+      if (capturingInput) await recorder?.stop();
       await _audioFile?.close();
       _audioFile = null;
       rethrow;
@@ -105,32 +119,30 @@ class RecordAudioCaptureService implements AudioCaptureService {
     _sinceFlush
       ..reset()
       ..start();
-    _subscription = stream.listen(
-      (bytes) {
-        if (!_isRecording) return;
-        try {
-          _audioFile!.writeFromSync(bytes);
-          if (_sinceFlush.elapsed >= const Duration(seconds: 1)) {
-            _audioFile!.flushSync();
-            _sinceFlush.reset();
-          }
-        } on FileSystemException {
-          _signalInterruption();
-          return;
-        }
-        _frames.add(
-          AudioFrame(
-            bytes: bytes,
-            sampleRate: sampleRate,
-            channels: channels,
-            timestamp: _clock(),
-          ),
-        );
-      },
-      onError: (Object _) => _signalInterruption(),
-      onDone: _signalInterruption,
-    );
+    _subscription!.resume();
     return time;
+  }
+
+  void _writeFrame(Uint8List bytes) {
+    if (!_isRecording) return;
+    try {
+      _audioFile!.writeFromSync(bytes);
+      if (_sinceFlush.elapsed >= const Duration(seconds: 1)) {
+        _audioFile!.flushSync();
+        _sinceFlush.reset();
+      }
+    } on FileSystemException {
+      _signalInterruption();
+      return;
+    }
+    _frames.add(
+      AudioFrame(
+        bytes: bytes,
+        sampleRate: sampleRate,
+        channels: channels,
+        timestamp: _clock(),
+      ),
+    );
   }
 
   // Keep the microphone stream running across a boundary. No callback can

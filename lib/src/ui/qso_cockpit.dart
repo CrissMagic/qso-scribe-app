@@ -179,6 +179,16 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         ? !(active?.allowCloud ?? widget.allowCloud)
         : widget.localOnly;
     final recognition = capture?.recognitionStatus;
+    final missingService =
+        !radioSelected &&
+        realtimeRequested &&
+        (capture?.warningMessage == 'streaming_not_configured' ||
+            (!capturing &&
+                ref.watch(streamingConfiguredProvider).value == false));
+    final missingStationPermission =
+        widget.stationMode &&
+        realtimeRequested &&
+        !(active?.allowCloud ?? widget.allowCloud);
     final canFollow =
         recording &&
         !local &&
@@ -200,6 +210,9 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
       _ => l10n.waitingToRecord,
     };
     final transcriptStatus = switch ((recording, recognition, local, mode)) {
+      _ when _microphoneDenied(recorder) => l10n.microphonePermissionDenied,
+      _ when missingService => l10n.streamingAdapterNotConfigured,
+      _ when missingStationPermission => l10n.vrn76StationCloudDisabled,
       (false, _, _, _) => recorderStatus,
       (_, LiveRecognitionStatus.local, _, _) ||
       (_, _, true, _) => l10n.stationLocal,
@@ -251,19 +264,21 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
           final savedPeer = capturing ? draft : records.lastOrNull;
           final segments =
               capture?.transcriptSegments ?? const <TranscriptSegment>[];
-          final peer = draft != null && segments.any((item) => item.hasText)
-              ? applyVrn76Counterparty(
-                  draft,
-                  segments,
+          final projected = savedPeer != null
+              ? readCounterparty(
+                  savedPeer,
+                  capturing ? segments : savedPeer.transcriptSegments,
                   ignoredCallsigns: callsignIdentities(
                     ref.watch(callsignProvider),
                   ),
-                  receiveOnly: draft.vrn76Audio,
-                  includePartial: true,
+                  receiveOnly: savedPeer.vrn76Audio,
+                  includePartial: capturing,
                 )
-              : savedPeer;
+              : null;
+          final peer = capturing ? projected?.draft : savedPeer;
           final fields = _vrn76PeerFields(
             peer,
+            transmitPower: projected?.transmitPower,
           ).keys.where((key) => !hidden.contains(key)).length;
           final showContact =
               fields > 0 &&
@@ -345,10 +360,13 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             canFollow: canFollow,
             status: transcriptStatus,
             unavailable: unavailable,
-            action:
-                radioSelected &&
-                    (capture?.warningMessage != null ||
-                        (realtimeRequested && !capturing))
+            action: _microphoneDenied(recorder)
+                ? const _MicrophonePermissionAction()
+                : missingService
+                ? const _Vrn76ModelAction()
+                : radioSelected &&
+                      (capture?.warningMessage != null ||
+                          (realtimeRequested && !capturing))
                 ? _Vrn76RealtimeNotice(warning: capture?.warningMessage)
                 : null,
           );
@@ -363,7 +381,16 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
               ? Card(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(10),
-                    child: _Vrn76Peer(draft: peer),
+                    child: _Vrn76Peer(
+                      draft: peer,
+                      transmitPower: projected?.transmitPower,
+                      provisionalSource: capturing
+                          ? segments
+                                .where((item) => !item.isFinal)
+                                .lastOrNull
+                                ?.text
+                          : null,
+                    ),
                   ),
                 )
               : overview;
@@ -1196,6 +1223,8 @@ class _CockpitOverviewState extends State<_CockpitOverview> {
     final completed = Text('${l10n.stationCompleted} ${records.length}');
     String recentLabel(QsoDraft draft) => draft.callsign.value.isEmpty
         ? [
+            if (widget.station != null)
+              l10n.cockpitSegmentNumber(records.indexOf(draft) + 1),
             if (draft.recordedAt ?? draft.dateTime.value case final time?)
               _formatLocalDateTime(time.toLocal()),
             l10n.stationUnknown,
@@ -1330,6 +1359,12 @@ class _CockpitArchive extends ConsumerWidget {
               draft;
     final l10n = context.l10n;
     final active = ref.watch(recordingSessionProvider).isRecording;
+    final transmitPower = readCounterparty(
+      current,
+      current.transcriptSegments,
+      ignoredCallsigns: callsignIdentities(ref.watch(callsignProvider)),
+      receiveOnly: current.vrn76Audio,
+    ).transmitPower;
     final finalizing =
         current.recordingStatus == RecordingStatus.finishingRealtime ||
         current.recordingStatus == RecordingStatus.queued;
@@ -1341,11 +1376,15 @@ class _CockpitArchive extends ConsumerWidget {
           children: [
             if (_vrn76PeerFields(
               current,
+              transmitPower: transmitPower,
             ).values.any((field) => field?.value.trim().isNotEmpty == true))
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
-                  child: _Vrn76Peer(draft: current),
+                  child: _Vrn76Peer(
+                    draft: current,
+                    transmitPower: transmitPower,
+                  ),
                 ),
               ),
             if (current.transcriptSegments.isEmpty)

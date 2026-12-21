@@ -44,6 +44,7 @@ Map<String, String> _vrn76PeerLabels(AppLocalizations l10n) => {
   'qth': l10n.qth,
   'rig': l10n.rig,
   'antenna': l10n.antenna,
+  'txPower': l10n.cockpitCounterpartyPower,
   'received': l10n.receivedRst,
   'sent': l10n.sentRst,
 };
@@ -825,18 +826,28 @@ class _Vrn76Sentence extends StatelessWidget {
   }
 }
 
-Map<String, QsoField<String>?> _vrn76PeerFields(QsoDraft? draft) => {
+Map<String, QsoField<String>?> _vrn76PeerFields(
+  QsoDraft? draft, {
+  QsoField<String>? transmitPower,
+}) => {
   'callsign': draft?.callsign,
   'qth': draft?.qth,
   'rig': draft?.rig,
   'antenna': draft?.antenna,
+  'txPower': transmitPower,
   'received': draft?.receivedRst,
   'sent': draft?.sentRst,
 };
 
 class _Vrn76Peer extends ConsumerWidget {
-  const _Vrn76Peer({required this.draft});
+  const _Vrn76Peer({
+    required this.draft,
+    this.transmitPower,
+    this.provisionalSource,
+  });
   final QsoDraft? draft;
+  final QsoField<String>? transmitPower;
+  final String? provisionalSource;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -844,18 +855,24 @@ class _Vrn76Peer extends ConsumerWidget {
     final l10n = context.l10n;
     final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
     final labels = _vrn76PeerLabels(l10n);
-    final fields = _vrn76PeerFields(draft);
+    final fields = _vrn76PeerFields(draft, transmitPower: transmitPower);
     Widget field(String key, {bool report = false}) {
       final field = fields[key];
       final label = labels[key]!;
       final value = field?.value.isNotEmpty == true ? field!.value : '—';
       final conflict =
           (field?.confidence ?? 1) < 0.5 && field?.sourceText != null;
+      final provisional =
+          provisionalSource != null &&
+          field?.sourceText?.split('\n').contains(provisionalSource) == true;
+      TextStyle? style(TextStyle? base) =>
+          provisional ? base?.copyWith(fontStyle: FontStyle.italic) : base;
       return Tooltip(
         message: [
           '$label · $value',
           if (conflict) l10n.vrn76Conflict,
-          if (field?.sourceText case final source?) source,
+          if (provisional) l10n.cockpitPartial,
+          ?field?.sourceText,
         ].join('\n'),
         excludeFromSemantics: true,
         child: Row(
@@ -874,7 +891,9 @@ class _Vrn76Peer extends ConsumerWidget {
                           Text(label, style: theme.textTheme.appSupporting),
                           Text(
                             value,
-                            style: theme.textTheme.appMetricValue.appTabular,
+                            style: style(
+                              theme.textTheme.appMetricValue.appTabular,
+                            ),
                           ),
                         ],
                       ),
@@ -883,9 +902,11 @@ class _Vrn76Peer extends ConsumerWidget {
                       value,
                       maxLines: key == 'antenna' ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
-                      style: key == 'callsign'
-                          ? theme.textTheme.appMetricValue.appMonospace
-                          : theme.textTheme.appCompactTitle,
+                      style: style(
+                        key == 'callsign'
+                            ? theme.textTheme.appMetricValue.appMonospace
+                            : theme.textTheme.appCompactTitle,
+                      ),
                     ),
             ),
             if (conflict)
@@ -919,6 +940,8 @@ class _Vrn76Peer extends ConsumerWidget {
           ),
         for (final key in ['qth', 'rig', 'antenna'])
           if (!hidden.contains(key)) field(key),
+        if (!hidden.contains('txPower') && transmitPower != null)
+          field('txPower'),
       ],
     );
   }

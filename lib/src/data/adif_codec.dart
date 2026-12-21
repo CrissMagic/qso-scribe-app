@@ -9,11 +9,18 @@ import '../domain/qso_radio.dart';
 
 export '../domain/qso_radio.dart' show adifBandForFrequency, effectiveAdifBand;
 
-String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
+String toAdifRecord(
+  QsoDraft qso, {
+  bool includeMapDetails = false,
+  bool inferBand = false,
+}) {
   final dateTime = qso.dateTime.value;
   final details = qso.mapDetails;
   final activityExport = includeMapDetails && _hasFieldTemplate(qso);
   final (mode, submode) = _recordMode(qso, standard: activityExport);
+  final band = inferBand || activityExport
+      ? effectiveAdifBand(qso)
+      : qso.band.value;
   return [
     _field('CALL', qso.callsign.value),
     if (dateTime != null) _field('QSO_DATE', _date(dateTime)),
@@ -22,7 +29,9 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
         'TIME_ON',
         _time(dateTime, qso.adifDetails?.minutePrecision == true),
       ),
-    _field('BAND', activityExport ? effectiveAdifBand(qso) : qso.band.value),
+    _field('BAND', band),
+    if (inferBand && qso.band.value.trim().isEmpty && band.isNotEmpty)
+      _field('APP_QSOSCRIBE_BAND_SOURCE', 'FREQ'),
     _field('FREQ', qso.frequency.value),
     _field('MODE', mode),
     if (submode != null) _field('SUBMODE', submode),
@@ -32,8 +41,11 @@ String toAdifRecord(QsoDraft qso, {bool includeMapDetails = false}) {
     if (qso.qth?.value.isNotEmpty ?? false) _field('QTH', qso.qth!.value),
     if (qso.notes?.value.isNotEmpty ?? false)
       _field('COMMENT', qso.notes!.value),
-    if (qso.rig?.value.isNotEmpty ?? false) _field('MY_RIG', qso.rig!.value),
-    if (qso.adifDetails?.contactRig case final rig?) _field('RIG', rig),
+    if (!qso.vrn76Audio && (qso.rig?.value.isNotEmpty ?? false))
+      _field('MY_RIG', qso.rig!.value),
+    if (qso.adifDetails?.contactRig ?? (qso.vrn76Audio ? qso.rig?.value : null)
+        case final rig? when rig.trim().isNotEmpty)
+      _field('RIG', rig),
     if (includeMapDetails) ...[
       if ((details.stationCallsign ?? qso.adifDetails?.stationCallsign)
           case final callsign?)

@@ -175,7 +175,7 @@ class StationCapture extends Notifier<StationSession?> {
             station.allowCloud &&
             !_localAsr &&
             (!_radioCapture || (radio.connected && radio.allowRealtime));
-        _radioWarning = _radioCapture && requested && !_realtime
+        _radioWarning = requested && !_realtime
             ? !station.allowCloud
                   ? 'vrn76_station_cloud_disabled'
                   : _localAsr
@@ -297,7 +297,7 @@ class StationCapture extends Notifier<StationSession?> {
           return null;
         }
         final provider = await ref.read(streamingSpeechResolverProvider)();
-        if (provider == null && radio != null) {
+        if (provider == null) {
           liveWarning = 'streaming_not_configured';
         }
         return provider;
@@ -313,9 +313,7 @@ class StationCapture extends Notifier<StationSession?> {
             currentDraft: _transcribedDraft(_current!, live.stable),
             transcriptSegments: live.visible,
             recognitionStatus: live.status,
-            warningMessage:
-                radio != null &&
-                    live.status == LiveRecognitionStatus.unavailable
+            warningMessage: live.status == LiveRecognitionStatus.unavailable
                 ? liveWarning ?? 'streaming_connection_failed'
                 : null,
           ),
@@ -483,6 +481,19 @@ class StationCapture extends Notifier<StationSession?> {
       );
     } else if (continuedOnline) {
       _drainQueue();
+    } else if (_localAsr && playable && !interrupted) {
+      unawaited(
+        ref
+            .read(qsoLogProvider.notifier)
+            .transcribeSavedRecordingOnDevice(before.id!)
+            .whenComplete(() {
+              if (ref.mounted) {
+                ref.invalidate(
+                  stationRecordsProvider(before.stationSessionId!),
+                );
+              }
+            }),
+      );
     }
   }
 

@@ -64,25 +64,29 @@ void main() {
       expect(rigPosition.dx, greaterThan(550));
       expect(find.text('深圳南山'), findsOneWidget);
 
-      source.sentence('天线是原装短天线，给你五九', id: '2', isFinal: false);
+      source.sentence('天线是原装短天线，发射功率五瓦，给你五九', id: '2', isFinal: false);
       await tester.pump();
       expect(find.text('原装短天线').hitTestable(), findsOneWidget);
       expect(tester.getTopLeft(rig), rigPosition);
       expect(find.text('59').hitTestable(), findsOneWidget);
+      expect(find.text('5 W').hitTestable(), findsOneWidget);
       expect(transport.stable, hasLength(1));
 
-      source.sentence('天线是原装短天线，给你五九', id: '2');
+      source.sentence('天线是原装短天线，发射功率五瓦，给你五九', id: '2');
       source.sentence('更正，我用八重洲 FT-七零D', id: '3');
+      source.sentence('现在改成两瓦了', id: 'power');
       source.sentence('同频插话，这里是 K1NEW，我用 IC-7300', id: '4');
       await tester.pump();
       expect(find.text('八重洲 FT-70D').hitTestable(), findsOneWidget);
       expect(find.text('IC-7300'), findsNothing);
       expect(find.text('59').hitTestable(), findsOneWidget);
+      expect(find.text('2 W').hitTestable(), findsOneWidget);
       await tester.runAsync(transport.finish);
       live.freshSegment();
       await tester.pump();
       expect(find.text('八重洲 FT-70D'), findsNothing);
       expect(find.text('原装短天线'), findsNothing);
+      expect(find.text('2 W'), findsNothing);
     },
   );
 
@@ -484,7 +488,9 @@ void main() {
         await tester.tap(find.widgetWithText(SwitchListTile, label));
         await tester.pump();
       }
-      expect((await settings.loadVrn76HiddenFields()).length, 14);
+      final hidden = await settings.loadVrn76HiddenFields();
+      expect(hidden, contains('txPower'));
+      expect(hidden, hasLength(15));
       await tester.tap(
         find.byTooltip(
           MaterialLocalizations.of(
