@@ -2481,6 +2481,21 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     return id;
   }
 
+  Future<void> recordCompletedInSession(QsoDraft draft) async {
+    final id = draft.id;
+    if (id == null) {
+      await saveAndRecordInSession(draft);
+      return;
+    }
+    final saved = await ref.read(qsoRepositoryProvider).findQso(id);
+    if (saved == null) throw StateError('recording_changed');
+    final cached = state.value?.where((item) => item.id == id).firstOrNull;
+    final useCached =
+        saved.updatedAt != null &&
+        cached?.updatedAt?.isAfter(saved.updatedAt!) == true;
+    ref.read(qsoSessionProvider.notifier).record(useCached ? cached! : saved);
+  }
+
   Future<List<MapEntry<String, String>>> deleteRetainedAudio({
     required String? qsoId,
     required String path,

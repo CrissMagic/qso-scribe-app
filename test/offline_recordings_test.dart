@@ -161,6 +161,7 @@ void main() {
       );
       final log = scope.read(qsoLogProvider.notifier);
       await scope.read(qsoLogProvider.future);
+      final beforeTranscription = (await repository.findQso(second))!;
       await log.transcribeSavedRecordingOnDevice(first);
       expect(
         (await repository.findQso(first))?.recordingStatus,
@@ -184,6 +185,16 @@ void main() {
         'This is the next recording',
       );
       expect(local.paths, ['first.wav', 'second.wav']);
+      final completed = (await repository.findQso(second))!;
+      await log.recordCompletedInSession(beforeTranscription);
+      expect(
+        scope.read(qsoSessionProvider).single.rawTranscript,
+        completed.rawTranscript,
+      );
+      expect(
+        (await repository.findQso(second))!.updatedAt,
+        completed.updatedAt,
+      );
     },
   );
 

@@ -1018,7 +1018,7 @@ Future<void> _handleCompletedQso(
                         try {
                           await ref
                               .read(qsoLogProvider.notifier)
-                              .saveAndRecordInSession(draft);
+                              .recordCompletedInSession(draft);
                           ref
                               .read(qsoCaptureProvider.notifier)
                               .clearCompletedQso();
@@ -1054,9 +1054,13 @@ Future<void> _handleCompletedQso(
     ),
   );
   if (reviewNow == true && context.mounted) {
+    final latest = draft.id == null
+        ? draft
+        : await ref.read(qsoRepositoryProvider).findQso(draft.id!);
+    if (!context.mounted || latest == null) return;
     final savedStatus = await Navigator.of(context).push(
       MaterialPageRoute<LogStatus>(
-        builder: (_) => QsoReviewScreen(draft: draft, recordInSession: true),
+        builder: (_) => QsoReviewScreen(draft: latest, recordInSession: true),
       ),
     );
     if (savedStatus != null && context.mounted) {
@@ -3951,44 +3955,51 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     _transcriptSegments = draft.transcriptSegments;
     if (draft.id != null && draft.recordingStatus == RecordingStatus.pending) {
       ref.listenManual(qsoLogProvider, (_, next) {
-        final current = next.value
-            ?.where((row) => row.id == draft.id)
-            .firstOrNull;
-        if (current == null ||
-            _saving ||
-            _retrying ||
-            current.updatedAt == _baseDraft.updatedAt ||
-            current.audioPath != _audioPath ||
-            current.status != _baseDraft.status ||
-            (!current.locallyTranscribed &&
-                !(current.recordingStatus == RecordingStatus.failed &&
-                    ref.read(transcriptionModeProvider).keepsAudioOnDevice))) {
-          return;
-        }
-        setState(() {
-          _baseDraft = current;
-          _rawTranscript = current.rawTranscript;
-          _transcriptSegments = current.transcriptSegments;
-          for (final (key, field, controller) in [
-            (QsoFieldKey.callsign, current.callsign, _callsignController),
-            (QsoFieldKey.qth, current.qth, _qthController),
-            (QsoFieldKey.rig, current.rig, _rigController),
-            (QsoFieldKey.antenna, current.antenna, _antennaController),
-            (QsoFieldKey.sentRst, current.sentRst, _sentRstController),
-            (
-              QsoFieldKey.receivedRst,
-              current.receivedRst,
-              _receivedRstController,
-            ),
-          ]) {
-            if (!_editedFields.contains(key) &&
-                !_reviewedFields.contains(key)) {
-              controller.text = field?.value ?? '';
-            }
-          }
-        });
+        if (_saving || _retrying) return;
+        _applyLocalResult(
+          next.value?.where((row) => row.id == draft.id).firstOrNull,
+        );
       }, fireImmediately: true);
     }
+  }
+
+  void _applyLocalResult(QsoDraft? current) {
+    if (current == null ||
+        _baseDraft.recordingStatus != RecordingStatus.pending ||
+        current.updatedAt == _baseDraft.updatedAt ||
+        current.audioPath != _audioPath ||
+        current.status != _baseDraft.status ||
+        (!current.locallyTranscribed &&
+            !(current.recordingStatus == RecordingStatus.failed &&
+                ref.read(transcriptionModeProvider).keepsAudioOnDevice))) {
+      return;
+    }
+    final merged = mergeStructuredFields(_buildDraft(), current);
+    setState(() {
+      _baseDraft = merged.copyWith(
+        updatedAt: current.updatedAt,
+        locallyTranscribed: current.locallyTranscribed,
+        recordingStatus: current.recordingStatus,
+        clearRecordingStatus: current.recordingStatus == null,
+        rawTranscript: current.rawTranscript,
+        transcriptSegments: current.transcriptSegments,
+        errorMessage: current.errorMessage,
+      );
+      _rawTranscript = current.rawTranscript;
+      _transcriptSegments = current.transcriptSegments;
+      for (final (key, field, controller) in [
+        (QsoFieldKey.callsign, merged.callsign, _callsignController),
+        (QsoFieldKey.qth, merged.qth, _qthController),
+        (QsoFieldKey.rig, merged.rig, _rigController),
+        (QsoFieldKey.antenna, merged.antenna, _antennaController),
+        (QsoFieldKey.sentRst, merged.sentRst, _sentRstController),
+        (QsoFieldKey.receivedRst, merged.receivedRst, _receivedRstController),
+      ]) {
+        if (!_editedFields.contains(key) && !_reviewedFields.contains(key)) {
+          controller.text = field?.value ?? '';
+        }
+      }
+    });
   }
 
   @override
@@ -4938,8 +4949,18 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       }
       if (!mounted) return;
       Navigator.of(context).pop(targetStatus);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      if (error is StateError &&
+          error.message == 'recording_changed' &&
+          _baseDraft.recordingStatus == RecordingStatus.pending &&
+          _baseDraft.id != null) {
+        final latest = await AsyncValue.guard(
+          () => ref.read(qsoRepositoryProvider).findQso(_baseDraft.id!),
+        );
+        if (!mounted) return;
+        _applyLocalResult(latest.value);
+      }
       setState(() => _saveError = l10n.qsoSaveFailed);
     } finally {
       if (mounted) setState(() => _saving = false);
