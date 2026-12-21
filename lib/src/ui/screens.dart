@@ -1378,6 +1378,9 @@ class _RecordControls extends ConsumerWidget {
     final stopping = session.isRecording;
     final colors = Theme.of(context).colorScheme;
     final setup = stopping ? null : _recordSetupAction(context, ref, mode);
+    final radioAfterRecording =
+        mode == TranscriptionMode.afterQso &&
+        ref.watch(vrn76StatusProvider).value?.selected == true;
     return SafeArea(
       top: false,
       child: Padding(
@@ -1414,7 +1417,8 @@ class _RecordControls extends ConsumerWidget {
                 ? l10n.endRecording
                 : setup?.label ??
                       switch (mode) {
-                        TranscriptionMode.afterQso => l10n.setupRecordCloud,
+                        TranscriptionMode.afterQso when !radioAfterRecording =>
+                          l10n.setupRecordCloud,
                         TranscriptionMode.streaming => l10n.setupRecordLive,
                         _ => l10n.startRecording,
                       },

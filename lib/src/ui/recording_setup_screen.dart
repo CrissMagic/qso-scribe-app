@@ -703,6 +703,7 @@ class _CloudTaskFormState extends ConsumerState<_CloudTaskForm> {
                       onChanged: (_) => _changed(),
                       decoration: InputDecoration(
                         labelText: l.apiKey,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         hintText: _reuseKey ? l.setupSavedKey : null,
                       ),
                     ),

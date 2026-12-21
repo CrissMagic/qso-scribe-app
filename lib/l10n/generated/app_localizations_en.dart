@@ -3290,7 +3290,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceTranscription => 'On-device transcription';
 
   @override
-  String get cloudTranscription => 'Cloud transcription after recording';
+  String get cloudTranscription => 'Cloud after recording';
 
   @override
   String get cloudTranscriptionTab => 'Cloud after';

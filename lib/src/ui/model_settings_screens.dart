@@ -484,6 +484,7 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
                           enableSuggestions: false,
                           decoration: InputDecoration(
                             labelText: l10n.apiKey,
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
                             hintText: _reuseSavedKey
                                 ? l10n.setupSavedKey
                                 : null,

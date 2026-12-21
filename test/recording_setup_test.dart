@@ -8,6 +8,7 @@ import 'package:qso_scribe_app/src/data/model_repository.dart';
 import 'package:qso_scribe_app/src/data/provider_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/provider_catalog.dart';
+import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
@@ -163,6 +164,85 @@ void main() {
       expect(repository.assignment?.task, ModelAssignmentTask.transcription);
       expect(repository.assignment?.modelId, endsWith(':whisper-1'));
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'configured live captions still require Bluetooth upload consent',
+    (tester) async {
+      final repository = _SetupFixture()
+        ..assignment = const ModelAssignment(
+          task: ModelAssignmentTask.transcriptionStreaming,
+          providerId: 'caption-fixture',
+          modelId: 'caption-fixture:realtime',
+        )
+        ..profile = const ProviderProfile(
+          id: 'caption-fixture',
+          name: 'Caption fixture',
+          type: 'qwen',
+          hasApiKey: true,
+        )
+        ..models = const [
+          AiModelOption(
+            id: 'caption-fixture:realtime',
+            providerId: 'caption-fixture',
+            providerName: 'Caption fixture',
+            name: 'realtime',
+            capabilities: {ModelCapability.streaming},
+          ),
+        ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            transcriptionModeProvider.overrideWithValue(
+              TranscriptionMode.streaming,
+            ),
+            qsoCaptureProvider.overrideWith(_SetupCapture.new),
+            streamingConfiguredProvider.overrideWith((_) async => true),
+            providerProfilesProvider.overrideWith(
+              (_) => repository.listProviders(),
+            ),
+            modelOptionsProvider.overrideWith((_) async => repository.models),
+            modelAssignmentsProvider.overrideWith(
+              () => _SetupAssignments(repository),
+            ),
+            vrn76StatusProvider.overrideWith(
+              (_) => Stream.value((
+                selected: true,
+                listening: false,
+                allowRealtime: false,
+                phase: Vrn76Phase.waiting,
+                audioCode: null,
+                controlCode: null,
+                controlStage: Vrn76ControlStage.idle,
+                frames: 0,
+                rejected: 0,
+                audioMs: 0,
+                level: 0,
+                interrupted: false,
+                tuning: null,
+                battery: null,
+                signal: null,
+              )),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: buildAppTheme(Brightness.light),
+            home: const RecordScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Caption fixture · Configured · Unverified'),
+        findsOneWidget,
+      );
+      expect(find.text('Upload needs your permission'), findsOneWidget);
+      expect(find.text('Authorize live captions'), findsOneWidget);
+      expect(find.text('Start live captions'), findsNothing);
     },
   );
 }

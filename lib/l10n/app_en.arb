@@ -1409,7 +1409,7 @@
   "recordingSetupHelp": "Choose how to capture your next contact. You can change this on Record.",
   "recordOnly": "Record only",
   "deviceTranscription": "On-device transcription",
-  "cloudTranscription": "Cloud transcription after recording",
+  "cloudTranscription": "Cloud after recording",
   "cloudTranscriptionTab": "Cloud after",
   "recordSetupLocalTab": "On-device after",
   "liveCaptions": "Live captions",

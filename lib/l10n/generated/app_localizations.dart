@@ -5895,7 +5895,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudTranscription.
   ///
   /// In en, this message translates to:
-  /// **'Cloud transcription after recording'**
+  /// **'Cloud after recording'**
   String get cloudTranscription;
 
   /// No description provided for @cloudTranscriptionTab.
