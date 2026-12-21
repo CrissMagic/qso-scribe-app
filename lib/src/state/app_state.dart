@@ -491,8 +491,8 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   }
 
   Future<void> updateSettings(AppSettings settings) async {
-    state = AsyncData(settings);
     await ref.read(settingsRepositoryProvider).saveSettings(settings);
+    state = AsyncData(settings);
   }
 
   Future<void> setLocaleMode(AppLocaleMode value) async {
@@ -842,7 +842,9 @@ final _streamingConfigurationResolverProvider =
             break;
           }
         }
-        if (model == null || !model.supports(ModelCapability.streaming)) {
+        if (model == null ||
+            model.providerId != providerId ||
+            !model.supports(ModelCapability.streaming)) {
           return null;
         }
         return (key: connection.apiKey!, model: model.name);
@@ -948,7 +950,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         );
       }
     }
-    _localOnly = localOnly || mode == TranscriptionMode.localAfterQso;
+    _localOnly = localOnly || mode.keepsAudioOnDevice;
     if (_localOnly) {
       _updateCapture(
         (state) =>
@@ -1830,7 +1832,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       return draft;
     }
 
-    if (mode == TranscriptionMode.localAfterQso) {
+    if (mode.keepsAudioOnDevice || _localOnly) {
       final draft = current.currentDraft.copyWith(
         audioPath: audioPath,
         status: LogStatus.needsReview,
@@ -2117,8 +2119,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     if ((automatic || afterRecording) && original.vrn76Audio) {
       return original;
     }
-    final localMode =
-        appSettings.transcriptionMode == TranscriptionMode.localAfterQso;
+    final localMode = appSettings.transcriptionMode.keepsAudioOnDevice;
     // Wait to resume the existing cloud queue until the operator leaves local mode.
     if (automatic && localMode) return original;
     if (local || localMode || original.vrn76Audio) {
@@ -2136,8 +2137,9 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     final network = ref.read(cloudNetworkProvider);
 
     Future<void> checkBackfill() async {
-      if ((await ref.read(appSettingsProvider.future)).transcriptionMode ==
-          TranscriptionMode.localAfterQso) {
+      if ((await ref.read(
+        appSettingsProvider.future,
+      )).transcriptionMode.keepsAudioOnDevice) {
         throw const CloudProcessingDeferred();
       }
       if (afterRecording) return;
@@ -2149,8 +2151,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
       }
       final current = await network.current();
       final policy = await settings.loadCloudBackfillPolicy();
-      if (ref.read(transcriptionModeProvider) ==
-              TranscriptionMode.localAfterQso ||
+      if (ref.read(transcriptionModeProvider).keepsAudioOnDevice ||
           policy.paused ||
           current == CloudNetworkStatus.offline ||
           current == CloudNetworkStatus.unknown ||

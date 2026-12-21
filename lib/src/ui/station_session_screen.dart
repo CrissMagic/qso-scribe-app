@@ -77,8 +77,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     final recorder = ref.watch(recordingSessionProvider);
     final current = ref.watch(stationCaptureProvider);
     final recording = recorder.isRecording && current != null;
-    final localAsr =
-        ref.watch(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
+    final localAsr = ref.watch(transcriptionModeProvider).keepsAudioOnDevice;
     final disabled = _busy || recorder.isProcessing;
     final parameters = active?.parameters ?? _parameters;
     final l10n = context.l10n;

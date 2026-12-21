@@ -910,7 +910,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stationNextParameters => '下一台使用的参数';
 
   @override
-  String get stationServiceProbeDetail => '向所选模型发送一条简短的测试提示。供应商可能对此请求计费。';
+  String get stationServiceProbeDetail => '将简短测试文本和 API 密钥发送给所选服务，可能产生费用。';
 
   @override
   String get stationMode => '架台会话';
@@ -3049,4 +3049,161 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fieldExportReviewed => '已确认和已导出';
+
+  @override
+  String get recordingSetup => '录音与转写';
+
+  @override
+  String get recordingSetupHelp => '选择下次通联的记录方式，可在记录页随时切换。';
+
+  @override
+  String get recordOnly => '只录音';
+
+  @override
+  String get deviceTranscription => '本机录后转写';
+
+  @override
+  String get cloudTranscription => '云端录后转写';
+
+  @override
+  String get cloudTranscriptionTab => '云端录后';
+
+  @override
+  String get recordSetupLocalTab => '本机录后';
+
+  @override
+  String get liveCaptions => '实时字幕';
+
+  @override
+  String get optionalLogAi => 'AI 整理日志（可选）';
+
+  @override
+  String get optionalLogAiHelp => '将转写文字和电台资料发送给所选服务，可能产生费用。可单独使用转写。';
+
+  @override
+  String get setupLocalAudio => '音频留在本机。';
+
+  @override
+  String get setupDeviceHelp => '在复核页将录音转成文字，处理在本机完成。';
+
+  @override
+  String get setupCloudAudio => '录音结束时将手机音频发往所选服务，可能产生费用。';
+
+  @override
+  String get setupLiveAudio => '录音时将音频发往通义，可能产生费用。';
+
+  @override
+  String get setupRadioAfter => '此模式下 VR-N76 的音频留在本机，可在复核页使用本机转写。';
+
+  @override
+  String get setupCurrentMode => '记录页已选';
+
+  @override
+  String get setupCanUse => '可用';
+
+  @override
+  String get setupNeedsConfig => '待配置';
+
+  @override
+  String get setupUnchecked => '已配置 · 未验证';
+
+  @override
+  String get setupChecked => '已验证连接';
+
+  @override
+  String setupSelectedService(String name) {
+    return '当前服务：$name';
+  }
+
+  @override
+  String get setupAvailableActions => '配置转写';
+
+  @override
+  String get setupManageService => '更改服务';
+
+  @override
+  String get setupUseMode => '用于记录';
+
+  @override
+  String get setupSavedKey => '已保存密钥 ••••••••';
+
+  @override
+  String get setupKeyNeeded => '填写此服务和地址对应的 API 密钥。';
+
+  @override
+  String setupNewService(String name) {
+    return '添加 $name';
+  }
+
+  @override
+  String get setupChooseService => '选择服务';
+
+  @override
+  String get setupAdvanced => '高级设置';
+
+  @override
+  String get setupSaveFailed => '配置保存失败。检查输入后可在此重试。';
+
+  @override
+  String get setupLoadFailed => '无法读取配置，请重试。';
+
+  @override
+  String get setupNoSafeProbe => '实际连通性将在使用此服务时检验。';
+
+  @override
+  String get setupDisableAi => '停用 AI 整理';
+
+  @override
+  String get setupEnableDevice => '使用本机转写';
+
+  @override
+  String get setupDeviceInstalledIdle => '已安装 · 记录页选择了其他方式';
+
+  @override
+  String get setupDeviceReady => '已安装 · 记录页已选';
+
+  @override
+  String get setupDeviceLoading => '正在读取模型状态…';
+
+  @override
+  String get setupDeviceVerify => '正在校验模型文件…';
+
+  @override
+  String get setupDeviceImport => '正在导入模型…';
+
+  @override
+  String get setupDeviceFailed => '下载失败。可重试或导入模型文件。';
+
+  @override
+  String get setupRadioService => '实时服务';
+
+  @override
+  String get setupRadioAuthorized => '已授权发送';
+
+  @override
+  String get setupRadioNotAuthorized => '待授权发送';
+
+  @override
+  String get setupRadioConnect => '连接 VR-N76';
+
+  @override
+  String get setupRadioAllow => '授权实时字幕';
+
+  @override
+  String get setupRecordCloud => '开始记录并用云端转写';
+
+  @override
+  String get setupRecordLive => '开始记录并显示实时字幕';
+
+  @override
+  String get setupModelAdvancedHint => '填写此用途兼容的模型标识。';
+
+  @override
+  String get setupProviderChanged => '更改服务地址后，请重新填写 API 密钥。';
+
+  @override
+  String get setupConfigureAi => '配置 AI 整理';
+
+  @override
+  String get setupManageLocal => '管理本机模型';
 }

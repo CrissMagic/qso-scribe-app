@@ -86,7 +86,7 @@ class StationQueue extends Notifier<String?> {
       if (next.hasValue) unawaited(drain().catchError((Object _) {}));
     });
     ref.listen(transcriptionModeProvider, (_, next) {
-      if (next != TranscriptionMode.localAfterQso) {
+      if (!next.keepsAudioOnDevice) {
         unawaited(drain().catchError((Object _) {}));
       }
     });
@@ -165,9 +165,9 @@ class StationCapture extends Notifier<StationSession?> {
             .countStationSegments(station.id);
         final radio = ref.read(vrn76ReceiverProvider);
         _radioCapture = radio.isRadio;
-        _localAsr =
-            (await ref.read(appSettingsProvider.future)).transcriptionMode ==
-            TranscriptionMode.localAfterQso;
+        _localAsr = (await ref.read(
+          appSettingsProvider.future,
+        )).transcriptionMode.keepsAudioOnDevice;
         state = station;
         final requested = realtime ?? usesRealtime(station.id);
         _realtime =
