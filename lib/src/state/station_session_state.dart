@@ -521,7 +521,13 @@ class StationCapture extends Notifier<StationSession?> {
           clearRecordingStatus:
               !backfill && live.stable.any((segment) => segment.hasText),
         );
-        if (await repository.replaceRecording(current, result)) return;
+        if (await repository.replaceRecording(current, result)) {
+          if (ref.mounted) {
+            ref.invalidate(stationRecordsProvider(current.stationSessionId!));
+            unawaited(ref.read(qsoLogProvider.notifier).refresh());
+          }
+          return;
+        }
       }
     } finally {
       if (ref.mounted && backfill) _drainQueue();

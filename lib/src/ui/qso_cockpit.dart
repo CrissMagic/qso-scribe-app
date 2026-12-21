@@ -275,7 +275,13 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                   includePartial: capturing,
                 )
               : null;
-          final peer = capturing ? projected?.draft : savedPeer;
+          final peer =
+              capturing ||
+                  (savedPeer != null &&
+                      !savedPeer.vrn76Audio &&
+                      savedPeer.transcriptSegments.any((item) => item.hasText))
+              ? projected?.draft
+              : savedPeer;
           final fields = _vrn76PeerFields(
             peer,
             transmitPower: projected?.transmitPower,
@@ -1350,7 +1356,11 @@ class _CockpitArchive extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stationId = draft.stationSessionId;
     final current = stationId == null
-        ? draft
+        ? ref
+                  .watch(qsoSessionProvider)
+                  .where((row) => row.id == draft.id)
+                  .firstOrNull ??
+              draft
         : ref
                   .watch(stationRecordsProvider(stationId))
                   .value
@@ -1359,12 +1369,17 @@ class _CockpitArchive extends ConsumerWidget {
               draft;
     final l10n = context.l10n;
     final active = ref.watch(recordingSessionProvider).isRecording;
-    final transmitPower = readCounterparty(
+    final peer = readCounterparty(
       current,
       current.transcriptSegments,
       ignoredCallsigns: callsignIdentities(ref.watch(callsignProvider)),
       receiveOnly: current.vrn76Audio,
-    ).transmitPower;
+    );
+    final display =
+        !current.vrn76Audio &&
+            current.transcriptSegments.any((item) => item.hasText)
+        ? peer.draft
+        : current;
     final finalizing =
         current.recordingStatus == RecordingStatus.finishingRealtime ||
         current.recordingStatus == RecordingStatus.queued;
@@ -1375,15 +1390,15 @@ class _CockpitArchive extends ConsumerWidget {
           padding: const EdgeInsets.all(AppLayout.gutter),
           children: [
             if (_vrn76PeerFields(
-              current,
-              transmitPower: transmitPower,
+              display,
+              transmitPower: peer.transmitPower,
             ).values.any((field) => field?.value.trim().isNotEmpty == true))
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: _Vrn76Peer(
-                    draft: current,
-                    transmitPower: transmitPower,
+                    draft: display,
+                    transmitPower: peer.transmitPower,
                   ),
                 ),
               ),
