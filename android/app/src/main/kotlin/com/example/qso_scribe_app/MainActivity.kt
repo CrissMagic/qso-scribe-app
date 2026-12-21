@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -149,7 +150,7 @@ class MainActivity : FlutterActivity() {
                             result.error("backup_picker", null, null)
                         }
                     }
-                    "canOpenLogExport", "openLogExport" -> {
+                    "canOpenLogExport", "openLogExport", "previewLogExport" -> {
                         val uri = (call.arguments as? String)?.let(Uri::parse)
                         val granted = uri?.scheme == "content" &&
                             contentResolver.persistedUriPermissions.any {
@@ -161,7 +162,10 @@ class MainActivity : FlutterActivity() {
                                     null, null, null)?.use { it.moveToFirst() } == true
                             }.getOrDefault(false)
                         } else false
-                        if (call.method == "canOpenLogExport" || !type || uri == null) {
+                        if (call.method == "previewLogExport") {
+                            if (!type || uri == null) result.success(null)
+                            else previewLogExport(uri, result)
+                        } else if (call.method == "canOpenLogExport" || !type || uri == null) {
                             result.success(type)
                         } else {
                             result.success(runCatching {
@@ -209,6 +213,25 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun previewLogExport(uri: Uri, result: MethodChannel.Result) {
+        Thread {
+            val preview = runCatching {
+                val limit = 64 * 1024
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (output.size() < limit) {
+                        val count = input.read(buffer, 0, minOf(buffer.size, limit - output.size()))
+                        if (count <= 0) break
+                        output.write(buffer, 0, count)
+                    }
+                    mapOf("bytes" to output.toByteArray(), "truncated" to (input.read() != -1))
+                }
+            }.getOrNull()
+            runOnUiThread { result.success(preview) }
+        }.start()
     }
 
     private fun setCockpitDisplay(enabled: Boolean) {

@@ -1899,6 +1899,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportOpenFailed => 'The exported file could not be opened.';
 
   @override
+  String get exportPreviewTruncated =>
+      'This preview shows the beginning of the file.';
+
+  @override
   String exportHistoryWriteFailed(String fileName) {
     return 'Saved $fileName. The export history could not be updated.';
   }

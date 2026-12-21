@@ -6784,6 +6784,51 @@ class _ExportHistoryItemState extends State<_ExportHistoryItem> {
     }
   }
 
+  Future<void> _openFile(String name) async {
+    final l10n = context.l10n;
+    try {
+      if (await _logExportFiles.invokeMethod<bool>(
+            'openLogExport',
+            entry.filePath,
+          ) ==
+          true) {
+        return;
+      }
+      final preview = await _logExportFiles.invokeMapMethod<String, Object>(
+        'previewLogExport',
+        entry.filePath,
+      );
+      if (!mounted) return;
+      final bytes = preview?['bytes'];
+      if (bytes is! Uint8List) {
+        showTopNotice(context, l10n.exportOpenFailed);
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => _AppDialog(
+          title: Text(name),
+          content: SingleChildScrollView(
+            child: SelectableText(
+              [
+                utf8.decode(bytes, allowMalformed: true),
+                if (preview?['truncated'] == true) l10n.exportPreviewTruncated,
+              ].join('\n'),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(MaterialLocalizations.of(dialog).closeButtonLabel),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted) showTopNotice(context, l10n.exportOpenFailed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -6834,15 +6879,7 @@ class _ExportHistoryItemState extends State<_ExportHistoryItem> {
             ? IconButton(
                 tooltip: l10n.exportOpenFile,
                 icon: const Icon(Icons.open_in_new),
-                onPressed: () async {
-                  final opened = await _logExportFiles.invokeMethod<bool>(
-                    'openLogExport',
-                    entry.filePath,
-                  );
-                  if (opened != true && context.mounted) {
-                    showTopNotice(context, l10n.exportOpenFailed);
-                  }
-                },
+                onPressed: () => _openFile(name),
               )
             : const SizedBox.shrink(),
       ),

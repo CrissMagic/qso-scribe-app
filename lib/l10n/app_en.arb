@@ -797,6 +797,7 @@
   "exportFileNameUnavailable": "Earlier export",
   "exportOpenFile": "Open exported file",
   "exportOpenFailed": "The exported file could not be opened.",
+  "exportPreviewTruncated": "This preview shows the beginning of the file.",
   "exportHistoryWriteFailed": "Saved {fileName}. The export history could not be updated.",
   "@exportHistoryWriteFailed": {"placeholders": {"fileName": {"type": "String"}}},
   "exportBandFromFrequency": "Band derived from frequency",

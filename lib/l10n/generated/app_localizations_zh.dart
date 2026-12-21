@@ -1759,6 +1759,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportOpenFailed => '无法打开导出文件。';
 
   @override
+  String get exportPreviewTruncated => '预览仅显示文件开头。';
+
+  @override
   String exportHistoryWriteFailed(String fileName) {
     return '已保存 $fileName，导出历史未能更新。';
   }

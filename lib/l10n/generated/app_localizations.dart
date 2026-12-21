@@ -3452,6 +3452,12 @@ abstract class AppLocalizations {
   /// **'The exported file could not be opened.'**
   String get exportOpenFailed;
 
+  /// No description provided for @exportPreviewTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'This preview shows the beginning of the file.'**
+  String get exportPreviewTruncated;
+
   /// No description provided for @exportHistoryWriteFailed.
   ///
   /// In en, this message translates to:
