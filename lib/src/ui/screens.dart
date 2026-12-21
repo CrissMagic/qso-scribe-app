@@ -2135,7 +2135,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       now,
     ).replaceAll(' ', '_').replaceAll(':', '-');
     final suggestedName =
-        'QSO_$stamp.${now.second.toString().padLeft(2, '0')}.$extension';
+        'QSO_$stamp-${now.second.toString().padLeft(2, '0')}.$extension';
     String fileName;
     String location;
     if (Platform.isAndroid) {
@@ -2150,7 +2150,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               'name': suggestedName,
               'path': file.path,
               'limit': await file.length(),
-              'mime': format == _ExportFormat.csv ? 'text/csv' : 'text/plain',
+              'mime': switch (format) {
+                _ExportFormat.adif => 'application/x-adif',
+                _ExportFormat.csv => 'text/csv',
+                _ExportFormat.rawTranscript => 'text/plain',
+              },
             });
         if (result == null) return;
         fileName = result['name'] ?? suggestedName;

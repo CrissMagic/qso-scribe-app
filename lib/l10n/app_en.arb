@@ -1432,7 +1432,7 @@
   "optionalLogAi": "AI log drafting (optional)",
   "optionalLogAiHelp": "Sends transcript and station details to the chosen service. Transcription works independently. Charges may apply.",
   "setupLocalAudio": "Audio stays on this device.",
-  "setupDeviceHelp": "Turn a saved recording into text on this device from Review.",
+  "setupDeviceHelp": "Transcribe recordings on this device after saving. Retry from Review.",
   "setupCloudAudio": "Sends phone audio to the selected service when recording ends. Charges may apply.",
   "setupLiveAudio": "Sends audio to Qwen during recording. Charges may apply.",
   "setupRadioAfter": "VR-N76 audio stays on this device in this mode. Use on-device transcription from Review.",

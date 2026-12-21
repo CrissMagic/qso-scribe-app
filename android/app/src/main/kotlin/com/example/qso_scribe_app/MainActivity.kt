@@ -166,6 +166,9 @@ class MainActivity : FlutterActivity() {
                         } else {
                             result.success(runCatching {
                                 startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
+                                    if (contentResolver.getType(uri) == "application/x-adif") {
+                                        setDataAndType(uri, "text/plain")
+                                    }
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 })
                                 true

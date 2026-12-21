@@ -137,6 +137,57 @@ void main() {
   );
 
   test(
+    'a failed automatic local job does not block or duplicate the next job',
+    () async {
+      final local = _LocalSpeech();
+      final scope = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          localSpeechServiceProvider.overrideWithValue(local),
+          qsoIntakeServiceProvider.overrideWith(
+            (_) => throw StateError('Cloud accessed'),
+          ),
+        ],
+      );
+      addTearDown(scope.dispose);
+      await scope
+          .read(appSettingsProvider.notifier)
+          .setTranscriptionMode(TranscriptionMode.localAfterQso);
+      final first = await repository.saveQso(
+        recording('first.wav', RecordingStatus.pending),
+      );
+      final second = await repository.saveQso(
+        recording('second.wav', RecordingStatus.pending),
+      );
+      final log = scope.read(qsoLogProvider.notifier);
+      await scope.read(qsoLogProvider.future);
+      await log.transcribeSavedRecordingOnDevice(first);
+      expect(
+        (await repository.findQso(first))?.recordingStatus,
+        RecordingStatus.failed,
+      );
+      expect((await repository.findQso(first))?.audioPath, 'first.wav');
+      local.response = Completer<List<TranscriptSegment>>()
+        ..complete([
+          const TranscriptSegment(
+            text: 'This is the next recording',
+            speaker: TranscriptSpeaker.unknown,
+            isFinal: true,
+          ),
+        ]);
+      await Future.wait([
+        log.transcribeSavedRecordingOnDevice(second),
+        log.transcribeSavedRecordingOnDevice(second),
+      ]);
+      expect(
+        (await repository.findQso(second))?.rawTranscript,
+        'This is the next recording',
+      );
+      expect(local.paths, ['first.wav', 'second.wav']);
+    },
+  );
+
+  test(
     'local model failure and retry preserve the station segment and revisions',
     () async {
       final station = await StationSessionRepository(

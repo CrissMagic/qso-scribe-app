@@ -3131,7 +3131,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupLocalAudio => '音频留在本机。';
 
   @override
-  String get setupDeviceHelp => '在复核页将录音转成文字，处理在本机完成。';
+  String get setupDeviceHelp => '录音保存后在本机转写，可从复核页重试。';
 
   @override
   String get setupCloudAudio => '录音结束时将手机音频发往所选服务，可能产生费用。';

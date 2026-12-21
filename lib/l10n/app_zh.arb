@@ -1032,7 +1032,7 @@
   "optionalLogAi": "AI 整理日志（可选）",
   "optionalLogAiHelp": "将转写文字和电台资料发送给所选服务，可能产生费用。可单独使用转写。",
   "setupLocalAudio": "音频留在本机。",
-  "setupDeviceHelp": "在复核页将录音转成文字，处理在本机完成。",
+  "setupDeviceHelp": "录音保存后在本机转写，可从复核页重试。",
   "setupCloudAudio": "录音结束时将手机音频发往所选服务，可能产生费用。",
   "setupLiveAudio": "录音时将音频发往通义，可能产生费用。",
   "setupRadioAfter": "此模式下 VR-N76 的音频留在本机，可在复核页使用本机转写。",

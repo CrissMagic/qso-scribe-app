@@ -3360,7 +3360,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupDeviceHelp =>
-      'Turn a saved recording into text on this device from Review.';
+      'Transcribe recordings on this device after saving. Retry from Review.';
 
   @override
   String get setupCloudAudio =>

@@ -6027,7 +6027,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupDeviceHelp.
   ///
   /// In en, this message translates to:
-  /// **'Turn a saved recording into text on this device from Review.'**
+  /// **'Transcribe recordings on this device after saving. Retry from Review.'**
   String get setupDeviceHelp;
 
   /// No description provided for @setupCloudAudio.
