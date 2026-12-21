@@ -6,6 +6,7 @@ import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/model_assignment_repository.dart';
 import 'package:qso_scribe_app/src/data/model_repository.dart';
 import 'package:qso_scribe_app/src/data/provider_repository.dart';
+import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/provider_catalog.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
@@ -23,6 +24,10 @@ void main() {
       final database = AppDatabase(databasePath: inMemoryDatabasePath);
       final db = await database.instance;
       addTearDown(db.close);
+      expect(
+        (await SettingsRepository(database).loadSettings()).transcriptionMode,
+        TranscriptionMode.recordOnly,
+      );
       final providers = ProviderRepository(database);
       final assignments = ModelAssignmentRepository(database);
       const assignment = ModelAssignment(

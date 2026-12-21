@@ -734,7 +734,7 @@ FROM import_jobs_v1
   static Future<void> _seedSettings(DatabaseExecutor db) async {
     final defaults = <String, String>{
       'localeMode': 'system',
-      'transcriptionMode': 'afterQso',
+      'transcriptionMode': 'recordOnly',
       'failureHandling': 'alert',
       'audioRetentionPolicy': 'keep',
       'checkUpdatesOnStartup': 'true',
