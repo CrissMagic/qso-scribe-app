@@ -3293,10 +3293,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudTranscription => 'Cloud after recording';
 
   @override
-  String get cloudTranscriptionTab => 'Cloud after';
+  String get cloudTranscriptionTab => 'Cloud later';
 
   @override
-  String get recordSetupLocalTab => 'On-device after';
+  String get recordSetupLocalTab => 'On device';
 
   @override
   String get liveCaptions => 'Live captions';
@@ -3391,11 +3391,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupEnableDevice => 'Use on-device transcription';
 
   @override
-  String get setupDeviceInstalledIdle =>
-      'Installed · another recording mode selected';
+  String get setupDeviceInstalledIdle => 'Installed · inactive';
 
   @override
-  String get setupDeviceReady => 'Installed · selected on Record';
+  String get setupDeviceReady => 'Installed · enabled';
 
   @override
   String get setupDeviceLoading => 'Reading model status…';
@@ -3444,4 +3443,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupManageLocal => 'Manage on-device model';
+
+  @override
+  String get setupGoToRecord => 'Go to Record';
+
+  @override
+  String get setupCurrentShort => 'Selected';
+
+  @override
+  String get setupUseShort => 'Use';
+
+  @override
+  String get setupSetUpShort => 'Set up';
+
+  @override
+  String get setupInstallShort => 'Install';
+
+  @override
+  String get setupManageShort => 'Manage';
+
+  @override
+  String get setupChangeShort => 'Change';
+
+  @override
+  String get setupLoading => 'Checking setup…';
+
+  @override
+  String get setupAiOff => 'Off';
+
+  @override
+  String get setupDeviceAudioShort => 'Transcribes saved audio on this device.';
+
+  @override
+  String get setupCloudAudioShort =>
+      'Uploads after recording. Charges may apply.';
+
+  @override
+  String get setupLiveAudioShort =>
+      'Uploads during recording. Charges may apply.';
+
+  @override
+  String get setupAiAudioShort =>
+      'Sends text and station details. Charges may apply.';
+
+  @override
+  String setupManageTask(String task) {
+    return 'Change service for $task';
+  }
+
+  @override
+  String get setupRadioLinked => 'Bluetooth connected';
+
+  @override
+  String get setupRadioDisconnected => 'Bluetooth disconnected';
 }

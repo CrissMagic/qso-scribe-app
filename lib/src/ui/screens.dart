@@ -136,17 +136,12 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
             ),
             const SizedBox(height: 8),
             Text(l10n.firstRunSubtitle),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _openManualQso(context),
-              icon: const Icon(Icons.edit_note),
-              label: Text(l10n.manualQso),
+            const SizedBox(height: AppLayout.groupGap),
+            FilledButton(
+              onPressed: () => _completeSetup(),
+              child: Text(l10n.setupGoToRecord),
             ),
-            OutlinedButton.icon(
-              onPressed: () => _openPractice(context),
-              icon: const Icon(Icons.school_outlined),
-              label: Text(l10n.stationPractice),
-            ),
+            const SizedBox(height: AppLayout.smallGap),
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
@@ -156,11 +151,23 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
               icon: const Icon(Icons.settings_voice_outlined),
               label: Text(l10n.recordingSetup),
             ),
-            TextButton(
-              onPressed: () => _completeSetup(),
-              child: Text(l10n.skipSetup),
+            const SizedBox(height: AppLayout.smallGap),
+            Wrap(
+              spacing: AppLayout.smallGap,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _openManualQso(context),
+                  icon: const Icon(Icons.edit_note),
+                  label: Text(l10n.manualQso),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openPractice(context),
+                  icon: const Icon(Icons.school_outlined),
+                  label: Text(l10n.stationPractice),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppLayout.sectionGap),
             _SectionTitle(title: l10n.callsignSetup),
             Text(l10n.callsignSetupDesc),
             const SizedBox(height: 12),
@@ -203,9 +210,8 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
                   ref.read(appSettingsProvider.notifier).setLocaleMode(value),
             ),
             const SizedBox(height: 24),
-            const SizedBox(height: 32),
             FilledButton.icon(
-              onPressed: () => _completeSetup(saveCallsign: true),
+              onPressed: () => _completeSetup(),
               icon: const Icon(Icons.check_circle_outline),
               label: Text(l10n.completeSetup),
             ),
@@ -215,14 +221,14 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
     );
   }
 
-  Future<void> _completeSetup({bool saveCallsign = false}) async {
+  Future<void> _completeSetup() async {
     try {
       final current = await ref.read(appSettingsProvider.future);
       final callsign = _callsignController.text.trim();
       await ref
           .read(appSettingsProvider.notifier)
           .updateSettings(
-            saveCallsign && callsign.isNotEmpty
+            callsign.isNotEmpty
                 ? current.copyWith(callsign: callsign)
                 : current,
           );

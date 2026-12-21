@@ -1410,8 +1410,8 @@
   "recordOnly": "Record only",
   "deviceTranscription": "On-device transcription",
   "cloudTranscription": "Cloud after recording",
-  "cloudTranscriptionTab": "Cloud after",
-  "recordSetupLocalTab": "On-device after",
+  "cloudTranscriptionTab": "Cloud later",
+  "recordSetupLocalTab": "On device",
   "liveCaptions": "Live captions",
   "optionalLogAi": "AI log drafting (optional)",
   "optionalLogAiHelp": "Sends transcript and station details to the chosen service. Transcription works independently. Charges may apply.",
@@ -1453,8 +1453,8 @@
   "setupNoSafeProbe": "Availability is checked when you use this service.",
   "setupDisableAi": "Turn off AI log drafting",
   "setupEnableDevice": "Use on-device transcription",
-  "setupDeviceInstalledIdle": "Installed · another recording mode selected",
-  "setupDeviceReady": "Installed · selected on Record",
+  "setupDeviceInstalledIdle": "Installed · inactive",
+  "setupDeviceReady": "Installed · enabled",
   "setupDeviceLoading": "Reading model status…",
   "setupDeviceVerify": "Checking the model file…",
   "setupDeviceImport": "Importing the model…",
@@ -1469,5 +1469,28 @@
   "setupModelAdvancedHint": "Enter a compatible model ID for this task.",
   "setupProviderChanged": "Enter the API key again when the service address changes.",
   "setupConfigureAi": "Set up AI drafting",
-  "setupManageLocal": "Manage on-device model"
+  "setupManageLocal": "Manage on-device model",
+  "setupGoToRecord": "Go to Record",
+  "setupCurrentShort": "Selected",
+  "setupUseShort": "Use",
+  "setupSetUpShort": "Set up",
+  "setupInstallShort": "Install",
+  "setupManageShort": "Manage",
+  "setupChangeShort": "Change",
+  "setupLoading": "Checking setup…",
+  "setupAiOff": "Off",
+  "setupDeviceAudioShort": "Transcribes saved audio on this device.",
+  "setupCloudAudioShort": "Uploads after recording. Charges may apply.",
+  "setupLiveAudioShort": "Uploads during recording. Charges may apply.",
+  "setupAiAudioShort": "Sends text and station details. Charges may apply.",
+  "setupManageTask": "Change service for {task}",
+  "setupRadioLinked": "Bluetooth connected",
+  "setupRadioDisconnected": "Bluetooth disconnected",
+  "@setupManageTask": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  }
 }

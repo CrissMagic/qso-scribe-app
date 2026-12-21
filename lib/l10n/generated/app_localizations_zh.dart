@@ -3157,10 +3157,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupEnableDevice => '使用本机转写';
 
   @override
-  String get setupDeviceInstalledIdle => '已安装 · 记录页选择了其他方式';
+  String get setupDeviceInstalledIdle => '已安装 · 未启用';
 
   @override
-  String get setupDeviceReady => '已安装 · 记录页已选';
+  String get setupDeviceReady => '已安装 · 已启用';
 
   @override
   String get setupDeviceLoading => '正在读取模型状态…';
@@ -3206,4 +3206,54 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get setupManageLocal => '管理本机模型';
+
+  @override
+  String get setupGoToRecord => '进入记录';
+
+  @override
+  String get setupCurrentShort => '当前';
+
+  @override
+  String get setupUseShort => '使用';
+
+  @override
+  String get setupSetUpShort => '配置';
+
+  @override
+  String get setupInstallShort => '安装';
+
+  @override
+  String get setupManageShort => '管理';
+
+  @override
+  String get setupChangeShort => '更改';
+
+  @override
+  String get setupLoading => '正在读取配置…';
+
+  @override
+  String get setupAiOff => '未启用';
+
+  @override
+  String get setupDeviceAudioShort => '录音在本机转写。';
+
+  @override
+  String get setupCloudAudioShort => '录完上传音频，可能计费。';
+
+  @override
+  String get setupLiveAudioShort => '录音时上传音频，可能计费。';
+
+  @override
+  String get setupAiAudioShort => '发送文字和电台资料，可能计费。';
+
+  @override
+  String setupManageTask(String task) {
+    return '更改$task的服务';
+  }
+
+  @override
+  String get setupRadioLinked => '蓝牙已连接';
+
+  @override
+  String get setupRadioDisconnected => '蓝牙未连接';
 }

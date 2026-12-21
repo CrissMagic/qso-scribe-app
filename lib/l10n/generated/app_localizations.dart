@@ -5901,13 +5901,13 @@ abstract class AppLocalizations {
   /// No description provided for @cloudTranscriptionTab.
   ///
   /// In en, this message translates to:
-  /// **'Cloud after'**
+  /// **'Cloud later'**
   String get cloudTranscriptionTab;
 
   /// No description provided for @recordSetupLocalTab.
   ///
   /// In en, this message translates to:
-  /// **'On-device after'**
+  /// **'On device'**
   String get recordSetupLocalTab;
 
   /// No description provided for @liveCaptions.
@@ -6075,13 +6075,13 @@ abstract class AppLocalizations {
   /// No description provided for @setupDeviceInstalledIdle.
   ///
   /// In en, this message translates to:
-  /// **'Installed · another recording mode selected'**
+  /// **'Installed · inactive'**
   String get setupDeviceInstalledIdle;
 
   /// No description provided for @setupDeviceReady.
   ///
   /// In en, this message translates to:
-  /// **'Installed · selected on Record'**
+  /// **'Installed · enabled'**
   String get setupDeviceReady;
 
   /// No description provided for @setupDeviceLoading.
@@ -6173,6 +6173,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage on-device model'**
   String get setupManageLocal;
+
+  /// No description provided for @setupGoToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Record'**
+  String get setupGoToRecord;
+
+  /// No description provided for @setupCurrentShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get setupCurrentShort;
+
+  /// No description provided for @setupUseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get setupUseShort;
+
+  /// No description provided for @setupSetUpShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get setupSetUpShort;
+
+  /// No description provided for @setupInstallShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get setupInstallShort;
+
+  /// No description provided for @setupManageShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get setupManageShort;
+
+  /// No description provided for @setupChangeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get setupChangeShort;
+
+  /// No description provided for @setupLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking setup…'**
+  String get setupLoading;
+
+  /// No description provided for @setupAiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get setupAiOff;
+
+  /// No description provided for @setupDeviceAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribes saved audio on this device.'**
+  String get setupDeviceAudioShort;
+
+  /// No description provided for @setupCloudAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads after recording. Charges may apply.'**
+  String get setupCloudAudioShort;
+
+  /// No description provided for @setupLiveAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads during recording. Charges may apply.'**
+  String get setupLiveAudioShort;
+
+  /// No description provided for @setupAiAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends text and station details. Charges may apply.'**
+  String get setupAiAudioShort;
+
+  /// No description provided for @setupManageTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Change service for {task}'**
+  String setupManageTask(String task);
+
+  /// No description provided for @setupRadioLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connected'**
+  String get setupRadioLinked;
+
+  /// No description provided for @setupRadioDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth disconnected'**
+  String get setupRadioDisconnected;
 }
 
 class _AppLocalizationsDelegate

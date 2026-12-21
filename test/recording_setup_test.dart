@@ -9,6 +9,7 @@ import 'package:qso_scribe_app/src/data/provider_repository.dart';
 import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/provider_catalog.dart';
+import 'package:qso_scribe_app/src/services/local_speech_service.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
@@ -115,7 +116,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Audio stays on this device.'), findsOneWidget);
 
-      await tester.tap(find.text('Cloud after'));
+      await tester.tap(find.text('Cloud later'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Set up transcription'));
       await tester.pumpAndSettle();
@@ -246,10 +247,136 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Upload needs your permission'), findsOneWidget);
+      expect(find.text('Bluetooth connected'), findsOneWidget);
       expect(find.text('Authorize live captions'), findsOneWidget);
       expect(find.text('Start live captions'), findsNothing);
     },
   );
+
+  for (final (width, locale, brightness, scale) in [
+    (390.0, 'en', Brightness.light, 1.0),
+    (390.0, 'zh', Brightness.dark, 1.3),
+    (320.0, 'en', Brightness.light, 1.3),
+    (320.0, 'zh', Brightness.dark, 1.3),
+  ]) {
+    testWidgets('recording tasks fit at $width dp in $locale at $scale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, width == 390 ? 844 : 720);
+      tester.view.padding = const FakeViewPadding(bottom: 24);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final repository = _SetupFixture()
+        ..assignment = const ModelAssignment(
+          task: ModelAssignmentTask.transcription,
+          providerId: 'speech-fixture',
+          modelId: 'speech-fixture:whisper-1',
+        )
+        ..profile = const ProviderProfile(
+          id: 'speech-fixture',
+          name: 'Field speech',
+          type: 'openai',
+          hasApiKey: true,
+        )
+        ..models = const [
+          AiModelOption(
+            id: 'speech-fixture:whisper-1',
+            providerId: 'speech-fixture',
+            providerName: 'Field speech',
+            name: 'whisper-1',
+            capabilities: {ModelCapability.speech},
+          ),
+        ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appSettingsProvider.overrideWith(_SetupSettings.new),
+            localSpeechServiceProvider.overrideWithValue(_InstalledSpeech()),
+            streamingConfiguredProvider.overrideWith((_) async => false),
+            providerProfilesProvider.overrideWith(
+              (_) => repository.listProviders(),
+            ),
+            modelOptionsProvider.overrideWith((_) async => repository.models),
+            modelAssignmentsProvider.overrideWith(
+              () => _SetupAssignments(repository),
+            ),
+          ],
+          child: MaterialApp(
+            locale: Locale(locale),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: buildAppTheme(brightness),
+            home: const FirstRunSetupScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final element = tester.element(find.byType(FirstRunSetupScreen));
+      final l = AppLocalizations.of(element);
+      expect(
+        find.widgetWithText(FilledButton, l.setupGoToRecord),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l.recordingSetup));
+      await tester.pumpAndSettle();
+      for (final task in [
+        l.recordOnly,
+        l.deviceTranscription,
+        l.cloudTranscription,
+        l.liveCaptions,
+      ]) {
+        final label = find.text(task);
+        if (width == 320 && locale == 'en') {
+          await tester.ensureVisible(label);
+          await tester.pumpAndSettle();
+        }
+        expect(
+          label.hitTestable(),
+          findsOneWidget,
+          reason: '$task at ${tester.getRect(label)}',
+        );
+      }
+      await tester.ensureVisible(find.text(l.recordOnly));
+      await tester.pumpAndSettle();
+      expect(find.text(l.setupCurrentShort), findsOneWidget);
+      expect(find.text(l.setupDeviceInstalledIdle), findsOneWidget);
+      final cloudRow = find
+          .ancestor(
+            of: find.text(l.cloudTranscription),
+            matching: find.byType(InkWell),
+          )
+          .first;
+      final use = find.descendant(
+        of: cloudRow,
+        matching: find.text(l.setupUseShort),
+      );
+      await tester.ensureVisible(use);
+      await tester.pumpAndSettle();
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: cloudRow, matching: find.text(l.setupCurrentShort)),
+        findsOneWidget,
+      );
+      expect(find.text(l.setupUnchecked), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+class _InstalledSpeech extends LocalSpeechService {
+  @override
+  bool get isAndroid => true;
+
+  @override
+  Future<Map<String, Object?>> modelStatus() async => {
+    'installed': true,
+    'supported': true,
+  };
 }
 
 class _SetupSettings extends AppSettingsNotifier {

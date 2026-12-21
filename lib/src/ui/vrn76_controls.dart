@@ -345,7 +345,11 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
           ],
           if (widget.realtimeRequested) ...[
             Text(
-              '${l10n.setupRadioService} · ${configured == true ? l10n.setupUnchecked : l10n.setupNeedsConfig}',
+              '${l10n.setupRadioService} · ${configured == null
+                  ? l10n.setupLoading
+                  : configured
+                  ? l10n.setupUnchecked
+                  : l10n.setupNeedsConfig}',
             ),
             if (!locked && configured == false) const _Vrn76ModelAction(),
           ],

@@ -132,142 +132,120 @@ class _RecordingSetupScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
+    final theme = Theme.of(context);
     final selected = ref.watch(transcriptionModeProvider);
-    final localStatus = ref.watch(_localModelStatusProvider);
+    final local = ref.watch(_localModelStatusProvider);
+    final localReady = local.asData?.value['installed'] == true;
     final recorder = ref.watch(recordingSessionProvider);
     final locked = recorder.isRecording || recorder.isProcessing;
+    final recordOnly = selected == TranscriptionMode.recordOnly;
+    final onDevice = selected == TranscriptionMode.localAfterQso;
+    void openLocal() => unawaited(_openLocalSetup(context, ref));
+
     return Scaffold(
       appBar: AppBar(title: Text(l.recordingSetup)),
-      body: ListView(
-        padding: AppLayout.settingsPagePadding,
-        children: [
-          Text(l.recordingSetupHelp),
-          const SizedBox(height: AppLayout.groupGap),
-          _SetupCard(
-            icon: Icons.mic_none,
-            title: l.recordOnly,
-            status: selected == TranscriptionMode.recordOnly
-                ? l.setupCurrentMode
-                : l.setupCanUse,
-            help: l.setupLocalAudio,
-            action: selected == TranscriptionMode.recordOnly
-                ? null
-                : l.setupUseMode,
-            onAction: locked
-                ? null
-                : () => _chooseRecordingMode(
-                    context,
-                    ref,
-                    TranscriptionMode.recordOnly,
-                  ),
-          ),
-          _SetupCard(
-            icon: Icons.smartphone,
-            title: l.deviceTranscription,
-            status: localStatus.when(
-              data: (status) => _deviceSetupLabel(l, status, selected),
-              error: (_, _) => l.setupLoadFailed,
-              loading: () => l.setupDeviceLoading,
-            ),
-            help: l.setupDeviceHelp,
-            action: localStatus.asData?.value['installed'] == true
-                ? l.setupManageLocal
-                : l.setupAvailableActions,
-            onAction: locked ? null : () => _openLocalSetup(context, ref),
-          ),
-          for (final (task, mode, icon) in const [
-            (
-              ModelAssignmentTask.transcription,
-              TranscriptionMode.afterQso,
-              Icons.cloud_outlined,
-            ),
-            (
-              ModelAssignmentTask.transcriptionStreaming,
-              TranscriptionMode.streaming,
-              Icons.closed_caption_outlined,
-            ),
-            (
-              ModelAssignmentTask.structuring,
-              null,
-              Icons.auto_awesome_outlined,
-            ),
-          ])
-            _CloudSetupCard(
-              task: task,
-              mode: mode,
-              icon: icon,
-              selected: selected == mode,
-              locked: locked,
-            ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton(
-              onPressed: locked
-                  ? null
-                  : () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => const AiModelSettingsScreen(),
-                      ),
-                    ),
-              child: Text(l.providerManagement),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SetupCard extends StatelessWidget {
-  const _SetupCard({
-    required this.icon,
-    required this.title,
-    required this.status,
-    required this.help,
-    this.action,
-    this.onAction,
-    this.secondary,
-  });
-
-  final IconData icon;
-  final String title;
-  final String status;
-  final String help;
-  final String? action;
-  final VoidCallback? onAction;
-  final Widget? secondary;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppLayout.groupGap),
-      child: _SettingsPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppLayout.smallGap,
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: AppLayout.settingsPagePadding,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: theme.colorScheme.primary),
-                const SizedBox(width: AppLayout.smallGap),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.appItemTitle),
-                ),
-              ],
-            ),
-            Text(status, style: theme.textTheme.appMetadata),
-            Text(help, style: theme.textTheme.appSupporting),
-            if (action != null || secondary != null)
-              Wrap(
-                spacing: AppLayout.smallGap,
+            Material(
+              color: theme.colorScheme.surface,
+              shape: theme.cardTheme.shape,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
                 children: [
-                  if (action case final label?)
-                    FilledButton.tonal(onPressed: onAction, child: Text(label)),
-                  ?secondary,
+                  _SetupRow(
+                    icon: Icons.mic_none,
+                    title: l.recordOnly,
+                    selected: recordOnly,
+                    status: recordOnly ? null : l.setupCanUse,
+                    detail: l.setupLocalAudio,
+                    action: recordOnly ? null : l.setupUseShort,
+                    useAction: !recordOnly,
+                    onTap: locked || recordOnly
+                        ? null
+                        : () => _chooseRecordingMode(
+                            context,
+                            ref,
+                            TranscriptionMode.recordOnly,
+                          ),
+                  ),
+                  const Divider(height: 1),
+                  _SetupRow(
+                    icon: Icons.smartphone,
+                    title: l.deviceTranscription,
+                    selected: onDevice,
+                    status: local.when(
+                      data: (status) => _deviceSetupLabel(l, status, selected),
+                      error: (_, _) => l.setupLoadFailed,
+                      loading: () => l.setupDeviceLoading,
+                    ),
+                    detail: l.setupDeviceAudioShort,
+                    action: localReady && !onDevice
+                        ? l.setupUseShort
+                        : localReady
+                        ? l.setupManageShort
+                        : l.setupInstallShort,
+                    onTap: locked
+                        ? null
+                        : localReady && !onDevice
+                        ? () => _chooseRecordingMode(
+                            context,
+                            ref,
+                            TranscriptionMode.localAfterQso,
+                          )
+                        : openLocal,
+                    useAction: localReady && !onDevice,
+                    extraAction: !locked && localReady && !onDevice
+                        ? openLocal
+                        : null,
+                    extraLabel: l.setupManageLocal,
+                  ),
+                  const Divider(height: 1),
+                  _CloudSetupRow(
+                    task: ModelAssignmentTask.transcription,
+                    mode: TranscriptionMode.afterQso,
+                    icon: Icons.cloud_outlined,
+                    selected: selected == TranscriptionMode.afterQso,
+                    locked: locked,
+                  ),
+                  const Divider(height: 1),
+                  _CloudSetupRow(
+                    task: ModelAssignmentTask.transcriptionStreaming,
+                    mode: TranscriptionMode.streaming,
+                    icon: Icons.closed_caption_outlined,
+                    selected: selected == TranscriptionMode.streaming,
+                    locked: locked,
+                  ),
                 ],
               ),
+            ),
+            const SizedBox(height: AppLayout.groupGap),
+            Material(
+              color: theme.colorScheme.surface,
+              shape: theme.cardTheme.shape,
+              clipBehavior: Clip.antiAlias,
+              child: _CloudSetupRow(
+                task: ModelAssignmentTask.structuring,
+                icon: Icons.auto_awesome_outlined,
+                selected: false,
+                locked: locked,
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: locked
+                    ? null
+                    : () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => const AiModelSettingsScreen(),
+                        ),
+                      ),
+                child: Text(l.providerManagement),
+              ),
+            ),
           ],
         ),
       ),
@@ -275,8 +253,179 @@ class _SetupCard extends StatelessWidget {
   }
 }
 
-class _CloudSetupCard extends ConsumerWidget {
-  const _CloudSetupCard({
+class _SetupRow extends StatelessWidget {
+  const _SetupRow({
+    required this.icon,
+    required this.title,
+    required this.selected,
+    required this.status,
+    required this.detail,
+    required this.action,
+    required this.onTap,
+    this.service,
+    this.useAction = false,
+    this.extraAction,
+    this.extraLabel,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool selected;
+  final String? status;
+  final String detail;
+  final String? action;
+  final VoidCallback? onTap;
+  final String? service;
+  final bool useAction;
+  final VoidCallback? extraAction;
+  final String? extraLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final metadata = theme.textTheme.appMetadata.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    return Ink(
+      color: selected ? colors.primaryContainer.withAlpha(70) : null,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              selected: selected,
+              child: InkWell(
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppLayout.controlHeight,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      12,
+                      AppLayout.smallGap,
+                      extraAction == null ? 12 : 4,
+                      AppLayout.smallGap,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            icon,
+                            size: 20,
+                            color: selected
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: AppLayout.smallGap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 3,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 3,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Text(
+                                          title,
+                                          style: theme.textTheme.appItemTitle,
+                                        ),
+                                        if (selected)
+                                          DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              color: colors.primaryContainer,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                              child: Text(
+                                                l.setupCurrentShort,
+                                                style: theme
+                                                    .textTheme
+                                                    .appMetadata
+                                                    .copyWith(
+                                                      color: colors
+                                                          .onPrimaryContainer,
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (action case final label?
+                                      when onTap != null) ...[
+                                    const SizedBox(width: AppLayout.smallGap),
+                                    Text(
+                                      label,
+                                      style: theme.textTheme.appCompactTitle
+                                          .copyWith(
+                                            color: useAction || !selected
+                                                ? colors.primary
+                                                : colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              if (status != null || service != null)
+                                Wrap(
+                                  spacing: AppLayout.smallGap,
+                                  runSpacing: 2,
+                                  children: [
+                                    if (status case final text?)
+                                      Text(text, style: metadata),
+                                    if (service case final text?)
+                                      Text(text, style: metadata),
+                                  ],
+                                ),
+                              Text(
+                                detail,
+                                style: theme.textTheme.appSupporting.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (extraAction != null)
+            IconButton(
+              tooltip: extraLabel,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              onPressed: extraAction,
+              icon: const Icon(Icons.tune, size: 20),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CloudSetupRow extends ConsumerWidget {
+  const _CloudSetupRow({
     required this.task,
     this.mode,
     required this.icon,
@@ -293,29 +442,44 @@ class _CloudSetupCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final status = ref.watch(_taskConfigurationProvider(task));
-    final config = status.asData?.value;
+    final configuration = ref.watch(_taskConfigurationProvider(task));
+    final config = configuration.asData?.value;
     final ready = config?.complete == true;
-    return _SetupCard(
+    final canSelect = ready && !selected && mode != null;
+    void manage() => unawaited(_openCloudTask(context, task));
+
+    return _SetupRow(
       icon: icon,
       title: _setupTaskLabel(l, task),
-      status: [
-        if (selected) l.setupCurrentMode,
-        _cloudSetupStatus(l, status),
-      ].join(' · '),
-      help: _setupTaskHelp(l, task),
-      action: ready
-          ? l.setupManageService
-          : task == ModelAssignmentTask.structuring
-          ? l.setupConfigureAi
-          : l.setupAvailableActions,
-      onAction: locked ? null : () => _openCloudTask(context, task),
-      secondary: !ready || locked || selected || mode == null
+      selected: selected,
+      status: configuration.when(
+        data: (value) => ready
+            ? l.setupUnchecked
+            : task == ModelAssignmentTask.structuring && value == null
+            ? l.setupAiOff
+            : l.setupNeedsConfig,
+        error: (_, _) => l.setupLoadFailed,
+        loading: () => l.setupLoading,
+      ),
+      service: config?.profile.name,
+      detail: switch (task) {
+        ModelAssignmentTask.transcription => l.setupCloudAudioShort,
+        ModelAssignmentTask.transcriptionStreaming => l.setupLiveAudioShort,
+        ModelAssignmentTask.structuring => l.setupAiAudioShort,
+      },
+      action: canSelect
+          ? l.setupUseShort
+          : ready
+          ? l.setupChangeShort
+          : l.setupSetUpShort,
+      useAction: canSelect,
+      onTap: locked
           ? null
-          : TextButton(
-              onPressed: () => _chooseRecordingMode(context, ref, mode!),
-              child: Text(l.setupUseMode),
-            ),
+          : canSelect
+          ? () => _chooseRecordingMode(context, ref, mode!)
+          : manage,
+      extraAction: !locked && canSelect ? manage : null,
+      extraLabel: l.setupManageTask(_setupTaskLabel(l, task)),
     );
   }
 }
@@ -328,7 +492,7 @@ String _cloudSetupStatus(
       ? '${config!.profile.name} · ${l.setupUnchecked}'
       : l.setupNeedsConfig,
   error: (_, _) => l.setupLoadFailed,
-  loading: () => l.setupDeviceLoading,
+  loading: () => l.setupLoading,
 );
 
 String _deviceSetupLabel(
@@ -966,10 +1130,21 @@ class _RecordSetupSummary extends ConsumerWidget {
           children: [
             Text(status, style: Theme.of(context).textTheme.appMetadata),
             if (mode == TranscriptionMode.streaming && isRadio)
-              Text(
-                radio!.allowRealtime && _radioLinked(radio)
-                    ? l.setupRadioAuthorized
-                    : l.setupRadioNotAuthorized,
+              Wrap(
+                spacing: AppLayout.smallGap,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    _radioLinked(radio)
+                        ? l.setupRadioLinked
+                        : l.setupRadioDisconnected,
+                  ),
+                  Text(
+                    radio!.allowRealtime && _radioLinked(radio)
+                        ? l.setupRadioAuthorized
+                        : l.setupRadioNotAuthorized,
+                  ),
+                ],
               ),
             Text(help, style: Theme.of(context).textTheme.appSupporting),
           ],

@@ -28,7 +28,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('录音与转写'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '配置转写').first);
+    await tester.tap(find.text('安装'));
     await tester.pumpAndSettle();
 
     final advanced = find.text('高级设置');
