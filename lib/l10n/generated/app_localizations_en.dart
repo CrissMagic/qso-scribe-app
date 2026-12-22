@@ -1860,6 +1860,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterSummary => 'Filters';
 
   @override
+  String get reviewUnsavedTitle => 'Save your edits before leaving?';
+
+  @override
+  String get recordingOpenAppPermissions => 'Open app permissions';
+
+  @override
+  String get cockpitCounterpartyPower => 'TX power';
+
+  @override
+  String get reviewKeepEditing => 'Keep editing';
+
+  @override
+  String get reviewDiscardEdits => 'Discard edits';
+
+  @override
+  String get reviewChooseDateTime => 'Choose date and time';
+
+  @override
+  String get reviewFillField => 'Enter a value to review this field';
+
+  @override
+  String get exportConfirmedPending => 'Confirmed, awaiting export';
+
+  @override
+  String get exportHistoryLoadFailed => 'Could not load export history.';
+
+  @override
+  String get exportWriteFailed => 'Could not save the export. Try again.';
+
+  @override
+  String get exportFileNameUnavailable => 'Earlier export';
+
+  @override
+  String get exportOpenFile => 'Open exported file';
+
+  @override
+  String get exportOpenFailed => 'The exported file could not be opened.';
+
+  @override
+  String get exportPreviewTruncated =>
+      'This preview shows the beginning of the file.';
+
+  @override
+  String exportHistoryWriteFailed(String fileName) {
+    return 'Saved $fileName. The export history could not be updated.';
+  }
+
+  @override
+  String get exportBandFromFrequency => 'Band derived from frequency';
+
+  @override
   String get generatedLog => 'Generated QSO';
 
   @override
@@ -3013,7 +3064,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localAsrRecordHelp =>
-      'Open a saved recording and choose Transcribe on device. This mode works after recording.';
+      'With the model installed, recordings are transcribed on this device after saving. Open the saved recording to retry.';
 
   @override
   String localAsrRequirements(String bytes) {
@@ -3313,7 +3364,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupDeviceHelp =>
-      'Turn a saved recording into text on this device from Review.';
+      'Transcribe recordings on this device after saving. Retry from Review.';
 
   @override
   String get setupCloudAudio =>

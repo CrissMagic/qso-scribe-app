@@ -163,6 +163,12 @@ void main() {
       expect(find.text('Confirm and save'), findsNothing);
       await tester.enterText(callsign, 'K1ABC/P');
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save your edits before leaving?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('K1ABC/P'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Keep pending review'));
       await tester.pumpAndSettle();
@@ -172,6 +178,16 @@ void main() {
       expect(saved.dateTime.value!.isBefore(before), isFalse);
       expect(saved.status, LogStatus.needsReview);
       expect(find.byType(FirstRunSetupScreen), findsOneWidget);
+      await tester.tap(find.text('Enter QSO manually'));
+      await tester.pumpAndSettle();
+      await tester.enterText(callsign, 'W1AW');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+      expect(repository.saved?.status, LogStatus.draft);
+      expect(repository.saved?.callsign.value, 'W1AW');
     },
   );
 

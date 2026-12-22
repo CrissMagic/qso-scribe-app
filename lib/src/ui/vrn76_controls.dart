@@ -44,6 +44,7 @@ Map<String, String> _vrn76PeerLabels(AppLocalizations l10n) => {
   'qth': l10n.qth,
   'rig': l10n.rig,
   'antenna': l10n.antenna,
+  'txPower': l10n.cockpitCounterpartyPower,
   'received': l10n.receivedRst,
   'sent': l10n.sentRst,
 };
@@ -825,18 +826,28 @@ class _Vrn76Sentence extends StatelessWidget {
   }
 }
 
-Map<String, QsoField<String>?> _vrn76PeerFields(QsoDraft? draft) => {
+Map<String, QsoField<String>?> _vrn76PeerFields(
+  QsoDraft? draft, {
+  QsoField<String>? transmitPower,
+}) => {
   'callsign': draft?.callsign,
   'qth': draft?.qth,
   'rig': draft?.rig,
   'antenna': draft?.antenna,
+  'txPower': transmitPower,
   'received': draft?.receivedRst,
   'sent': draft?.sentRst,
 };
 
 class _Vrn76Peer extends ConsumerWidget {
-  const _Vrn76Peer({required this.draft});
+  const _Vrn76Peer({
+    required this.draft,
+    this.transmitPower,
+    this.provisionalSource,
+  });
   final QsoDraft? draft;
+  final QsoField<String>? transmitPower;
+  final String? provisionalSource;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -844,50 +855,63 @@ class _Vrn76Peer extends ConsumerWidget {
     final l10n = context.l10n;
     final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
     final labels = _vrn76PeerLabels(l10n);
-    final fields = _vrn76PeerFields(draft);
-    Widget field(String key, {IconData? icon, bool report = false}) {
+    final fields = _vrn76PeerFields(draft, transmitPower: transmitPower);
+    Widget field(String key, {bool report = false}) {
       final field = fields[key];
       final label = labels[key]!;
       final value = field?.value.isNotEmpty == true ? field!.value : '—';
       final conflict =
           (field?.confidence ?? 1) < 0.5 && field?.sourceText != null;
+      final provisional =
+          provisionalSource != null &&
+          field?.sourceText?.split('\n').contains(provisionalSource) == true;
+      TextStyle? style(TextStyle? base) =>
+          provisional ? base?.copyWith(fontStyle: FontStyle.italic) : base;
       return Tooltip(
-        message: '$label · $value',
+        message: [
+          '$label · $value',
+          if (conflict) l10n.vrn76Conflict,
+          if (provisional) l10n.cockpitPartial,
+          ?field?.sourceText,
+        ].join('\n'),
         excludeFromSemantics: true,
         child: Row(
           spacing: 5,
           children: [
-            if (icon != null)
-              Icon(
-                icon,
-                semanticLabel: label,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            if (!report && key != 'callsign')
+              Text(label, style: theme.textTheme.appSupporting),
             Expanded(
-              child: FittedBox(
-                alignment: AlignmentDirectional.centerStart,
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  spacing: 5,
-                  children: [
-                    if (report)
-                      Text(label, style: theme.textTheme.appSupporting),
-                    Text(
+              child: report
+                  ? FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        spacing: 4,
+                        children: [
+                          Text(label, style: theme.textTheme.appSupporting),
+                          Text(
+                            value,
+                            style: style(
+                              theme.textTheme.appMetricValue.appTabular,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Text(
                       value,
-                      style: key == 'callsign'
-                          ? theme.textTheme.appPageTitle.appMonospace
-                          : report
-                          ? theme.textTheme.appMetricValue.appTabular
-                          : theme.textTheme.appCompactTitle,
+                      maxLines: key == 'antenna' ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style(
+                        key == 'callsign'
+                            ? theme.textTheme.appMetricValue.appMonospace
+                            : theme.textTheme.appCompactTitle,
+                      ),
                     ),
-                  ],
-                ),
-              ),
             ),
             if (conflict)
               Tooltip(
-                message: l10n.vrn76Conflict,
+                message: '${l10n.vrn76Conflict}\n${field!.sourceText}',
                 child: Icon(
                   Icons.help_outline,
                   size: 18,
@@ -900,7 +924,7 @@ class _Vrn76Peer extends ConsumerWidget {
     }
 
     return Column(
-      spacing: 6,
+      spacing: 4,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.vrn76Counterparty, style: theme.textTheme.appSupporting),
@@ -914,14 +938,10 @@ class _Vrn76Peer extends ConsumerWidget {
                   Expanded(child: field(key, report: true)),
             ],
           ),
-        for (final entry in const {
-          'qth': Icons.place_outlined,
-          'rig': Icons.radio,
-          'antenna': Icons.cell_tower,
-        }.entries)
-          if (!hidden.contains(entry.key) &&
-              fields[entry.key]?.value.isNotEmpty == true)
-            field(entry.key, icon: entry.value),
+        for (final key in ['qth', 'rig', 'antenna'])
+          if (!hidden.contains(key)) field(key),
+        if (!hidden.contains('txPower') && transmitPower != null)
+          field('txPower'),
       ],
     );
   }

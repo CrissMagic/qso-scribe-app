@@ -157,12 +157,15 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                 ],
                 if (recorder.errorMessage case final error?)
                   Text(_errorLabel(context, error)),
-                if (recording &&
-                    live != null &&
-                    live.transcriptSegments.isNotEmpty)
+                if (live != null &&
+                    (realtimeRequested || live.transcriptSegments.isNotEmpty))
                   _TranscriptCard(
                     segments: live.transcriptSegments,
                     otherCallsign: live.currentDraft.callsign.value,
+                    status: live.recognitionStatus,
+                    warning: radio ? null : live.warningMessage,
+                    recording: recording,
+                    microphoneDenied: _microphoneDenied(recorder),
                   ),
                 const SizedBox(height: AppLayout.groupGap),
                 Text(

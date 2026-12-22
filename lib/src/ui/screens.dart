@@ -45,6 +45,8 @@ import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_control.dart'
     show Vrn76Channel, RadioTemplate, Vrn76Reading;
 import '../services/vrn76/vrn76_receiver.dart';
+import '../services/vrn76/vrn76_counterparty.dart' show readCounterparty;
+import '../domain/qso_spoken_values.dart' show callsignIdentities;
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
 import '../state/station_session_state.dart';
@@ -911,19 +913,15 @@ class _StreamingTab extends ConsumerWidget {
             _Vrn76RealtimeNotice(
               warning: capture.warningMessage,
               showReadiness: false,
-            )
-          else if (capture.warningMessage != null) ...[
-            const SizedBox(height: 8),
-            _PlaceholderCard(
-              title: l10n.needsReview,
-              text: _captureWarningLabel(context, capture.warningMessage!),
-              icon: Icons.info_outline,
             ),
-          ],
           const SizedBox(height: 16),
           _TranscriptCard(
             segments: transcript,
             otherCallsign: capture.currentDraft.callsign.value,
+            status: capture.recognitionStatus,
+            warning: radio ? null : capture.warningMessage,
+            recording: session.isRecording,
+            microphoneDenied: _microphoneDenied(session),
           ),
           const SizedBox(height: 16),
           _RealtimeDraftCard(
@@ -1020,7 +1018,7 @@ Future<void> _handleCompletedQso(
                         try {
                           await ref
                               .read(qsoLogProvider.notifier)
-                              .saveAndRecordInSession(draft);
+                              .recordCompletedInSession(draft);
                           ref
                               .read(qsoCaptureProvider.notifier)
                               .clearCompletedQso();
@@ -1056,9 +1054,13 @@ Future<void> _handleCompletedQso(
     ),
   );
   if (reviewNow == true && context.mounted) {
+    final latest = draft.id == null
+        ? draft
+        : await ref.read(qsoRepositoryProvider).findQso(draft.id!);
+    if (!context.mounted || latest == null) return;
     final savedStatus = await Navigator.of(context).push(
       MaterialPageRoute<LogStatus>(
-        builder: (_) => QsoReviewScreen(draft: draft, recordInSession: true),
+        builder: (_) => QsoReviewScreen(draft: latest, recordInSession: true),
       ),
     );
     if (savedStatus != null && context.mounted) {
@@ -1785,7 +1787,10 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
         (log.qth?.value.toUpperCase().contains(search) ?? false);
 
     return matchesSearch &&
-        (_status == null || log.status == _status) &&
+        (_status == null ||
+            log.status == _status ||
+            (_status == LogStatus.confirmed &&
+                log.status == LogStatus.exported)) &&
         (_band == null ||
             _band!.toLowerCase() == log.band.value.trim().toLowerCase()) &&
         (_mode == null ||
@@ -1804,9 +1809,16 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
             setState(() => _status = null);
           }),
           for (final s in LogStatus.values)
-            _optionChip(context, _statusLabel(context, s), _status == s, () {
-              setState(() => _status = s);
-            }),
+            _optionChip(
+              context,
+              s == LogStatus.confirmed
+                  ? l10n.fieldExportReviewed
+                  : _statusLabel(context, s),
+              _status == s,
+              () {
+                setState(() => _status = s);
+              },
+            ),
         ];
       case _FilterDimension.band:
         final bands =
@@ -1880,6 +1892,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   String? _mode;
   DateTime? _from;
   DateTime? _to;
+  bool _exporting = false;
 
   @override
   void dispose() {
@@ -1954,6 +1967,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                       child: Text(
                         widget.station != null && status == LogStatus.confirmed
                             ? l10n.fieldExportReviewed
+                            : status == LogStatus.confirmed
+                            ? l10n.exportConfirmedPending
                             : _statusLabel(context, status),
                       ),
                     ),
@@ -2012,7 +2027,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: selectedCount == 0 ? null : _exportToFile,
+            onPressed: selectedCount == 0 || _exporting ? null : _exportToFile,
             icon: const Icon(Icons.file_download),
             label: Text(l10n.exportToFile),
           ),
@@ -2035,7 +2050,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             error: (error, stackTrace) => [
               _PlaceholderCard(
                 title: l10n.failed,
-                text: error.toString(),
+                text: l10n.exportHistoryLoadFailed,
                 icon: Icons.error_outline,
               ),
             ],
@@ -2091,42 +2106,96 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   }
 
   Future<void> _exportToFile() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      await _writeExport();
+    } catch (_) {
+      if (mounted) showTopNotice(context, context.l10n.exportWriteFailed);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _writeExport() async {
     final l10n = context.l10n;
     final service = ref.read(exportServiceProvider);
     final filter = _currentFilter();
-    final generated = switch (_format) {
+    final repository = ref.read(exportHistoryRepositoryProvider);
+    final format = _format;
+    final generated = switch (format) {
       _ExportFormat.adif => await service.exportAdif(filter),
       _ExportFormat.csv => await service.exportCsv(filter),
       _ExportFormat.rawTranscript => await service.exportRawTranscript(filter),
     };
-    final extension = switch (_format) {
+    if (generated.qsoIds.isEmpty || !mounted) return;
+    final extension = switch (format) {
       _ExportFormat.adif => 'adi',
       _ExportFormat.csv => 'csv',
       _ExportFormat.rawTranscript => 'txt',
     };
-    final fileName =
-        'qso_export_${DateTime.now().toUtc().millisecondsSinceEpoch}.$extension';
-    final exportedPath = await FilePicker.platform.saveFile(
-      dialogTitle: l10n.exportLogs,
-      fileName: fileName,
-      type: FileType.custom,
-      allowedExtensions: [extension],
-      bytes: Uint8List.fromList(utf8.encode(generated.content)),
-    );
-    if (exportedPath == null) {
-      return;
+    final now = DateTime.now();
+    final stamp = _formatLocalDateTime(
+      now,
+    ).replaceAll(' ', '_').replaceAll(':', '-');
+    final suggestedName =
+        'QSO_$stamp-${now.second.toString().padLeft(2, '0')}.$extension';
+    String fileName;
+    String location;
+    if (Platform.isAndroid) {
+      final transfer = await (await getTemporaryDirectory()).createTemp(
+        'qso-export-',
+      );
+      try {
+        final file = File(p.join(transfer.path, suggestedName));
+        await file.writeAsString(generated.content, flush: true);
+        final result = await _logExportFiles
+            .invokeMapMethod<String, String>('saveLogExport', {
+              'name': suggestedName,
+              'path': file.path,
+              'limit': await file.length(),
+              'mime': switch (format) {
+                _ExportFormat.adif => 'application/x-adif',
+                _ExportFormat.csv => 'text/csv',
+                _ExportFormat.rawTranscript => 'text/plain',
+              },
+            });
+        if (result == null) return;
+        fileName = result['name'] ?? suggestedName;
+        location = result['uri'] ?? fileName;
+      } finally {
+        await transfer.delete(recursive: true);
+      }
+    } else {
+      final destination = await FilePicker.platform.saveFile(
+        dialogTitle: l10n.exportLogs,
+        fileName: suggestedName,
+        type: FileType.custom,
+        allowedExtensions: [extension],
+        bytes: Uint8List.fromList(utf8.encode(generated.content)),
+      );
+      if (destination == null) return;
+      fileName = p.basename(destination);
+      location = destination;
     }
-    final repository = ref.read(exportHistoryRepositoryProvider);
-    final filterSummary = _filterSummary();
     try {
       await repository.saveExport(
         format: extension,
-        filePath: exportedPath,
+        filePath: location,
         qsoCount: generated.qsoIds.length,
-        filterSummary: filterSummary,
+        filterSummary: jsonEncode({
+          'name': fileName,
+          'status': filter.status?.name ?? 'all',
+          'from': filter.from?.toIso8601String(),
+          'to': filter.to?.toIso8601String(),
+          'band': filter.band,
+          'mode': filter.mode,
+          'session': widget.station?.parameters.displayName,
+          'includeExported': filter.includeExported,
+        }),
         confirmedQsoVersions: generated.confirmedQsoVersions,
       );
-    } catch (error) {
+    } catch (_) {
       if (!mounted) {
         rethrow;
       }
@@ -2134,11 +2203,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         context: context,
         builder: (dialogContext) => _AppDialog(
           title: Text('${l10n.exportHistory} / ${l10n.status}: ${l10n.failed}'),
-          content: SelectableText(
-            '${l10n.exportedTo}: $exportedPath\n\n'
-            '${l10n.exportHistory} / ${l10n.status}: ${l10n.failed}\n\n'
-            '${l10n.errorDetail}: $error',
-          ),
+          content: Text(l10n.exportHistoryWriteFailed(fileName)),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -2151,27 +2216,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       );
       return;
     }
-    ref.invalidate(qsoLogProvider);
-    ref.invalidate(exportHistoryProvider);
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${l10n.exportedTo}: $exportedPath')),
-    );
-  }
-
-  String _filterSummary() {
-    final filter = _currentFilter();
-    return [
-      'status=${filter.status?.name ?? 'all'}',
-      'from=${filter.from?.toIso8601String() ?? ''}',
-      'to=${filter.to?.toIso8601String() ?? ''}',
-      'band=${filter.band ?? ''}',
-      'mode=${filter.mode ?? ''}',
-      if (widget.station case final station?)
-        'session=${station.parameters.displayName}',
-    ].join(';');
+    ref.invalidate(qsoLogProvider);
+    ref.invalidate(exportHistoryProvider);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${l10n.exportedTo} $fileName')));
   }
 }
 
@@ -3865,6 +3917,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   String? _audioPlaybackError;
   bool _retrying = false;
   bool _saving = false;
+  bool _confirmingExit = false;
   String? _saveError;
   late final Future<void> Function() _stopAudioPlayback;
 
@@ -3900,6 +3953,53 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     _originalAudioDeleted = draft.originalAudioDeleted;
     _rawTranscript = draft.rawTranscript;
     _transcriptSegments = draft.transcriptSegments;
+    if (draft.id != null && draft.recordingStatus == RecordingStatus.pending) {
+      ref.listenManual(qsoLogProvider, (_, next) {
+        if (_saving || _retrying) return;
+        _applyLocalResult(
+          next.value?.where((row) => row.id == draft.id).firstOrNull,
+        );
+      }, fireImmediately: true);
+    }
+  }
+
+  void _applyLocalResult(QsoDraft? current) {
+    if (current == null ||
+        _baseDraft.recordingStatus != RecordingStatus.pending ||
+        current.updatedAt == _baseDraft.updatedAt ||
+        current.audioPath != _audioPath ||
+        current.status != _baseDraft.status ||
+        (!current.locallyTranscribed &&
+            !(current.recordingStatus == RecordingStatus.failed &&
+                ref.read(transcriptionModeProvider).keepsAudioOnDevice))) {
+      return;
+    }
+    final merged = mergeStructuredFields(_buildDraft(), current);
+    setState(() {
+      _baseDraft = merged.copyWith(
+        updatedAt: current.updatedAt,
+        locallyTranscribed: current.locallyTranscribed,
+        recordingStatus: current.recordingStatus,
+        clearRecordingStatus: current.recordingStatus == null,
+        rawTranscript: current.rawTranscript,
+        transcriptSegments: current.transcriptSegments,
+        errorMessage: current.errorMessage,
+      );
+      _rawTranscript = current.rawTranscript;
+      _transcriptSegments = current.transcriptSegments;
+      for (final (key, field, controller) in [
+        (QsoFieldKey.callsign, merged.callsign, _callsignController),
+        (QsoFieldKey.qth, merged.qth, _qthController),
+        (QsoFieldKey.rig, merged.rig, _rigController),
+        (QsoFieldKey.antenna, merged.antenna, _antennaController),
+        (QsoFieldKey.sentRst, merged.sentRst, _sentRstController),
+        (QsoFieldKey.receivedRst, merged.receivedRst, _receivedRstController),
+      ]) {
+        if (!_editedFields.contains(key) && !_reviewedFields.contains(key)) {
+          controller.text = field?.value ?? '';
+        }
+      }
+    });
   }
 
   @override
@@ -3927,6 +4027,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final local =
         _baseDraft.vrn76Audio ||
         ref.watch(transcriptionModeProvider).keepsAudioOnDevice;
+    final localImportError =
+        widget.importJobId != null &&
+        _baseDraft.errorMessage?.startsWith('local_asr_') == true;
     final pending =
         _baseDraft.recordingStatus == RecordingStatus.pending ||
         _baseDraft.recordingStatus == RecordingStatus.failed;
@@ -4139,7 +4242,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     if (_baseDraft.errorMessage != null) ...[
                       const SizedBox(height: 8),
                       Text(
-                        widget.importJobId != null
+                        widget.importJobId != null && !localImportError
                             ? l10n.importManualReview
                             : _errorLabel(context, _baseDraft.errorMessage!),
                         style: Theme.of(context).textTheme.appSupporting
@@ -4162,7 +4265,13 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.refresh),
-                      label: Text(_retrying ? l10n.retrying : l10n.retry),
+                      label: Text(
+                        _retrying
+                            ? l10n.retrying
+                            : localImportError
+                            ? l10n.localAsrProcess
+                            : l10n.retry,
+                      ),
                     ),
                   ],
                 ),
@@ -4276,6 +4385,55 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   );
                 },
               ),
+              _FieldReviewFrame(
+                needsReview: _needsDateTimeReview(
+                  requiredMissing: _dateTime == null,
+                ),
+                sourceText: _baseDraft.dateTime.sourceText,
+                onReviewed: _dateTime == null
+                    ? null
+                    : () => _markFieldReviewed(QsoFieldKey.dateTime),
+                child: InkWell(
+                  onTap: () async {
+                    final date = await showDatePicker(
+                      context: context,
+                      initialDate: _dateTime ?? DateTime.now(),
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                    if (date == null || !mounted) return;
+                    if (!context.mounted) return;
+                    final time = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay.fromDateTime(
+                        _dateTime ?? DateTime.now(),
+                      ),
+                    );
+                    if (!mounted || time == null) return;
+                    setState(() {
+                      _editedFields.add(QsoFieldKey.dateTime);
+                      _dateTime = DateTime(
+                        date.year,
+                        date.month,
+                        date.day,
+                        time.hour,
+                        time.minute,
+                      );
+                    });
+                  },
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: l10n.dateTime,
+                      suffixIcon: const Icon(Icons.event, size: 18),
+                    ),
+                    child: Text(
+                      _dateTime == null
+                          ? l10n.reviewChooseDateTime
+                          : _formatDateTime(_dateTime!),
+                    ),
+                  ),
+                ),
+              ),
               if (fmo)
                 ExpansionTile(
                   key: const PageStorageKey('fmo-optional-radio-fields'),
@@ -4294,53 +4452,6 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 )
               else
                 ..._radioFields(context, fmo, bandOrFrequencyMissing),
-              _FieldReviewFrame(
-                needsReview: _needsDateTimeReview(
-                  requiredMissing: _dateTime == null,
-                ),
-                sourceText: _baseDraft.dateTime.sourceText,
-                onReviewed: () => _markFieldReviewed(QsoFieldKey.dateTime),
-                child: InkWell(
-                  onTap: () async {
-                    final date = await showDatePicker(
-                      context: context,
-                      initialDate: _dateTime ?? DateTime.now(),
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                    if (date == null || !mounted) return;
-                    if (!context.mounted) return;
-                    final time = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay.fromDateTime(
-                        _dateTime ?? DateTime.now(),
-                      ),
-                    );
-                    if (!mounted) return;
-                    setState(() {
-                      _editedFields.add(QsoFieldKey.dateTime);
-                      _dateTime = time == null
-                          ? date
-                          : DateTime(
-                              date.year,
-                              date.month,
-                              date.day,
-                              time.hour,
-                              time.minute,
-                            );
-                    });
-                  },
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: l10n.dateTime,
-                      suffixIcon: const Icon(Icons.event, size: 18),
-                    ),
-                    child: Text(
-                      _dateTime == null ? '—' : _formatDateTime(_dateTime!),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -4533,8 +4644,12 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         ],
       ),
     );
-    return PopScope(
-      canPop: !busy,
+    final protectDraft = hasUnsavedEdits && !widget.practice;
+    return PopScope<LogStatus>(
+      canPop: !busy && !protectDraft,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !busy && protectDraft) unawaited(_confirmExit());
+      },
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -4575,6 +4690,48 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmExit() async {
+    if (_confirmingExit) return;
+    _confirmingExit = true;
+    final l10n = context.l10n;
+    try {
+      final decision = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => _AppDialog(
+          title: Text(l10n.reviewUnsavedTitle),
+          content: const SizedBox.shrink(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(l10n.reviewKeepEditing),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: Text(l10n.reviewDiscardEdits),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialog).pop(true),
+              child: Text(l10n.saveDraft),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || decision == null) return;
+      if (!decision) {
+        Navigator.of(context).pop();
+      } else {
+        final target = _baseDraft.id == null
+            ? LogStatus.draft
+            : status == LogStatus.confirmed || status == LogStatus.exported
+            ? LogStatus.confirmed
+            : status;
+        await _saveReview(target);
+      }
+    } finally {
+      _confirmingExit = false;
+    }
   }
 
   Widget _buildSaveActions({required bool busy, required bool canConfirm}) {
@@ -4652,7 +4809,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         requiredMissing: bandOrFrequencyMissing,
       ),
       sourceText: _baseDraft.band.sourceText,
-      onReviewed: () => _markFieldReviewed(QsoFieldKey.band),
+      onReviewed: _band == null
+          ? null
+          : () => _markFieldReviewed(QsoFieldKey.band),
       child: _BandDropdown(
         value: _band,
         helperText: _bandSuggested ? l10n.suggestedBand : null,
@@ -4670,7 +4829,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         requiredMissing: bandOrFrequencyMissing,
       ),
       sourceText: _baseDraft.frequency.sourceText,
-      onReviewed: () => _markFieldReviewed(QsoFieldKey.frequency),
+      onReviewed: _frequencyController.text.trim().isEmpty
+          ? null
+          : () => _markFieldReviewed(QsoFieldKey.frequency),
       child: TextFormField(
         controller: _frequencyController,
         decoration: InputDecoration(
@@ -4700,7 +4861,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           requiredMissing: !fmo && _mode == null,
         ),
         sourceText: _baseDraft.mode.sourceText,
-        onReviewed: () => _markFieldReviewed(QsoFieldKey.mode),
+        onReviewed: _mode == null
+            ? null
+            : () => _markFieldReviewed(QsoFieldKey.mode),
         child: _ModeDropdown(
           value: _mode,
           requiredField: manual,
@@ -4786,8 +4949,18 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       }
       if (!mounted) return;
       Navigator.of(context).pop(targetStatus);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      if (error is StateError &&
+          error.message == 'recording_changed' &&
+          _baseDraft.recordingStatus == RecordingStatus.pending &&
+          _baseDraft.id != null) {
+        final latest = await AsyncValue.guard(
+          () => ref.read(qsoRepositoryProvider).findQso(_baseDraft.id!),
+        );
+        if (!mounted) return;
+        _applyLocalResult(latest.value);
+      }
       setState(() => _saveError = l10n.qsoSaveFailed);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -5070,19 +5243,20 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     QsoField<String> field, {
     bool requiredMissing = false,
   }) {
+    if (requiredMissing) return !_baseDraft.manualEntry;
     if (_editedFields.contains(key) ||
         _reviewedFields.contains(key) ||
         field.userEdited ||
         field.reviewed) {
       return false;
     }
-    return ((field.value.trim().isNotEmpty ||
-                (field.sourceText?.trim().isNotEmpty ?? false)) &&
-            field.confidence < 0.75) ||
-        (requiredMissing && !_baseDraft.manualEntry);
+    return (field.value.trim().isNotEmpty ||
+            (field.sourceText?.trim().isNotEmpty ?? false)) &&
+        field.confidence < 0.75;
   }
 
   bool _needsDateTimeReview({required bool requiredMissing}) {
+    if (requiredMissing) return true;
     final field = _baseDraft.dateTime;
     if (_editedFields.contains(QsoFieldKey.dateTime) ||
         _reviewedFields.contains(QsoFieldKey.dateTime) ||
@@ -5090,12 +5264,27 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         field.reviewed) {
       return false;
     }
-    return (field.value != null && field.confidence < 0.75) || requiredMissing;
+    return field.value != null && field.confidence < 0.75;
   }
 
   Future<void> _retryFinishQso() async {
     setState(() => _retrying = true);
     try {
+      if (widget.importJobId != null &&
+          (_baseDraft.errorMessage?.startsWith('local_asr_') == true ||
+              ref.read(transcriptionModeProvider).keepsAudioOnDevice)) {
+        final draft = await ref
+            .read(importJobsProvider.notifier)
+            .transcribeImportOnDevice(_buildDraft());
+        if (!mounted) return;
+        setState(() {
+          _baseDraft = draft;
+          _rawTranscript = draft.rawTranscript;
+          _transcriptSegments = draft.transcriptSegments;
+          _retrying = false;
+        });
+        return;
+      }
       final draft = _baseDraft.isFmo
           ? (await ref
                     .read(qsoIntakeServiceProvider)
@@ -5590,14 +5779,38 @@ class _StatusPanel extends StatelessWidget {
 }
 
 class _TranscriptCard extends ConsumerWidget {
-  const _TranscriptCard({required this.segments, required this.otherCallsign});
+  const _TranscriptCard({
+    required this.segments,
+    required this.otherCallsign,
+    required this.status,
+    required this.warning,
+    required this.recording,
+    this.microphoneDenied = false,
+  });
 
   final List<TranscriptSegment> segments;
   final String otherCallsign;
+  final LiveRecognitionStatus? status;
+  final String? warning;
+  final bool recording;
+  final bool microphoneDenied;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ownCallsign = ref.watch(callsignProvider);
+    final l10n = context.l10n;
+    final missingService =
+        warning == 'streaming_not_configured' ||
+        (!recording && ref.watch(streamingConfiguredProvider).value == false);
+    final emptyLabel = switch ((warning, recording, status)) {
+      _ when microphoneDenied => l10n.microphonePermissionDenied,
+      _ when missingService => l10n.streamingAdapterNotConfigured,
+      (final reason?, _, _) => _captureWarningLabel(context, reason),
+      (_, false, _) => l10n.waitingToRecord,
+      (_, true, LiveRecognitionStatus.live) => l10n.noStreamingTranscript,
+      (_, true, LiveRecognitionStatus.connecting) => l10n.cockpitConnecting,
+      _ => l10n.cockpitUnavailable,
+    };
     return _CardSection(
       title: context.l10n.liveTranscript,
       children: [
@@ -5630,7 +5843,7 @@ class _TranscriptCard extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
-                      context.l10n.noStreamingTranscript,
+                      emptyLabel,
                       style: Theme.of(context).textTheme.appBody.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -5640,6 +5853,10 @@ class _TranscriptCard extends ConsumerWidget {
               ),
             ],
           ),
+        if (microphoneDenied)
+          const _MicrophonePermissionAction()
+        else if (missingService)
+          const _Vrn76ModelAction(),
         for (var index = 0; index < segments.length; index += 1)
           _TranscriptBubble(
             key: ValueKey(segments[index].id ?? 'partial_$index'),
@@ -5655,6 +5872,25 @@ class _TranscriptCard extends ConsumerWidget {
       ],
     );
   }
+}
+
+bool _microphoneDenied(RecordingSessionState session) =>
+    session.errorMessage?.endsWith('microphone_permission_denied') == true;
+
+class _MicrophonePermissionAction extends StatelessWidget {
+  const _MicrophonePermissionAction();
+
+  @override
+  Widget build(BuildContext context) => Platform.isAndroid
+      ? TextButton(
+          onPressed: () async {
+            await const MethodChannel(
+              'qso_scribe/display',
+            ).invokeMethod<bool>('openAppSettings');
+          },
+          child: Text(context.l10n.recordingOpenAppPermissions),
+        )
+      : const SizedBox.shrink();
 }
 
 class _TranscriptBubble extends ConsumerStatefulWidget {
@@ -6527,30 +6763,147 @@ class _ProviderSummaryTile extends StatelessWidget {
   }
 }
 
-class _ExportHistoryItem extends StatelessWidget {
+const _logExportFiles = MethodChannel('qso_scribe/local_backup');
+
+class _ExportHistoryItem extends StatefulWidget {
   const _ExportHistoryItem({required this.entry});
 
   final ExportHistoryEntry entry;
 
   @override
+  State<_ExportHistoryItem> createState() => _ExportHistoryItemState();
+}
+
+class _ExportHistoryItemState extends State<_ExportHistoryItem> {
+  ExportHistoryEntry get entry => widget.entry;
+  late final Future<bool> _canOpen = _openStatus();
+
+  Future<bool> _openStatus() async {
+    if (!Platform.isAndroid || !entry.filePath.startsWith('content://')) {
+      return false;
+    }
+    try {
+      return await _logExportFiles.invokeMethod<bool>(
+            'canOpenLogExport',
+            entry.filePath,
+          ) ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Map<String, Object?> _filters() {
+    try {
+      return (jsonDecode(entry.filterSummary) as Map).cast<String, Object?>();
+    } catch (_) {
+      return {
+        for (final filter in entry.filterSummary.split(';'))
+          if (filter.indexOf('=') case final split when split > 0)
+            filter.substring(0, split): filter.substring(split + 1),
+      };
+    }
+  }
+
+  Future<void> _openFile(String name) async {
+    final l10n = context.l10n;
+    try {
+      if (await _logExportFiles.invokeMethod<bool>(
+            'openLogExport',
+            entry.filePath,
+          ) ==
+          true) {
+        return;
+      }
+      final preview = await _logExportFiles.invokeMapMethod<String, Object>(
+        'previewLogExport',
+        entry.filePath,
+      );
+      if (!mounted) return;
+      final bytes = preview?['bytes'];
+      if (bytes is! Uint8List) {
+        showTopNotice(context, l10n.exportOpenFailed);
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => _AppDialog(
+          title: Text(name),
+          content: SingleChildScrollView(
+            child: SelectableText(
+              [
+                utf8.decode(bytes, allowMalformed: true),
+                if (preview?['truncated'] == true) l10n.exportPreviewTruncated,
+              ].join('\n'),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(MaterialLocalizations.of(dialog).closeButtonLabel),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted) showTopNotice(context, l10n.exportOpenFailed);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final filters = _filters();
+    final pathName = p.basename(entry.filePath);
+    final name =
+        filters['name'] as String? ??
+        (p.extension(pathName).toLowerCase() == '.${entry.format.toLowerCase()}'
+            ? pathName
+            : l10n.exportFileNameUnavailable);
+    final selected = LogStatus.values
+        .where((status) => status.name == filters['status'])
+        .firstOrNull;
+    final status = selected == null
+        ? l10n.all
+        : selected == LogStatus.confirmed
+        ? (filters['includeExported'] == true || filters['session'] != null
+              ? l10n.fieldExportReviewed
+              : l10n.exportConfirmedPending)
+        : _statusLabel(context, selected);
+    final condition = [
+      status,
+      for (final (key, label) in [('band', l10n.band), ('mode', l10n.mode)])
+        if (filters[key] case final String value when value.isNotEmpty)
+          '$label $value',
+      for (final (key, label) in [('from', l10n.fromDate), ('to', l10n.toDate)])
+        if (DateTime.tryParse(filters[key] as String? ?? '') case final date?)
+          '$label ${_formatLocalDateTime(date.toLocal()).substring(0, 10)}',
+      if (filters['session'] case final String session when session.isNotEmpty)
+        session,
+    ].join(' · ');
     return ListTile(
       shape: RoundedRectangleBorder(
         side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
-      title: Text(
-        '${entry.format.toUpperCase()} · ${entry.qsoCount} ${l10n.qsoCountUnit}',
-      ),
+      title: Text(name),
       subtitle: Text(
         [
-          _formatLocalDateTime(entry.createdAt),
-          '${l10n.exportPath}: ${entry.filePath}',
-          '${l10n.filterSummary}: ${entry.filterSummary}',
+          '${_formatLocalDateTime(entry.createdAt)} · ${entry.qsoCount} ${l10n.qsoCountUnit}',
+          '${l10n.filterSummary} $condition',
         ].join('\n'),
       ),
       isThreeLine: true,
       leading: const Icon(Icons.history),
+      trailing: FutureBuilder<bool>(
+        future: _canOpen,
+        builder: (context, snapshot) => snapshot.data == true
+            ? IconButton(
+                tooltip: l10n.exportOpenFile,
+                icon: const Icon(Icons.open_in_new),
+                onPressed: () => _openFile(name),
+              )
+            : const SizedBox.shrink(),
+      ),
     );
   }
 }
@@ -7336,7 +7689,9 @@ class _ReviewField extends StatelessWidget {
     return _FieldReviewFrame(
       needsReview: needsReview,
       sourceText: sourceText,
-      onReviewed: onReviewed,
+      onReviewed: requiredField && controller.text.trim().isEmpty
+          ? null
+          : onReviewed,
       child: TextFormField(
         controller: controller,
         maxLines: maxLines,
@@ -7400,7 +7755,9 @@ class _FieldReviewFrame extends StatelessWidget {
           if (needsReview) ...[
             const SizedBox(height: 8),
             Text(
-              context.l10n.reviewRequired,
+              onReviewed == null
+                  ? context.l10n.reviewFillField
+                  : context.l10n.reviewRequired,
               style: Theme.of(context).textTheme.appMetadata.copyWith(
                 color: colors.onSecondaryContainer,
               ),
@@ -7414,17 +7771,18 @@ class _FieldReviewFrame extends StatelessWidget {
                 ),
               ),
             ],
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onReviewed,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppLayout.primaryActionHeight),
+            if (onReviewed != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onReviewed,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, AppLayout.primaryActionHeight),
+                  ),
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: Text(context.l10n.confirmFieldCorrect),
                 ),
-                icon: const Icon(Icons.check_circle_outline),
-                label: Text(context.l10n.confirmFieldCorrect),
               ),
-            ),
           ],
         ],
       ),

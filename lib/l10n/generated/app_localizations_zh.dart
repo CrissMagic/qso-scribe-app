@@ -1720,6 +1720,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filterSummary => '筛选条件';
 
   @override
+  String get reviewUnsavedTitle => '离开前保存本次编辑？';
+
+  @override
+  String get recordingOpenAppPermissions => '打开应用权限';
+
+  @override
+  String get cockpitCounterpartyPower => '发射功率';
+
+  @override
+  String get reviewKeepEditing => '继续填写';
+
+  @override
+  String get reviewDiscardEdits => '放弃编辑';
+
+  @override
+  String get reviewChooseDateTime => '选择日期和时间';
+
+  @override
+  String get reviewFillField => '请补填这个字段';
+
+  @override
+  String get exportConfirmedPending => '已确认、待导出';
+
+  @override
+  String get exportHistoryLoadFailed => '无法加载导出历史。';
+
+  @override
+  String get exportWriteFailed => '无法保存导出文件，请重试。';
+
+  @override
+  String get exportFileNameUnavailable => '早期导出文件';
+
+  @override
+  String get exportOpenFile => '打开导出文件';
+
+  @override
+  String get exportOpenFailed => '无法打开导出文件。';
+
+  @override
+  String get exportPreviewTruncated => '预览仅显示文件开头。';
+
+  @override
+  String exportHistoryWriteFailed(String fileName) {
+    return '已保存 $fileName，导出历史未能更新。';
+  }
+
+  @override
+  String get exportBandFromFrequency => '波段由频率推算';
+
+  @override
   String get generatedLog => '关联 QSO';
 
   @override
@@ -2811,7 +2861,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localAsrSettingsHelp => '在本机转写已保存的中英文录音，无需云端密钥。录音和转写文本留在本机。';
 
   @override
-  String get localAsrRecordHelp => '录音结束后打开已保存的条目，选择「在本机转写」。';
+  String get localAsrRecordHelp => '模型已安装时，录音保存后会自动在本机转写。需要重试时可打开已保存的录音。';
 
   @override
   String localAsrRequirements(String bytes) {
@@ -3084,7 +3134,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupLocalAudio => '音频留在本机。';
 
   @override
-  String get setupDeviceHelp => '在复核页将录音转成文字，处理在本机完成。';
+  String get setupDeviceHelp => '录音保存后在本机转写，可从复核页重试。';
 
   @override
   String get setupCloudAudio => '录音结束时将手机音频发往所选服务，可能产生费用。';

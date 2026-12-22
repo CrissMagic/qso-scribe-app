@@ -6,6 +6,25 @@ import 'package:qso_scribe_app/src/domain/app_models.dart';
 
 void main() {
   test(
+    'export infers 20m from 14.270 MHz and includes its provenance',
+    () async {
+      final recorded = _qso(id: 'frequency-only', callsign: 'BA1ABC').copyWith(
+        band: const QsoField(value: ''),
+        frequency: const QsoField(value: '14.270'),
+      );
+      final service = ExportService(_FakeQsoRepository([recorded]));
+      final adif = await service.exportAdif(const ExportFilter());
+      expect(adif.content, contains('<BAND:3>20m'));
+      expect(adif.content, contains('<APP_QSOSCRIBE_BAND_SOURCE:4>FREQ'));
+      expect(adif.content, contains('<FREQ:6>14.270'));
+      final csv = await service.exportCsv(const ExportFilter());
+      expect(csv.content, contains('BandSource'));
+      expect(csv.content, contains('"FREQ"'));
+      expect(recorded.band.value, isEmpty);
+    },
+  );
+
+  test(
     'FMO relay metadata exports to CSV and text and is excluded from ADIF',
     () async {
       final fmo = _qso(
