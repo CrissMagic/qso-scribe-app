@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="902" viewBox="0 0 1200 902"
+     role="img" aria-labelledby="title description">
+  <title id="title">从音源到 QSO 日志 · From input to QSO log</title>
+  <desc id="description">从 VR-N76 蓝牙直收或手机麦克风录音并转写，手台来话归属不明时留空呼号和 RST，经人工确认后入日志。 Record and transcribe from either the VR-N76 or phone microphone. Leave callsign and RST blank if the speaker on the radio is unclear. Manually review and confirm before saving the log.</desc>
+
+  <rect width="1200" height="902" rx="28" fill="#0A0F1A"/>
+
+  <g fill="none" stroke="#94A3B8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M312 176v36h576v-36 M600 212v36m-14-15 14 15 14-15"/>
+    <path d="M600 380v45m-14-15 14 15 14-15"/>
+    <path d="M600 686v47m-14-15 14 15 14-15"/>
+  </g>
+
+  <g fill="#0F1623" stroke="#64748B" stroke-width="3">
+    <rect x="56" y="44" width="512" height="132" rx="22"/>
+    <rect x="632" y="44" width="512" height="132" rx="22"/>
+    <rect x="196" y="252" width="808" height="128" rx="22"/>
+    <rect x="56" y="430" width="1088" height="256" rx="22"/>
+  </g>
+  <rect x="196" y="738" width="808" height="126" rx="22" fill="#0F3D2A" stroke="#4ADE80" stroke-width="3"/>
+  <path d="M100 565h1000" stroke="#64748B" stroke-width="3"/>
+
+  <g text-anchor="middle" font-family="system-ui, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" fill="#E2E8F0">
+    <g font-size="54" font-weight="650">
+      <text x="312" y="103">VR-N76 蓝牙直收</text>
+      <text x="888" y="103">手机麦克风</text>
+      <text x="600" y="309">录音与转写</text>
+      <text x="600" y="489">人工复核</text>
+      <text x="600" y="795" fill="#BBF7D0">确认并保存</text>
+    </g>
+    <g font-size="48">
+      <text x="312" y="153">VR-N76 direct RX</text>
+      <text x="888" y="153">Phone microphone</text>
+      <text x="600" y="359">Record and transcribe</text>
+      <text x="600" y="539">Manual review</text>
+      <text x="600" y="845" fill="#BBF7D0">Confirm and save log</text>
+    </g>
+    <g font-size="46" fill="#FDE68A">
+      <text x="600" y="615">手台来话归属不明，呼号与 RST 留空</text>
+      <text x="600" y="663">Unclear RX speaker? Leave callsign/RST blank</text>
+    </g>
+  </g>
+</svg>
