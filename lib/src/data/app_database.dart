@@ -8,7 +8,7 @@ class AppDatabase {
       _databasePath = databasePath;
 
   static const databaseName = 'qso_scribe.db';
-  static const databaseVersion = 17;
+  static const databaseVersion = 18;
 
   Database? _database;
   final String? _databasePath;
@@ -28,6 +28,7 @@ class AppDatabase {
       version: databaseVersion,
       onCreate: _create,
       onUpgrade: _upgrade,
+      onDowngrade: (_, _, _) => throw StateError('database_requires_newer_app'),
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -42,6 +43,7 @@ class AppDatabase {
     await _addCloudUsageColumns(db);
     await _createQslTracking(db);
     await _createContestSerials(db);
+    await _addRecordingTimeline(db);
     await _seedSettings(db);
   }
 
@@ -106,6 +108,45 @@ class AppDatabase {
     if (oldVersion < 15) await _addCloudUsageColumns(db);
     if (oldVersion < 16) await _createQslTracking(db);
     if (oldVersion < 17) await _createContestSerials(db);
+    if (oldVersion < 18) await _addRecordingTimeline(db);
+  }
+
+  static Future<void> _addRecordingTimeline(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(transcript_segments)');
+    if (!columns.any((column) => column['name'] == 'event_id')) {
+      await db.execute(
+        'ALTER TABLE transcript_segments ADD COLUMN event_id TEXT',
+      );
+    }
+    if (!columns.any(
+      (column) => column['name'] == 'recording_audio_offset_ms',
+    )) {
+      await db.execute(
+        'ALTER TABLE transcript_segments ADD COLUMN recording_audio_offset_ms INTEGER',
+      );
+    }
+    // The v31 client can lower user_version without a downgrade callback.
+    // Older SQLite engines without table-valued PRAGMAs use the v5 backup
+    // boundary; installing the trigger there would block v32 writes as well.
+    try {
+      await db.rawQuery('SELECT user_version FROM pragma_user_version');
+    } on DatabaseException catch (error) {
+      if (!error.toString().contains('no such table: pragma_user_version')) {
+        rethrow;
+      }
+      return;
+    }
+    for (final operation in ['DELETE', 'UPDATE']) {
+      await db.execute('''
+CREATE TRIGGER IF NOT EXISTS guard_radio_timeline_${operation.toLowerCase()}
+BEFORE $operation ON transcript_segments
+WHEN (OLD.event_id IS NOT NULL OR OLD.recording_audio_offset_ms IS NOT NULL)
+ AND (SELECT user_version FROM pragma_user_version) < 18
+BEGIN
+  SELECT RAISE(ABORT, 'recording_timeline_requires_newer_app');
+END
+''');
+    }
   }
 
   static Future<void> _createContestSerials(Database db) => db.execute('''

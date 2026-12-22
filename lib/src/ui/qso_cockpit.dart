@@ -272,6 +272,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                     ref.watch(callsignProvider),
                   ),
                   receiveOnly: savedPeer.vrn76Audio,
+                  requireAddress: savedPeer.vrn76Audio,
                   includePartial: capturing,
                 )
               : null;
@@ -365,7 +366,15 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
               draft?.id,
             )),
             segments: capturing
-                ? capture?.transcriptSegments ?? const []
+                ? orderRadioTranscript([
+                    ...segments,
+                    if (ref.read(audioCaptureServiceProvider)
+                        case final RecordAudioCaptureService input
+                        when radioSelected)
+                      ...input.radioEvidence.where(
+                        (turn) => turn.isRadioTransmitMarker,
+                      ),
+                  ])
                 : const [],
             title: mode == TranscriptionMode.streaming && !local
                 ? l10n.liveTranscript
@@ -895,7 +904,7 @@ class _CockpitTranscriptState extends State<_CockpitTranscript> {
 
   void _track() {
     for (final (index, segment) in widget.segments.indexed) {
-      if (!segment.hasText) continue;
+      if (!segment.hasText && !segment.isRadioTransmitMarker) continue;
       final key = _identity(index, segment);
       if (_seen.add(key) && !_following) _unread[key] = GlobalKey();
     }
@@ -981,7 +990,8 @@ class _CockpitTranscriptState extends State<_CockpitTranscript> {
     final theme = Theme.of(context);
     final segments = <Object, TranscriptSegment>{
       for (final (index, segment) in widget.segments.indexed)
-        if (segment.hasText) _identity(index, segment): segment,
+        if (segment.hasText || segment.isRadioTransmitMarker)
+          _identity(index, segment): segment,
     };
     final latest = segments.values.lastOrNull;
     return Card(
@@ -1149,6 +1159,7 @@ class _CockpitSentence extends StatelessWidget {
       TranscriptSpeaker.self => l10n.cockpitSelf,
       TranscriptSpeaker.other => l10n.cockpitOther,
       TranscriptSpeaker.unknown => l10n.cockpitUnknownSpeaker,
+      _ => _radioOrSpeakerLabel(context, segment),
     };
     return ListTile(
       minTileHeight: 0,
@@ -1166,7 +1177,12 @@ class _CockpitSentence extends StatelessWidget {
         ].join(' · '),
         style: theme.textTheme.appSupporting,
       ),
-      subtitle: Text(segment.text, style: theme.textTheme.appBody),
+      subtitle: Text(
+        segment.isRadioTransmitMarker
+            ? '${_formatSpeechTimeline(segment)} · ${l10n.radioTransmitNoAudio}'
+            : segment.text,
+        style: theme.textTheme.appBody,
+      ),
     );
   }
 }
@@ -1415,6 +1431,7 @@ class _CockpitArchive extends ConsumerWidget {
       current.transcriptSegments,
       ignoredCallsigns: callsignIdentities(ref.watch(callsignProvider)),
       receiveOnly: current.vrn76Audio,
+      requireAddress: current.vrn76Audio,
     );
     final display =
         !current.vrn76Audio &&
@@ -1445,8 +1462,10 @@ class _CockpitArchive extends ConsumerWidget {
               ),
             if (current.transcriptSegments.isEmpty)
               Text(current.rawTranscript ?? l10n.noRawTranscript),
-            for (final segment in current.transcriptSegments)
-              if (segment.hasText)
+            for (final segment in orderRadioTranscript(
+              current.transcriptSegments,
+            ))
+              if (segment.hasText || segment.isRadioTransmitMarker)
                 _CockpitSentence(
                   segment: segment,
                   stationArchive: stationId != null,

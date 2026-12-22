@@ -268,9 +268,12 @@ void main() {
       final live = _TestCapture(
         _draft(started).copyWith(
           vrn76Audio: true,
-          qth: const QsoField(value: '深圳南山'),
-          rig: const QsoField(value: 'FT-65'),
-          antenna: const QsoField(value: '原装短天线'),
+          callsign: const QsoField(value: 'JA1ABC', reviewed: true),
+          sentRst: const QsoField(value: '59', reviewed: true),
+          receivedRst: const QsoField(value: '57', reviewed: true),
+          qth: const QsoField(value: '深圳南山', reviewed: true),
+          rig: const QsoField(value: 'FT-65', reviewed: true),
+          antenna: const QsoField(value: '原装短天线', reviewed: true),
         ),
       );
       final scope = ProviderContainer(
@@ -358,6 +361,50 @@ void main() {
       statuses.add(selected(interrupted: true));
       await tester.pumpAndSettle();
       expect(find.text(l10n.vrn76LinkGap), findsOneWidget);
+      live.showLive(const [
+        TranscriptSegment(
+          id: 'station-a',
+          speaker: TranscriptSpeaker.channelReceive,
+          text: 'This is K1ABC',
+          isFinal: true,
+          recordingAudioOffset: Duration.zero,
+        ),
+        TranscriptSegment(
+          id: 'station-b',
+          speaker: TranscriptSpeaker.channelReceive,
+          text: 'K1ABC this is N7NEW',
+          isFinal: true,
+          recordingAudioOffset: Duration(seconds: 2),
+        ),
+        TranscriptSegment(
+          id: 'overlap',
+          speaker: TranscriptSpeaker.radioUncertain,
+          text: 'Overlapping voices',
+          isFinal: true,
+          recordingAudioOffset: Duration(seconds: 3),
+        ),
+        TranscriptSegment(
+          id: 'local-tx',
+          speaker: TranscriptSpeaker.localTransmit,
+          text: '',
+          isFinal: true,
+          startOffset: Duration(seconds: 4),
+          endOffset: Duration(seconds: 6),
+          recordingAudioOffset: Duration(seconds: 1),
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(l10n.radioChannelReceive), findsWidgets);
+      expect(find.textContaining('N7NEW'), findsWidgets);
+      expect(find.textContaining(l10n.radioUncertainSpeaker), findsOneWidget);
+      expect(find.textContaining(l10n.radioLocalTransmit), findsOneWidget);
+      expect(find.textContaining(l10n.radioTransmitNoAudio), findsOneWidget);
+      final latest = find.text('Overlapping voices');
+      expect(
+        tester.widget<Text>(latest).style,
+        Theme.of(tester.element(latest)).textTheme.appItemTitle,
+      );
+      expect(latest.hitTestable(), findsOneWidget);
       live.history(3);
       await tester.pumpAndSettle();
       expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);

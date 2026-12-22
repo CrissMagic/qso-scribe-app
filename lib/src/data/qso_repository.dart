@@ -901,7 +901,8 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
       if ((startOffset == null) != (endOffset == null)) {
         throw StateError('incomplete_transcript_segment_timeline');
       }
-      if (startOffset?.isNegative == true ||
+      if (segment.recordingAudioOffset?.isNegative == true ||
+          startOffset?.isNegative == true ||
           endOffset?.isNegative == true ||
           (startOffset != null &&
               endOffset != null &&
@@ -924,6 +925,9 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         'is_final': encodeBool(segment.isFinal),
         'start_offset_ms': startOffset?.inMilliseconds,
         'end_offset_ms': endOffset?.inMilliseconds,
+        'event_id': segment.isRadioLane ? segment.id : null,
+        'recording_audio_offset_ms':
+            segment.recordingAudioOffset?.inMilliseconds,
         'created_at': timestamp,
       });
     }
@@ -1154,7 +1158,7 @@ TranscriptSegment _decodeTranscriptSegment(
   final startOffset = startMs == null ? null : Duration(milliseconds: startMs);
   final endOffset = endMs == null ? null : Duration(milliseconds: endMs);
   return TranscriptSegment(
-    id: row['id'].toString(),
+    id: row['event_id'] as String? ?? row['id'].toString(),
     speaker: speaker,
     text: row['text'] as String,
     isFinal: decodeBool(row['is_final']),
@@ -1164,6 +1168,11 @@ TranscriptSegment _decodeTranscriptSegment(
         : endOffset - startOffset,
     startOffset: startOffset,
     endOffset: endOffset,
+    recordingAudioOffset: switch (row['recording_audio_offset_ms'] as int?) {
+      final ms? when ms >= 0 => Duration(milliseconds: ms),
+      null => null,
+      _ => throw const FormatException('invalid_transcript_segment_timeline'),
+    },
   );
 }
 

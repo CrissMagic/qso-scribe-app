@@ -130,6 +130,56 @@ void main() {
     },
   );
 
+  testWidgets('radio transcript is retained outside the operator recap', (
+    tester,
+  ) async {
+    const heard = 'This is K1ABC, I worked W2NEW, I sent 59, I received 57.';
+    final repository = _Repository()
+      ..draft = QsoDraft(
+        id: 'radio-recap',
+        callsign: const QsoField(value: ''),
+        dateTime: QsoField(value: DateTime(2026, 12, 14, 19, 10)),
+        band: const QsoField(value: ''),
+        frequency: const QsoField(value: '14.270'),
+        mode: const QsoField(value: 'USB'),
+        sentRst: const QsoField(value: ''),
+        receivedRst: const QsoField(value: ''),
+        status: LogStatus.needsReview,
+        vrn76Audio: true,
+        rawTranscript: heard,
+        transcriptSegments: const [
+          TranscriptSegment(
+            speaker: TranscriptSpeaker.channelReceive,
+            text: heard,
+            isFinal: true,
+          ),
+        ],
+      );
+    await _show(tester, repository);
+    await _tap(tester, find.textContaining('14.270').first);
+    await _tap(
+      tester,
+      find.widgetWithText(OutlinedButton, 'Use transcript for recap'),
+    );
+    final input = find.byType(TextField);
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    expect(find.text(heard), findsWidgets);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Review recap'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(input, _example);
+    await _tap(tester, find.text('Review recap'));
+    expect(find.widgetWithText(TextFormField, 'BG4ABC'), findsOneWidget);
+    await _tap(tester, find.text('Confirm and save'));
+    expect(repository.draft!.callsign.value, 'BG4ABC');
+    expect(repository.draft!.rawTranscript, heard);
+  });
+
   testWidgets('a queued segment cannot start recap from a checkpoint', (
     tester,
   ) async {

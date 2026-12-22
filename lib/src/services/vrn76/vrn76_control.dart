@@ -1,3 +1,4 @@
+import 'radio_recording_evidence.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -121,6 +122,26 @@ class Vrn76Control {
   Vrn76Tuning? tuning;
   Vrn76Battery? _battery;
   bool get hasStatus => _status != null;
+  DateTime? get directionValidUntil =>
+      _signalAt?.add(const Duration(seconds: 4));
+
+  RadioDirection get direction {
+    final status = _status;
+    final until = directionValidUntil;
+    if (_closed ||
+        status == null ||
+        until == null ||
+        !_clock().isBefore(until) ||
+        !status.powered ||
+        status.broadcast) {
+      return RadioDirection.unknown;
+    }
+    if (status.tx) {
+      return status.rx ? RadioDirection.overlap : RadioDirection.transmit;
+    }
+    return status.rx ? RadioDirection.receive : RadioDirection.idle;
+  }
+
   Vrn76Battery? get battery {
     final at = _batteryAt;
     return at != null && _clock().difference(at) <= const Duration(minutes: 2)

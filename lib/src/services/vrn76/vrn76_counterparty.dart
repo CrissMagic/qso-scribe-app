@@ -31,6 +31,10 @@ final _antennaParameter = _pattern(
 final _callIntroduction = _pattern(
   r'^(?:(.+?)\s+)?(?:我的呼号(?:是|为)?|这里是|我是|本台是|this is\b|my call(?:sign)? is\b)\s*(.+)',
 );
+final _introductionCue = _pattern(
+  r'我的呼号|这里是|我是|本台是|\bthis is\b|\bmy call(?:sign)? is\b',
+);
+final _alternativeCall = _pattern(r'^(?:还是|或者|或|和|、|/|\bor\b|\band\b)\s*');
 final _invalidAntenna = _pattern(
   r'^(?:什么|哪[个种]|不知道|没有听清|不确定|what|which|unknown|not sure)|(?:吗|么)$',
 );
@@ -78,8 +82,12 @@ QsoDraft applyVrn76Counterparty(
   QsoDraft draft,
   Iterable<TranscriptSegment> segments, {
   required Set<String> ignoredCallsigns,
-}) =>
-    readCounterparty(draft, segments, ignoredCallsigns: ignoredCallsigns).draft;
+}) => readCounterparty(
+  draft,
+  segments,
+  ignoredCallsigns: ignoredCallsigns,
+  requireAddress: true,
+).draft;
 
 ({QsoDraft draft, QsoField<String>? transmitPower}) readCounterparty(
   QsoDraft draft,
@@ -87,7 +95,70 @@ QsoDraft applyVrn76Counterparty(
   required Set<String> ignoredCallsigns,
   bool receiveOnly = true,
   bool includePartial = false,
+  bool requireAddress = false,
 }) {
+  if (requireAddress) {
+    final addressed = <String, List<TranscriptSegment>>{};
+    final unaddressed = <String>{};
+    var ambiguous = false;
+    var afterAddress = false;
+    for (final turn in segments) {
+      if (!turn.isFinal || turn.speaker != TranscriptSpeaker.channelReceive) {
+        continue;
+      }
+      for (final raw in turn.text.split(_turnBreak)) {
+        final clause = raw.trim();
+        if (clause.isEmpty) continue;
+        if (_alternativeCall.firstMatch(clause) case final alternative?
+            when afterAddress) {
+          ambiguous |=
+              readSpokenCallsign(clause.substring(alternative.end)) != null;
+        }
+        afterAddress = false;
+        final cue = _callIntroduction.firstMatch(clause);
+        if (cue == null) continue;
+        final address = cue.group(1);
+        if (address != null) {
+          final target = readSpokenCallsign(address);
+          if (target == null ||
+              target.$2 != address.length ||
+              !callsignIdentities(target.$1).any(ignoredCallsigns.contains)) {
+            continue;
+          }
+          afterAddress = true;
+        }
+        final call = _reportedCall(clause);
+        if (call == null) {
+          ambiguous |= afterAddress;
+          continue;
+        }
+        if (callsignIdentities(call).any(ignoredCallsigns.contains)) continue;
+        if (address == null) {
+          unaddressed.add(call);
+          continue;
+        }
+        final key =
+            addressed.keys
+                .where((value) => callsignsMatch(value, call))
+                .firstOrNull ??
+            call;
+        (addressed[key] ??= []).add(
+          turn.copyWith(text: clause, speaker: TranscriptSpeaker.other),
+        );
+      }
+    }
+    final unique = !ambiguous && addressed.length == 1
+        ? addressed.keys.single
+        : '';
+    segments =
+        unique.isNotEmpty &&
+            unaddressed.every((call) => callsignsMatch(call, unique)) &&
+            (!_locked(draft.callsign) ||
+                callsignsMatch(draft.callsign.value, unique))
+        ? addressed.values.single
+        : const [];
+    includePartial = false;
+  }
   final values = <QsoFieldKey, QsoField<String>>{};
   var blocked = false;
   for (final segment in segments) {
@@ -187,6 +258,11 @@ QsoDraft applyVrn76Counterparty(
         continue;
       }
       for (final entry in _fields.entries) {
+        if (requireAddress &&
+            (entry.key == QsoFieldKey.sentRst ||
+                entry.key == QsoFieldKey.receivedRst)) {
+          continue;
+        }
         final match = entry.value.firstMatch(clause);
         final captured =
             match?.group(1) ??
@@ -250,6 +326,43 @@ QsoDraft applyVrn76Counterparty(
     ),
     transmitPower: values[QsoFieldKey.power],
   );
+}
+
+String? radioReportedCallsign(TranscriptSegment turn) {
+  if (turn.speaker != TranscriptSpeaker.channelReceive) return null;
+  final calls = <String>{};
+  for (final raw in turn.text.split(_turnBreak)) {
+    final clause = raw.trim();
+    if (_alternativeCall.firstMatch(clause) case final alternative?
+        when calls.isNotEmpty &&
+            readSpokenCallsign(clause.substring(alternative.end)) != null) {
+      return null;
+    }
+    if (!_callIntroduction.hasMatch(clause)) continue;
+    final call = _reportedCall(clause);
+    if (call == null) return null;
+    if (!calls.any((prior) => callsignsMatch(prior, call))) calls.add(call);
+  }
+  return calls.length == 1 ? calls.single : null;
+}
+
+String? _reportedCall(String text) {
+  if (_quoted.hasMatch(text) || _interruption.hasMatch(text)) return null;
+  if (_introductionCue.allMatches(text).length != 1) return null;
+  final cue = _callIntroduction.firstMatch(text);
+  if (cue == null) return null;
+  final address = cue.group(1);
+  if (address != null && readSpokenCallsign(address)?.$2 != address.length) {
+    return null;
+  }
+  final report = cue.group(2)!;
+  final call = readSpokenCallsign(report);
+  if (call == null) return null;
+  final tail = report.substring(call.$2).trimLeft();
+  if (readSpokenCallsign(tail) != null || _alternativeCall.hasMatch(tail)) {
+    return null;
+  }
+  return call.$1;
 }
 
 bool _locked(QsoField<String>? field) =>

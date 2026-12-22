@@ -12,6 +12,7 @@ import '../services/record_audio_capture_service.dart';
 import '../services/station_realtime_capture.dart';
 import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_counterparty.dart';
+import '../services/vrn76/radio_recording_evidence.dart';
 import '../services/vrn76/vrn76_receiver.dart';
 import 'app_state.dart';
 
@@ -224,7 +225,13 @@ class StationCapture extends Notifier<StationSession?> {
           next = await _journal(station, path, startedAt),
       onBoundary: (startedAt) {
         state = station;
-        _bind(next, _segmentNumber + 1);
+        _bind(
+          next.copyWith(
+            recordedAt: startedAt,
+            dateTime: QsoField(value: startedAt, reviewed: true),
+          ),
+          _segmentNumber + 1,
+        );
         ref.read(recordingSessionProvider.notifier).continueAt(startedAt);
       },
     );
@@ -233,6 +240,7 @@ class StationCapture extends Notifier<StationSession?> {
       playable: cut.playable,
       queue: station.allowCloud,
       live: previousLive,
+      radioEvidence: cut.radioEvidence,
     );
   });
 
@@ -334,6 +342,7 @@ class StationCapture extends Notifier<StationSession?> {
         return provider;
       },
       onFrameSent: radio?.countAsrFrame,
+      radioEvidence: _radioCapture ? RadioSubtitleEvidence() : null,
       onResult: radio == null
           ? null
           : (isFinal) => radio.countAsrResult(isFinal: isFinal),
@@ -470,6 +479,11 @@ class StationCapture extends Notifier<StationSession?> {
           queue: queue && path != null && !inputInterrupted,
           live: live,
           deferProcessing: deferProcessing,
+          radioEvidence: switch (ref.read(audioCaptureServiceProvider)) {
+            RecordAudioCaptureService service when before.vrn76Audio =>
+              service.radioEvidence,
+            _ => const [],
+          },
         );
       }
     } finally {
@@ -492,6 +506,7 @@ class StationCapture extends Notifier<StationSession?> {
     bool interrupted = false,
     StationRealtimeCapture? live,
     bool deferProcessing = false,
+    List<TranscriptSegment> radioEvidence = const [],
   }) async {
     final repository = ref.read(qsoRepositoryProvider);
     final radio = before.vrn76Audio;
@@ -516,6 +531,10 @@ class StationCapture extends Notifier<StationSession?> {
             ? RecordingStatus.queued
             : RecordingStatus.pending,
         recordingInterrupted: interrupted,
+        transcriptSegments: orderRadioTranscript([
+          ...draft.transcriptSegments,
+          ...radioEvidence,
+        ]),
       ),
     );
     if (!saved) throw StateError('recording_changed');
@@ -573,6 +592,10 @@ class StationCapture extends Notifier<StationSession?> {
           return;
         }
         final result = _transcribedDraft(current!, live.stable).copyWith(
+          transcriptSegments: orderRadioTranscript([
+            ...live.stable,
+            ...current.transcriptSegments.where((turn) => !turn.hasText),
+          ]),
           recordingStatus: backfill
               ? RecordingStatus.queued
               : RecordingStatus.pending,

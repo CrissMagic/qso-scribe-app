@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:qso_scribe_app/src/data/app_database.dart';
+import 'package:qso_scribe_app/src/data/qso_repository.dart';
+import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -10,6 +12,113 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+
+  test(
+    'v31 transcript enums upgrade losslessly and older writes cannot erase v32 timing',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('qso-v31-upgrade');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = p.join(dir.path, AppDatabase.databaseName);
+      final source = AppDatabase(databasePath: path);
+      const time = '2026-12-22T00:00:00.000Z';
+      final repository = QsoRepository(source);
+      final id = await repository.saveQso(
+        const QsoDraft(
+          callsign: QsoField(value: ''),
+          dateTime: QsoField(value: null),
+          band: QsoField(value: ''),
+          frequency: QsoField(value: ''),
+          mode: QsoField(value: ''),
+          sentRst: QsoField(value: ''),
+          receivedRst: QsoField(value: ''),
+          status: LogStatus.needsReview,
+          vrn76Audio: true,
+          rawTranscript: '频道接收\n归属待确认',
+        ),
+      );
+      final legacy = await source.instance;
+      for (final action in ['delete', 'update']) {
+        await legacy.execute('DROP TRIGGER guard_radio_timeline_$action');
+      }
+      await legacy.execute(
+        'ALTER TABLE transcript_segments DROP COLUMN recording_audio_offset_ms',
+      );
+      await legacy.execute(
+        'ALTER TABLE transcript_segments DROP COLUMN event_id',
+      );
+      for (final (speaker, text, start, end) in [
+        ('channelReceive', '频道接收', 0, 1000),
+        ('localTransmit', '', 4000, 6000),
+        ('radioUncertain', '归属待确认', 1000, 2000),
+      ]) {
+        await legacy.insert('transcript_segments', {
+          'qso_id': id,
+          'speaker': speaker,
+          'text': text,
+          'is_final': 1,
+          'start_offset_ms': start,
+          'end_offset_ms': end,
+          'created_at': time,
+        });
+      }
+      final v31 = await legacy.query('transcript_segments', orderBy: 'id');
+      await legacy.setVersion(17);
+      await legacy.close();
+      final upgraded = AppDatabase(databasePath: path);
+      final db = await upgraded.instance;
+      final v32Repo = QsoRepository(upgraded);
+      final saved = (await v32Repo.findQso(id))!;
+      expect(
+        saved.transcriptSegments.map((turn) => turn.speaker.name),
+        v31.map((turn) => turn['speaker']),
+      );
+      expect(await db.query('transcript_segments', orderBy: 'id'), [
+        for (final row in v31)
+          {...row, 'event_id': null, 'recording_audio_offset_ms': null},
+      ]);
+      await v32Repo.saveQso(
+        saved.copyWith(
+          transcriptSegments: [
+            for (final turn in saved.transcriptSegments)
+              turn.isRadioTransmitMarker
+                  ? turn.copyWith(
+                      id: 'stable-tx',
+                      recordingAudioOffset: const Duration(seconds: 1),
+                    )
+                  : turn,
+          ],
+        ),
+      );
+      final protected = await db.query('transcript_segments', orderBy: 'id');
+      await db.close();
+      final rollback = await openDatabase(
+        path,
+        version: 17,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      );
+      expect(await rollback.getVersion(), 17);
+      await expectLater(
+        rollback.delete('transcript_segments'),
+        throwsA(isA<DatabaseException>()),
+      );
+      await expectLater(
+        rollback.delete('qso_logs'),
+        throwsA(isA<DatabaseException>()),
+      );
+      expect(
+        await rollback.query('transcript_segments', orderBy: 'id'),
+        protected,
+      );
+      await rollback.close();
+      final reopened = await AppDatabase(databasePath: path).instance;
+      addTearDown(reopened.close);
+      expect(await reopened.getVersion(), 18);
+      expect(
+        await reopened.query('transcript_segments', orderBy: 'id'),
+        protected,
+      );
+    },
+  );
 
   for (final version in [12, 13]) {
     test(

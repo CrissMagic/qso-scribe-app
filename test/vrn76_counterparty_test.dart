@@ -111,80 +111,108 @@ void main() {
     },
   );
 
-  test(
-    'directed report is received, multiple turns retain the same station',
-    () {
-      final draft = applyVrn76Counterparty(
-        _draft,
-        [
-          _heard('这里是 BH4ABC。我在深圳南山，用 FT-65，原装短天线，给你五九。'),
-          _heard('谢谢，刚才收到了，你给我的报告是五七。'),
-          _heard('你那边用什么天线？'),
-          _heard('我在深圳南山，通联愉快。'),
-        ],
-        ignoredCallsigns: {'BH4OWN'},
-      );
-      expect(draft.callsign.value, 'BH4ABC');
-      expect(draft.qth?.value, '深圳南山');
-      expect(draft.rig?.value, 'FT-65');
-      expect(draft.antenna?.value, '原装短天线');
-      expect(draft.receivedRst.value, '59');
-      expect(draft.sentRst.value, '57');
-      expect(draft.receivedRst.sourceText, contains('给你五九'));
-    },
-  );
+  test('channel participants remain separate without an addressed contact', () {
+    final turns = [
+      _heard(
+        'This is K1ABC, my rig is FT-65.',
+        speaker: TranscriptSpeaker.channelReceive,
+      ),
+      _heard(
+        'K1ABC this is N7NEW, you are 55.',
+        speaker: TranscriptSpeaker.channelReceive,
+      ),
+      _heard(
+        'K1OWN, I have heard them.',
+        speaker: TranscriptSpeaker.channelReceive,
+      ),
+      _heard('My call is K1OWN.', speaker: TranscriptSpeaker.radioUncertain),
+    ];
+    expect(turns.map(radioReportedCallsign), ['K1ABC', 'N7NEW', null, null]);
+    final result = applyVrn76Counterparty(
+      _draft,
+      turns,
+      ignoredCallsigns: {'K1OWN'},
+    );
+    expect(result.callsign.value, isEmpty);
+    expect(result.rig, isNull);
+    expect(result.receivedRst.value, isEmpty);
+  });
 
-  test(
-    'evidence conflicts, corrections and late second station stay reviewable',
-    () {
-      const first = 'This is K1ABC, my QTH is Salem, my rig is FT-65.';
+  test('multiple addressed calls are ambiguous across result boundaries', () {
+    const a = 'K1OWN this is K1ABC';
+    const b = 'K1OWN this is N7NEW';
+    for (final texts in [
+      ['$a. $b.'],
+      [a, b],
+      ['$a or N7NEW.'],
+      ['$a, or N7NEW.'],
+      ['$a $b'],
+      ['$a. This is N7NEW.'],
+      [a, 'This is N7NEW.'],
+    ]) {
       final turns = [
-        _heard(first),
-        _heard('My QTH is Portland.'),
-        _heard('Correction, my QTH is Eugene.'),
-        _heard('This is N7NEW, my rig is IC-705.'),
-        _heard('My QTH is Seattle, you are 55.'),
+        for (final text in texts)
+          _heard(text, speaker: TranscriptSpeaker.channelReceive),
       ];
-      final combined = applyVrn76Counterparty(
+      final result = applyVrn76Counterparty(
         _draft,
         turns,
-        ignoredCallsigns: {},
+        ignoredCallsigns: {'K1OWN'},
       );
-      expect(combined.callsign.value, 'K1ABC');
-      expect(combined.callsign.confidence, lessThan(0.5));
-      expect(combined.callsign.sourceText, contains('N7NEW'));
-      expect(combined.qth?.value, 'Eugene');
-      expect(combined.qth?.sourceText, contains('Portland'));
-      expect(combined.rig?.value, 'FT-65');
-      expect(combined.receivedRst.value, isEmpty);
+      expect(result.callsign.value, isEmpty, reason: '$texts');
+      expect(result.sentRst.value, isEmpty);
+      expect(result.receivedRst.value, isEmpty);
+    }
+  });
 
-      final next = applyVrn76Counterparty(
-        _draft,
-        turns.skip(3),
-        ignoredCallsigns: {},
+  test(
+    'only final reception expressly addressed to this station can suggest a contact',
+    () {
+      const locked = QsoField(value: 'confirmed', userEdited: true);
+      final turns = [
+        _heard(
+          'K1OWN this is K1ABC',
+          speaker: TranscriptSpeaker.channelReceive,
+        ),
+        _heard(
+          'Third station this is N7NEW',
+          speaker: TranscriptSpeaker.channelReceive,
+        ),
+        _heard('My rig is IC-705.', speaker: TranscriptSpeaker.channelReceive),
+        _heard(
+          'K1OWN this is W3BAD',
+          finalText: false,
+          speaker: TranscriptSpeaker.channelReceive,
+        ),
+        _heard(
+          'K1OWN this is W4BAD',
+          speaker: TranscriptSpeaker.radioUncertain,
+        ),
+      ];
+      final draft = applyVrn76Counterparty(
+        _draft.copyWith(qth: locked),
+        turns,
+        ignoredCallsigns: {'K1OWN'},
       );
-      expect(next.callsign.value, 'N7NEW');
-      expect(next.rig?.value, 'IC-705');
-      expect(next.qth?.value, 'Seattle');
-      expect(next.receivedRst.value, '55');
+      expect(draft.callsign.value, 'K1ABC');
+      expect(draft.qth, locked);
+      expect(draft.rig, isNull);
+      expect(draft.receivedRst.value, isEmpty);
+
+      final ambiguous = applyVrn76Counterparty(
+        _draft,
+        [
+          ...turns,
+          _heard(
+            'K1OWN this is W2NEW',
+            speaker: TranscriptSpeaker.channelReceive,
+          ),
+        ],
+        ignoredCallsigns: {'K1OWN'},
+      );
+      expect(ambiguous.callsign.value, isEmpty);
     },
   );
-
-  test('own identity, provisional text and manual value are isolated', () {
-    final draft = applyVrn76Counterparty(
-      _draft.copyWith(qth: const QsoField(value: '手工地点', userEdited: true)),
-      [
-        _heard('本台是 BH4OWN，我用 VR-N76。'),
-        _heard('我用 IC-7300。'),
-        _heard('我是 BH4RX。我在深圳南山。'),
-        _heard('My rig is IC-705.', finalText: false),
-      ],
-      ignoredCallsigns: {'BH4OWN'},
-    );
-    expect(draft.callsign.value, 'BH4RX');
-    expect(draft.rig, isNull);
-    expect(draft.qth?.value, '手工地点');
-  });
 }
 
 TranscriptSegment _heard(

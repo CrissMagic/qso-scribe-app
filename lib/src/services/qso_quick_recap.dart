@@ -9,6 +9,12 @@ QsoDraft? parseQuickRecap(
   String ownCallsign = '',
   QsoDraft? existingDraft,
 }) {
+  if ((existingDraft?.vrn76Audio == true ||
+          existingDraft?.transcriptSegments.any((turn) => turn.isRadioLane) ==
+              true) &&
+      text.trim() == existingDraft?.rawTranscript?.trim()) {
+    return null;
+  }
   final evidence = _RecapEvidence()..scan(text, ownCallsign);
   if (!evidence.describesContact) return null;
 
@@ -270,7 +276,7 @@ class _RecapEvidence {
 
 // Live transcripts prefix each stable line with its speaker for structuring.
 // Only the operator's perspective can supply the recap's sent/received roles.
-final _nonOperatorTranscript = RegExp(r'^\[(?:对方|我方资料)\]');
+final _nonOperatorTranscript = RegExp(r'^\[(?:对方|我方资料|频道接收|归属待确认|本台发射)\]');
 final _operatorTranscriptTag = RegExp(r'^\[(?:我方|待确认)\]\s*');
 
 final _own = _pattern(

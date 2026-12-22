@@ -798,6 +798,10 @@ class _Vrn76Sentence extends StatelessWidget {
       if (segment.speechStartOffset case final offset?) _cockpitTime(offset),
       if (segment.speaker == TranscriptSpeaker.self) l10n.cockpitSelf,
       if (segment.speaker == TranscriptSpeaker.other) l10n.cockpitOther,
+      if (segment.speaker == TranscriptSpeaker.channelReceive ||
+          segment.speaker == TranscriptSpeaker.radioUncertain ||
+          segment.isRadioTransmitMarker)
+        _radioOrSpeakerLabel(context, segment),
       if (!segment.isFinal) l10n.cockpitPartial,
     ];
     return Padding(
@@ -813,7 +817,9 @@ class _Vrn76Sentence extends StatelessWidget {
               ),
             ),
           Text(
-            segment.text,
+            segment.isRadioTransmitMarker
+                ? '${_formatSpeechTimeline(segment)} · ${l10n.radioTransmitNoAudio}'
+                : segment.text,
             style: latest
                 ? theme.textTheme.appItemTitle
                 : theme.textTheme.appBody.copyWith(

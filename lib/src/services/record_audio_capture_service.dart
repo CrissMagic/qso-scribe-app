@@ -10,6 +10,8 @@ import '../domain/service_contracts.dart';
 import 'recording_foreground_bridge.dart';
 import 'wav_audio.dart';
 import 'vrn76/vrn76_receiver.dart';
+import 'vrn76/radio_recording_evidence.dart';
+import '../domain/app_models.dart';
 
 class RecordAudioCaptureService implements AudioCaptureService {
   RecordAudioCaptureService({
@@ -43,6 +45,10 @@ class RecordAudioCaptureService implements AudioCaptureService {
   final _commands = StreamController<String?>.broadcast();
 
   StreamSubscription<Uint8List>? _subscription;
+  StreamSubscription<RadioDirection>? _directions;
+  RadioRecordingEvidence? _radioEvidence;
+  List<TranscriptSegment> get radioEvidence =>
+      _radioEvidence?.snapshot(_clock(), includeProof: true) ?? const [];
   StreamSubscription<void>? _radioInterruptions;
   StreamSubscription<Vrn76Status>? _radioStatus;
   StreamSubscription<String?>? _foregroundCommands;
@@ -57,6 +63,23 @@ class RecordAudioCaptureService implements AudioCaptureService {
   Timer? _microphoneDeadline;
   String? _inputStatus;
   final _sinceFlush = Stopwatch();
+  int _audioBytes = 0;
+
+  Duration get _audioOffset => Duration(
+    microseconds:
+        _audioBytes *
+        Duration.microsecondsPerSecond ~/
+        (sampleRate * channels * 2),
+  );
+
+  void _observeRadioDirection(RadioDirection direction, DateTime now) {
+    _radioEvidence?.observeDirection(
+      direction,
+      now,
+      validUntil: _radio?.directionValidUntil,
+      audioOffset: _audioOffset,
+    );
+  }
 
   @override
   Stream<AudioFrame> get frames => _frames.stream;
@@ -94,6 +117,8 @@ class RecordAudioCaptureService implements AudioCaptureService {
     _startupFault = null;
     _inputStatus = null;
     _audioPath = null;
+    _radioEvidence = null;
+    _audioBytes = 0;
     final recorder = _radioCapture || foreground != null
         ? null
         : (_recorder ??= AudioRecorder());
@@ -142,12 +167,44 @@ class RecordAudioCaptureService implements AudioCaptureService {
       final activeAt = startedAt ?? platformStart ?? _clock();
       time = activeAt;
       // Buffer the first frames while opening the file and saving its journal.
+      if (_radioCapture) {
+        _radioEvidence = RadioRecordingEvidence(activeAt);
+        _observeRadioDirection(radio!.direction, _clock());
+        _directions = radio.directions.listen((direction) {
+          if (!_interrupted && !_stopping && _startupFault == null) {
+            _observeRadioDirection(direction, _clock());
+          }
+        });
+      }
+      final pending = <AudioFrame>[];
       _subscription = stream.listen(
-        _writeFrame,
+        (bytes) {
+          if (bytes.isEmpty ||
+              _interrupted ||
+              _startupFault != null ||
+              (_radioCapture && _stopping)) {
+            return;
+          }
+          final frame = AudioFrame(
+            bytes: bytes,
+            sampleRate: sampleRate,
+            channels: channels,
+            timestamp: _clock(),
+            radioReceived:
+                _radioCapture && radio!.direction == RadioDirection.receive,
+            recordingAudioOffset: _radioCapture ? _audioOffset : null,
+          );
+          _audioBytes += bytes.length;
+          if (_isRecording) {
+            _writeFrame(frame);
+          } else {
+            pending.add(frame);
+          }
+        },
         onError: (Object _) =>
             _signalInterruption('recording_input_unavailable'),
         onDone: () => _signalInterruption('recording_input_unavailable'),
-      )..pause();
+      );
       final next = await _prepareAudio(
         activeAt,
         journal == null ? null : (path) => journal(path, activeAt),
@@ -163,7 +220,10 @@ class RecordAudioCaptureService implements AudioCaptureService {
       } else if (foreground != null) {
         _watchMicrophone();
       }
-      _subscription!.resume();
+      for (final frame in pending) {
+        _writeFrame(frame);
+      }
+      pending.clear();
       if (_startupFault case final reason?) _signalInterruption(reason);
     } catch (_) {
       try {
@@ -197,10 +257,10 @@ class RecordAudioCaptureService implements AudioCaptureService {
     );
   }
 
-  void _writeFrame(Uint8List bytes) {
-    if (!_isRecording || _interrupted || bytes.isEmpty) return;
+  void _writeFrame(AudioFrame frame) {
+    if (!_isRecording || _interrupted) return;
     try {
-      _audioFile!.writeFromSync(bytes);
+      _audioFile!.writeFromSync(frame.bytes);
       if (_sinceFlush.elapsed >= const Duration(seconds: 1)) {
         _audioFile!.flushSync();
         _sinceFlush.reset();
@@ -209,21 +269,18 @@ class RecordAudioCaptureService implements AudioCaptureService {
       _signalInterruption('recording_storage_failed');
       return;
     }
+    _radioEvidence?.observePcm(frame.radioReceived);
     _showInput('recording');
     if (!_radioCapture && _foreground != null) _watchMicrophone();
-    _frames.add(
-      AudioFrame(
-        bytes: bytes,
-        sampleRate: sampleRate,
-        channels: channels,
-        timestamp: _clock(),
-      ),
-    );
+    _frames.add(frame);
   }
 
   // Keep the microphone stream running across a boundary. No callback can
   // write to the previous file after the two references have been swapped.
-  Future<({DateTime startedAt, bool playable})> rotate(
+  Future<
+    ({DateTime startedAt, bool playable, List<TranscriptSegment> radioEvidence})
+  >
+  rotate(
     Future<void> Function(String path, DateTime startedAt) journal, {
     void Function(DateTime startedAt)? onBoundary,
   }) async {
@@ -237,18 +294,28 @@ class RecordAudioCaptureService implements AudioCaptureService {
     // and file swap still complete together when a boundary is in progress.
     final previous = _audioFile!;
     final previousPath = _audioPath!;
+    final boundary = _radioCapture ? _clock() : startedAt;
+    final evidence =
+        _radioEvidence?.snapshot(boundary, includeProof: true) ??
+        const <TranscriptSegment>[];
     _audioFile = next.file;
     _audioPath = next.path;
+    _audioBytes = 0;
+    if (_radioCapture) {
+      _radioEvidence = RadioRecordingEvidence(boundary);
+      if (!_interrupted) _observeRadioDirection(_radio!.direction, boundary);
+    }
     _sinceFlush.reset();
-    onBoundary?.call(startedAt);
+    onBoundary?.call(boundary);
     try {
       await previous.close();
       return (
-        startedAt: startedAt,
+        startedAt: boundary,
+        radioEvidence: evidence,
         playable: await finalizeCapturedWav(previousPath),
       );
     } on FileSystemException {
-      return (startedAt: startedAt, playable: false);
+      return (startedAt: boundary, playable: false, radioEvidence: evidence);
     }
   }
 
@@ -282,10 +349,12 @@ class RecordAudioCaptureService implements AudioCaptureService {
     if (_stopping || _interrupted) return;
     if (!_isRecording && _starting) {
       _startupFault = reason;
+      _radioEvidence?.observeDirection(RadioDirection.unknown, _clock());
       return;
     }
     if (!_isRecording) return;
     _interrupted = true;
+    _radioEvidence?.observeDirection(RadioDirection.unknown, _clock());
     _interruptionReason = reason;
     _interruptions.add(null);
     // The start caller publishes its journal and RecordingSessionState first.
@@ -302,6 +371,8 @@ class RecordAudioCaptureService implements AudioCaptureService {
     _radioInterruptions = null;
     await _radioStatus?.cancel();
     _radioStatus = null;
+    await _directions?.cancel();
+    _directions = null;
     await _foregroundCommands?.cancel();
     _foregroundCommands = null;
     await _foreground?.stop();
@@ -320,6 +391,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
       _isRecording = false;
       _stopping = false;
       _sinceFlush.stop();
+      _radioEvidence?.observeDirection(RadioDirection.unknown, _clock());
       try {
         await _detachInput();
       } finally {

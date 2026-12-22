@@ -196,7 +196,15 @@ enum ModelAssignmentTask {
   };
 }
 
-enum TranscriptSpeaker { unknown, other, self }
+// Radio lanes describe the signal; they never identify a speaker by themselves.
+enum TranscriptSpeaker {
+  unknown,
+  other,
+  self,
+  channelReceive,
+  radioUncertain,
+  localTransmit,
+}
 
 enum QsoFieldKey {
   callsign,
@@ -706,6 +714,7 @@ class TranscriptSegment {
     this.startOffset,
     this.endOffset,
     this.speechStartOffset,
+    this.recordingAudioOffset,
     this.errorMessage,
   });
 
@@ -718,9 +727,25 @@ class TranscriptSegment {
   final Duration? startOffset;
   final Duration? endOffset;
   final Duration? speechStartOffset;
+
+  /// Position in the WAV when a control event or untimed result was observed.
+  /// For a TX marker, startOffset/endOffset still measure elapsed wall time.
+  final Duration? recordingAudioOffset;
   final String? errorMessage;
 
   bool get hasText => text.trim().isNotEmpty;
+  bool get isRadioTransmitMarker => speaker == TranscriptSpeaker.localTransmit;
+  bool get isRadioLane => switch (speaker) {
+    TranscriptSpeaker.channelReceive ||
+    TranscriptSpeaker.radioUncertain ||
+    TranscriptSpeaker.localTransmit => true,
+    _ => false,
+  };
+  bool get isRadioReceptionProof =>
+      speaker == TranscriptSpeaker.channelReceive &&
+      !hasText &&
+      startOffset == null &&
+      endOffset == null;
 
   TranscriptSegment copyWith({
     String? id,
@@ -732,6 +757,7 @@ class TranscriptSegment {
     Duration? startOffset,
     Duration? endOffset,
     Duration? speechStartOffset,
+    Duration? recordingAudioOffset,
     String? errorMessage,
     bool clearAudioPath = false,
     bool clearError = false,
@@ -746,6 +772,7 @@ class TranscriptSegment {
       duration: duration ?? this.duration,
       startOffset: clearTiming ? null : startOffset ?? this.startOffset,
       endOffset: clearTiming ? null : endOffset ?? this.endOffset,
+      recordingAudioOffset: recordingAudioOffset ?? this.recordingAudioOffset,
       speechStartOffset: clearTiming
           ? null
           : speechStartOffset ?? this.speechStartOffset,
@@ -769,6 +796,9 @@ String _transcriptSpeakerAiLabel(TranscriptSpeaker speaker) {
     TranscriptSpeaker.unknown => '待确认',
     TranscriptSpeaker.other => '对方',
     TranscriptSpeaker.self => '我方',
+    TranscriptSpeaker.channelReceive => '频道接收',
+    TranscriptSpeaker.radioUncertain ||
+    TranscriptSpeaker.localTransmit => '待确认',
   };
 }
 
