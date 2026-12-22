@@ -44,6 +44,7 @@ Map<String, String> _vrn76PeerLabels(AppLocalizations l10n) => {
   'qth': l10n.qth,
   'rig': l10n.rig,
   'antenna': l10n.antenna,
+  'txPower': l10n.cockpitCounterpartyPower,
   'received': l10n.receivedRst,
   'sent': l10n.sentRst,
 };
@@ -100,10 +101,13 @@ class Vrn76DisplayScreen extends ConsumerWidget {
   }
 }
 
-class _Vrn76Action extends ConsumerWidget {
-  const _Vrn76Action({this.onRecord});
+enum _Vrn76Start { selectedMode, localOnly }
 
-  final Future<void> Function()? onRecord;
+class _Vrn76Action extends ConsumerWidget {
+  const _Vrn76Action({this.onRecord, this.realtimeRequested = false});
+
+  final Future<void> Function(bool localOnly)? onRecord;
+  final bool realtimeRequested;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,19 +122,25 @@ class _Vrn76Action extends ConsumerWidget {
       tooltip: context.l10n.vrn76Title,
       icon: Icon(linked ? Icons.bluetooth_connected : Icons.bluetooth),
       onPressed: () async {
-        final record = await showDialog<bool>(
+        final record = await showDialog<_Vrn76Start>(
           context: context,
-          builder: (_) => _Vrn76Dialog(canRecord: onRecord != null),
+          builder: (_) => _Vrn76Dialog(
+            canRecord: onRecord != null,
+            realtimeRequested: realtimeRequested,
+          ),
         );
-        if (context.mounted && record == true) await onRecord?.call();
+        if (context.mounted && record != null) {
+          await onRecord?.call(record == _Vrn76Start.localOnly);
+        }
       },
     );
   }
 }
 
 class _Vrn76Dialog extends ConsumerStatefulWidget {
-  const _Vrn76Dialog({required this.canRecord});
+  const _Vrn76Dialog({required this.canRecord, this.realtimeRequested = false});
   final bool canRecord;
+  final bool realtimeRequested;
 
   @override
   ConsumerState<_Vrn76Dialog> createState() => _Vrn76DialogState();
@@ -191,7 +201,14 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     final connected = device == null
         ? await receiver.reconnect()
         : await receiver.connect(device);
-    if (mounted && connected && record) Navigator.pop(context, true);
+    if (mounted && connected && record) {
+      Navigator.pop(
+        context,
+        widget.realtimeRequested
+            ? _Vrn76Start.localOnly
+            : _Vrn76Start.selectedMode,
+      );
+    }
   });
 
   @override
@@ -201,11 +218,20 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     final status = ref.watch(vrn76StatusProvider).value ?? receiver.status;
     final recording = ref.watch(recordingSessionProvider);
     final locked = recording.isRecording || recording.isProcessing;
+    final controlMessage = _vrn76ControlMessage(l10n, status);
     final linked = receiver.connected;
     final devices = _devices;
     final canConnect =
         !_busy && !locked && (_device != null || receiver.canReconnect);
     final canRecord = widget.canRecord && !locked;
+    final configured = widget.realtimeRequested
+        ? ref.watch(streamingConfiguredProvider).asData?.value
+        : null;
+    final canStartRealtime =
+        linked && status.allowRealtime && configured == true;
+    final controlActive =
+        status.controlStage != Vrn76ControlStage.idle &&
+        status.controlStage != Vrn76ControlStage.failed;
     final reconnect = _device == null && receiver.canReconnect;
     final connectLabel = reconnect
         ? (canRecord ? l10n.vrn76ReconnectOnly : l10n.vrn76Reconnect)
@@ -224,6 +250,25 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
         spacing: AppLayout.groupGap,
         children: [
           if (status.selected) _Vrn76Connection(status: status),
+          if (status.selected && controlMessage != null) Text(controlMessage),
+          if (status.controlStage == Vrn76ControlStage.ready)
+            Text(l10n.vrn76ControlReady),
+          if (_vrn76CanRetryReadings(status))
+            TextButton(
+              onPressed: _busy ? null : () => _run(receiver.retryControl),
+              child: Text(l10n.vrn76RetryControl),
+            ),
+          if (status.phase == Vrn76Phase.connecting)
+            TextButton(
+              onPressed: () async {
+                try {
+                  await receiver.disconnect();
+                } on PlatformException catch (error) {
+                  if (mounted) setState(() => _error = error.code);
+                }
+              },
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
           if (_error case final code?)
             Text(
               _vrn76Error(l10n, code),
@@ -299,29 +344,26 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
               onChanged: _busy || locked ? null : receiver.authorizeRealtime,
             ),
           ],
+          if (widget.realtimeRequested) ...[
+            Text(
+              '${l10n.setupRadioService} · ${configured == null
+                  ? l10n.setupLoading
+                  : configured
+                  ? l10n.setupUnchecked
+                  : l10n.setupNeedsConfig}',
+            ),
+            if (!locked && configured == false) const _Vrn76ModelAction(),
+          ],
+          if (widget.realtimeRequested && canRecord && !canStartRealtime)
+            Text(l10n.vrn76RealtimeBeforeConnect),
+          TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const _Vrn76Diagnostics()),
+            ),
+            child: Text(l10n.vrn76DiagnosticTitle),
+          ),
           if (status.selected) ...[
             Text(l10n.vrn76CaptureNote),
-            TextButton(
-              onPressed: () async {
-                await Clipboard.setData(
-                  ClipboardData(
-                    text: [
-                      'VR-N76',
-                      'audio_stage=${status.phase.name}',
-                      if (status.audioCode != null)
-                        'audio_code=${status.audioCode}',
-                      if (status.controlCode != null)
-                        'control_code=${status.controlCode}',
-                      'valid_sbc_frames=${status.frames}',
-                      'rejected_sbc_frames=${status.rejected}',
-                      'decoded_audio_ms=${status.audioMs}',
-                    ].join('\n'),
-                  ),
-                );
-                if (context.mounted) showTopNotice(context, l10n.vrn76Copied);
-              },
-              child: Text(l10n.vrn76Diagnostic),
-            ),
             if (!locked)
               TextButton(
                 onPressed: _busy
@@ -341,14 +383,25 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
               onSecondary: linked ? disconnect : connectOnly,
               outlineSecondary: !linked,
               primaryLabel: linked
-                  ? l10n.startRecording
+                  ? (widget.realtimeRequested && !canStartRealtime
+                        ? l10n.recordOnly
+                        : l10n.startRecording)
                   : l10n.vrn76ConnectRecord,
               onPrimary: linked
-                  ? (_busy ? null : () => Navigator.pop(context, true))
+                  ? (_busy
+                        ? null
+                        : () => Navigator.pop(
+                            context,
+                            widget.realtimeRequested && !canStartRealtime
+                                ? _Vrn76Start.localOnly
+                                : _Vrn76Start.selectedMode,
+                          ))
                   : (canConnect ? () => _connect(record: true) : null),
             )
           : null,
       actions: [
+        if (!linked && controlActive)
+          TextButton(onPressed: disconnect, child: Text(l10n.vrn76Disconnect)),
         if (linked && !locked && !canRecord)
           TextButton(onPressed: disconnect, child: Text(l10n.vrn76Disconnect)),
         if (!linked && !locked && !canRecord)
@@ -357,6 +410,94 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
     );
   }
 }
+
+class _Vrn76ModelAction extends StatelessWidget {
+  const _Vrn76ModelAction();
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () =>
+        _openCloudTask(context, ModelAssignmentTask.transcriptionStreaming),
+    child: Text(context.l10n.vrn76SetRealtimeModel),
+  );
+}
+
+class _Vrn76RealtimeNotice extends ConsumerWidget {
+  const _Vrn76RealtimeNotice({this.warning, this.showReadiness = true});
+
+  final String? warning;
+  final bool showReadiness;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final radio = ref.watch(vrn76StatusProvider).value;
+    if (radio?.selected != true) return const SizedBox.shrink();
+    final session = ref.watch(recordingSessionProvider);
+    final locked = session.isProcessing || session.isRecording;
+    final l = context.l10n;
+    final reason =
+        warning ??
+        (!showReadiness || locked
+            ? null
+            : !_radioLinked(radio)
+            ? 'vrn76_not_connected'
+            : !radio!.allowRealtime
+            ? 'vrn76_realtime_permission_needed'
+            : ref.watch(streamingConfiguredProvider).asData?.value == false
+            ? 'streaming_not_configured'
+            : null);
+    if (reason == null) return const SizedBox.shrink();
+    final needsSetup = reason == 'streaming_not_configured';
+    final needsBluetooth =
+        reason == 'vrn76_not_connected' ||
+        reason == 'vrn76_realtime_permission_needed' ||
+        reason == 'streaming_connection_failed';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(switch (reason) {
+          'streaming_not_configured' => l.vrn76RealtimeModelNeeded,
+          'streaming_connection_failed' => l.vrn76RealtimeFailed,
+          'vrn76_not_connected' => l.vrn76NotConnected,
+          _ => _captureWarningLabel(context, reason),
+        }),
+        if (needsSetup && !locked) const _Vrn76ModelAction(),
+        if (needsBluetooth && !locked)
+          TextButton(
+            onPressed: () => showDialog<_Vrn76Start>(
+              context: context,
+              builder: (_) =>
+                  const _Vrn76Dialog(canRecord: false, realtimeRequested: true),
+            ),
+            child: Text(l.vrn76Title),
+          ),
+      ],
+    );
+  }
+}
+
+bool _vrn76CanRetryReadings(Vrn76Status status) =>
+    status.controlStage == Vrn76ControlStage.partial ||
+    (status.controlStage == Vrn76ControlStage.failed &&
+        status.controlCode != 'control_model_or_protocol');
+
+String? _vrn76ControlMessage(AppLocalizations l10n, Vrn76Status status) =>
+    switch (status.controlStage) {
+      Vrn76ControlStage.idle => l10n.vrn76ControlUnavailable,
+      Vrn76ControlStage.connecting ||
+      Vrn76ControlStage.identifying ||
+      Vrn76ControlStage.reading => l10n.vrn76ControlWaiting,
+      Vrn76ControlStage.partial => l10n.vrn76ControlPartial,
+      Vrn76ControlStage.ready => null,
+      Vrn76ControlStage.failed => switch (status.controlCode) {
+        'control_model_or_protocol' => l10n.vrn76ControlUnrecognized,
+        'permission_denied' ||
+        'bluetooth_unavailable' ||
+        'bluetooth_off' ||
+        'device_not_paired' => _vrn76Error(l10n, status.controlCode!),
+        _ => l10n.vrn76ControlFailed,
+      },
+    };
 
 String _vrn76Error(AppLocalizations l10n, String code) => switch (code) {
   'bluetooth_unavailable' => l10n.vrn76Unsupported,
@@ -427,6 +568,7 @@ class _Vrn76Readings extends ConsumerWidget {
     final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
     final labels = _vrn76ReadingLabels(l10n);
     final tuning = status.tuning;
+    final controlMessage = _vrn76ControlMessage(l10n, status);
     final receiving = tuning?.receiving;
     final selected = tuning?.selected;
     final primary = receiving ?? selected;
@@ -523,15 +665,12 @@ class _Vrn76Readings extends ConsumerWidget {
               'name',
               'side',
               'updated',
+              'signal',
+              'battery',
             }) &&
-            tuning == null)
-          Text(
-            status.controlCode == null ||
-                    status.controlCode == 'control_connecting'
-                ? l10n.vrn76ControlWaiting
-                : l10n.vrn76ControlUnavailable,
-          ),
-        if (tuning != null && !hidden.contains('frequency')) ...[
+            controlMessage != null)
+          Text(controlMessage),
+        if (primary != null && !hidden.contains('frequency')) ...[
           Text(
             l10n.vrn76Frequency,
             style: Theme.of(context).textTheme.appSupporting,
@@ -539,7 +678,7 @@ class _Vrn76Readings extends ConsumerWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              primary == null ? l10n.vrn76NoReading : '${primary.mhz} MHz',
+              '${primary.mhz} MHz',
               style: Theme.of(context).textTheme.appMetricValue.appTabular,
             ),
           ),
@@ -687,18 +826,28 @@ class _Vrn76Sentence extends StatelessWidget {
   }
 }
 
-Map<String, QsoField<String>?> _vrn76PeerFields(QsoDraft? draft) => {
+Map<String, QsoField<String>?> _vrn76PeerFields(
+  QsoDraft? draft, {
+  QsoField<String>? transmitPower,
+}) => {
   'callsign': draft?.callsign,
   'qth': draft?.qth,
   'rig': draft?.rig,
   'antenna': draft?.antenna,
+  'txPower': transmitPower,
   'received': draft?.receivedRst,
   'sent': draft?.sentRst,
 };
 
 class _Vrn76Peer extends ConsumerWidget {
-  const _Vrn76Peer({required this.draft});
+  const _Vrn76Peer({
+    required this.draft,
+    this.transmitPower,
+    this.provisionalSource,
+  });
   final QsoDraft? draft;
+  final QsoField<String>? transmitPower;
+  final String? provisionalSource;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -706,50 +855,63 @@ class _Vrn76Peer extends ConsumerWidget {
     final l10n = context.l10n;
     final hidden = ref.watch(_vrn76DisplayProvider).value ?? const <String>{};
     final labels = _vrn76PeerLabels(l10n);
-    final fields = _vrn76PeerFields(draft);
-    Widget field(String key, {IconData? icon, bool report = false}) {
+    final fields = _vrn76PeerFields(draft, transmitPower: transmitPower);
+    Widget field(String key, {bool report = false}) {
       final field = fields[key];
       final label = labels[key]!;
       final value = field?.value.isNotEmpty == true ? field!.value : '—';
       final conflict =
           (field?.confidence ?? 1) < 0.5 && field?.sourceText != null;
+      final provisional =
+          provisionalSource != null &&
+          field?.sourceText?.split('\n').contains(provisionalSource) == true;
+      TextStyle? style(TextStyle? base) =>
+          provisional ? base?.copyWith(fontStyle: FontStyle.italic) : base;
       return Tooltip(
-        message: '$label · $value',
+        message: [
+          '$label · $value',
+          if (conflict) l10n.vrn76Conflict,
+          if (provisional) l10n.cockpitPartial,
+          ?field?.sourceText,
+        ].join('\n'),
         excludeFromSemantics: true,
         child: Row(
           spacing: 5,
           children: [
-            if (icon != null)
-              Icon(
-                icon,
-                semanticLabel: label,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            if (!report && key != 'callsign')
+              Text(label, style: theme.textTheme.appSupporting),
             Expanded(
-              child: FittedBox(
-                alignment: AlignmentDirectional.centerStart,
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  spacing: 5,
-                  children: [
-                    if (report)
-                      Text(label, style: theme.textTheme.appSupporting),
-                    Text(
+              child: report
+                  ? FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        spacing: 4,
+                        children: [
+                          Text(label, style: theme.textTheme.appSupporting),
+                          Text(
+                            value,
+                            style: style(
+                              theme.textTheme.appMetricValue.appTabular,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Text(
                       value,
-                      style: key == 'callsign'
-                          ? theme.textTheme.appPageTitle.appMonospace
-                          : report
-                          ? theme.textTheme.appMetricValue.appTabular
-                          : theme.textTheme.appCompactTitle,
+                      maxLines: key == 'antenna' ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style(
+                        key == 'callsign'
+                            ? theme.textTheme.appMetricValue.appMonospace
+                            : theme.textTheme.appCompactTitle,
+                      ),
                     ),
-                  ],
-                ),
-              ),
             ),
             if (conflict)
               Tooltip(
-                message: l10n.vrn76Conflict,
+                message: '${l10n.vrn76Conflict}\n${field!.sourceText}',
                 child: Icon(
                   Icons.help_outline,
                   size: 18,
@@ -762,7 +924,7 @@ class _Vrn76Peer extends ConsumerWidget {
     }
 
     return Column(
-      spacing: 6,
+      spacing: 4,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.vrn76Counterparty, style: theme.textTheme.appSupporting),
@@ -776,14 +938,10 @@ class _Vrn76Peer extends ConsumerWidget {
                   Expanded(child: field(key, report: true)),
             ],
           ),
-        for (final entry in const {
-          'qth': Icons.place_outlined,
-          'rig': Icons.radio,
-          'antenna': Icons.cell_tower,
-        }.entries)
-          if (!hidden.contains(entry.key) &&
-              fields[entry.key]?.value.isNotEmpty == true)
-            field(entry.key, icon: entry.value),
+        for (final key in ['qth', 'rig', 'antenna'])
+          if (!hidden.contains(key)) field(key),
+        if (!hidden.contains('txPower') && transmitPower != null)
+          field('txPower'),
       ],
     );
   }

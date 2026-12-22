@@ -13,6 +13,8 @@ import 'package:qso_scribe_app/src/data/station_session_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/qrz_upload.dart';
 import 'package:qso_scribe_app/src/domain/qso_activation.dart';
+import 'package:qso_scribe_app/src/domain/qso_contest.dart';
+import 'package:qso_scribe_app/src/domain/cabrillo.dart';
 import 'package:qso_scribe_app/src/domain/qso_qsl.dart';
 import 'package:qso_scribe_app/src/domain/qso_satellite.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
@@ -107,7 +109,7 @@ void main() {
       final sessions = StationSessionRepository(db, clock: () => time);
       final logs = QsoRepository(db);
       final session = await sessions.start(
-        _ordinary.withTemplate(satellite: _pass),
+        _ordinary.withScenario(satellite: _pass),
         allowCloud: false,
       );
       final first = _confirmed(session, time);
@@ -130,7 +132,7 @@ void main() {
       expect(second.callsign.value, isEmpty);
       expect(second.satellite?.downlink.frequency, '145.950');
       expect(second.mapDetails.fieldProgram, isNull);
-      final nextPreset = session.parameters.withTemplate(satellite: _retuned);
+      final nextPreset = session.parameters.withScenario(satellite: _retuned);
       await sessions.updateParameters(session.id, nextPreset);
       await (await db.instance).close();
 
@@ -155,6 +157,58 @@ void main() {
       expect(parkContact.frequency.value, '14.250');
       expect(parkContact.mapDetails.pota, 'US-0005');
       await reopened.saveQso(parkContact);
+      await reopenedSessions.end(pota.id);
+      final sota = await reopenedSessions.start(
+        pota.parameters.withActivation(
+          const StationActivation(FieldProgram.sota, reference: 'G/LD-003'),
+        ),
+        allowCloud: false,
+      );
+      final summitContact = _confirmed(sota, time);
+      expect(summitContact.mapDetails.sota, 'G/LD-003');
+      expect(summitContact.mapDetails.pota, isNull);
+      expect(summitContact.satellite, isNull);
+      await reopened.saveQso(summitContact);
+      await reopenedSessions.end(sota.id);
+      final contest = await reopenedSessions.start(
+        sota.parameters.withScenario(
+          contest: const WpxContest(
+            year: 2026,
+            callsign: 'N9TEST',
+            location: 'DX',
+            power: ContestPower.low,
+            assisted: false,
+            categoryBand: '20m',
+          ),
+        ),
+        allowCloud: true,
+      );
+      expect(contest.allowCloud, isFalse);
+      final exchange = _confirmed(
+        contest,
+        DateTime.utc(2026, 3, 28),
+      ).copyWith(contestExchange: const ContestExchange(sent: 1, received: 7));
+      expect(exchange.satellite, isNull);
+      expect(exchange.mapDetails.sota, isNull);
+      expect(exchange.frequency.value, '14.250');
+      expect(exchange.mode.value, 'SSB');
+      final contestId = await reopened.saveQso(exchange);
+      expect(await reopened.nextContestSerial(contest.id), 2);
+      final contestRecord = (await reopened.findQso(contestId))!;
+      expect(
+        writeWpxCabrillo(contest, [contestRecord]),
+        contains('QSO: 14250 PH'),
+      );
+      await reopenedSessions.end(contest.id);
+      final general = await reopenedSessions.start(
+        contest.parameters.withScenario(),
+        allowCloud: false,
+      );
+      final generalContact = general.newContact(time);
+      expect(generalContact.satellite, isNull);
+      expect(generalContact.contestExchange, isNull);
+      expect(generalContact.mapDetails.fieldProgram, isNull);
+      expect(generalContact.mode.value, 'USB');
 
       final service = ExportService(reopened);
       final adif = await service.exportAdif(
@@ -200,6 +254,8 @@ void main() {
       final restored = QsoRepository(restoredDb);
       expect((await restored.findQso(id))?.satellite?.downlink.mode, 'CW');
       expect((await restored.findQso(id))?.stationSessionId, resumed.id);
+      expect((await restored.findQso(contestId))?.contestExchange?.received, 7);
+      expect(await restored.nextContestSerial(contest.id), 2);
       expect(
         (await restored.previewAdif(records)).rows.single.canImport,
         isFalse,

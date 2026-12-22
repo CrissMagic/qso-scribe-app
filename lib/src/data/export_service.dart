@@ -29,7 +29,9 @@ class ExportService {
       ..writeln('<EOH>');
 
     for (final qso in qsos) {
-      buffer.writeln(toAdifRecord(qso, includeMapDetails: true));
+      buffer.writeln(
+        toAdifRecord(qso, includeMapDetails: true, inferBand: true),
+      );
     }
     return _generatedExport(buffer.toString(), qsos);
   }
@@ -38,6 +40,10 @@ class ExportService {
     final qsos = await _qsoRepository.listQsos(_queryFromFilter(filter));
     final includesFmo = qsos.any((qso) => qso.isFmo);
     final includesSatellite = qsos.any((qso) => qso.satellite != null);
+    final inferredBand = qsos.any(
+      (qso) =>
+          qso.band.value.trim().isEmpty && effectiveAdifBand(qso).isNotEmpty,
+    );
     final buffer = StringBuffer()
       ..writeln(
         [
@@ -54,6 +60,7 @@ class ExportService {
           'Rig',
           'Antenna',
           'Status',
+          if (inferredBand) 'BandSource',
           if (includesFmo) ...['FmoRelay', 'FmoRelayUid'],
           if (includesSatellite) ...[
             'Propagation',
@@ -78,7 +85,9 @@ class ExportService {
           qso.callsign.value,
           qso.dateTime.value?.toUtc().toIso8601String() ?? '',
           if (satellite == null) ...[
-            qso.band.value,
+            qso.band.value.trim().isEmpty
+                ? effectiveAdifBand(qso)
+                : qso.band.value,
             qso.frequency.value,
             qso.mode.value,
           ] else ...[
@@ -94,6 +103,10 @@ class ExportService {
           qso.rig?.value ?? '',
           qso.antenna?.value ?? '',
           qso.status.name,
+          if (inferredBand)
+            qso.band.value.trim().isEmpty && effectiveAdifBand(qso).isNotEmpty
+                ? 'FREQ'
+                : '',
           if (includesFmo) ...[qso.fmoRelayName ?? '', qso.fmoRelayUid ?? ''],
           if (includesSatellite) ...[
             satellite == null ? '' : 'SAT',

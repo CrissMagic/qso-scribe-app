@@ -1,4 +1,5 @@
 import '../domain/app_models.dart';
+import '../domain/qso_contest.dart';
 import '../domain/qso_spoken_values.dart';
 import 'qso_transcript_evidence.dart';
 
@@ -229,6 +230,9 @@ class RecordingSegmentReview {
         stationLocation: first.stationLocation,
         mapDetails: previous?.mapDetails ?? first.mapDetails.forOtherContact(),
         satellite: previous?.satellite ?? first.satellite,
+        contestExchange:
+            previous?.contestExchange ??
+            (first.contestExchange == null ? null : const ContestExchange()),
         recordingRange: keepRange
             ? (startMs: start, endMs: end, durationMs: duration)
             : null,

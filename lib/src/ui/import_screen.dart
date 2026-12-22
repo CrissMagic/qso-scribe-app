@@ -155,10 +155,13 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     );
     final path = result?.files.single.path;
     if (path == null || !mounted) return null;
-    final formatOk = await _validateImportFormat(context, ref, path);
+    final jobs = ref.read(importJobsProvider.notifier);
+    final local = await jobs.shouldUseLocalAudioImport(path);
+    if (!mounted) return null;
+    final formatOk = local || await _validateImportFormat(context, ref, path);
     if (!formatOk || !mounted) return null;
     setState(() => _preparing = true);
-    return ref.read(importJobsProvider.notifier).prepareAudioImport(path);
+    return jobs.prepareAudioImport(path, local: local);
   }
 
   Future<ImportDraft?> _pasteText() async {

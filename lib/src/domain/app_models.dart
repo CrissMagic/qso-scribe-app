@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 
 import 'qso_activation.dart';
+import 'qso_contest.dart';
 import 'qso_geography.dart';
 import 'qso_satellite.dart';
 
 enum AppLocaleMode { system, zh, en }
 
-enum TranscriptionMode { streaming, afterQso, localAfterQso }
+enum TranscriptionMode {
+  streaming,
+  afterQso,
+  localAfterQso,
+  recordOnly;
+
+  bool get keepsAudioOnDevice => this == localAfterQso || this == recordOnly;
+}
 
 enum FailureHandling { alert, silent }
 
@@ -35,6 +43,7 @@ class StationParameters {
     this.kind = StationProfileKind.preset,
     this.activation,
     this.satellite,
+    this.contest,
   });
 
   factory StationParameters.fromJson(Object? value) {
@@ -48,6 +57,7 @@ class StationParameters {
       kind: StationProfileKind.values.byName(map['kind'] as String),
       activation: StationActivation.fromJson(map['activation']),
       satellite: SatelliteContact.fromJson(map['satellite']),
+      contest: WpxContest.fromJson(map['contest']),
     );
   }
 
@@ -59,14 +69,19 @@ class StationParameters {
   final StationProfileKind kind;
   final StationActivation? activation;
   final SatelliteContact? satellite;
+  final WpxContest? contest;
 
-  bool get hasTemplate => activation != null || satellite != null;
+  bool get hasTemplate =>
+      activation != null || contest != null || satellite != null;
+
+  String get contactMode => contest == null ? mode : 'SSB';
 
   String get displayName => [
     if (name.trim().isNotEmpty) name,
     if (activation case final value?) value.program.label,
     ?activation?.number,
     if (satellite case final value? when value.name.isNotEmpty) value.name,
+    if (contest case final value?) '${value.year} CQ WPX SSB',
   ].join(' · ');
 
   Map<String, Object?> toJson() => {
@@ -78,10 +93,12 @@ class StationParameters {
     'kind': kind.name,
     if (activation != null) 'activation': activation!.toJson(),
     if (satellite != null) 'satellite': satellite!.toJson(),
+    if (contest != null) 'contest': contest!.toJson(),
   };
 
-  StationParameters withTemplate({
+  StationParameters withScenario({
     StationActivation? activation,
+    WpxContest? contest,
     SatelliteContact? satellite,
   }) => StationParameters(
     name: name,
@@ -91,15 +108,20 @@ class StationParameters {
     location: location,
     kind: kind,
     activation: activation,
+    contest: contest,
     satellite: satellite,
   );
 
   StationParameters withActivation(StationActivation? value) =>
-      withTemplate(activation: value);
+      withScenario(activation: value);
 
   StationParameters apply(StationParameters profile) {
     if (profile.kind == StationProfileKind.preset) {
-      return profile.withTemplate(activation: activation, satellite: satellite);
+      return profile.withScenario(
+        activation: activation,
+        contest: contest,
+        satellite: satellite,
+      );
     }
     return StationParameters(
       name: name,
@@ -109,6 +131,7 @@ class StationParameters {
       location: location,
       activation: activation,
       satellite: satellite,
+      contest: contest,
     );
   }
 }
@@ -137,7 +160,7 @@ class StationSession {
       dateTime: QsoField(value: time, reviewed: true),
       band: blank,
       frequency: snapshot(parameters.frequency),
-      mode: snapshot(parameters.mode),
+      mode: snapshot(parameters.contactMode),
       power: parameters.power.isEmpty ? null : snapshot(parameters.power),
       sentRst: blank,
       receivedRst: blank,
@@ -148,6 +171,9 @@ class StationSession {
       stationLocation: parameters.location,
       mapDetails: QsoMapDetails.forActivation(parameters.activation),
       satellite: parameters.satellite,
+      contestExchange: parameters.contest == null
+          ? null
+          : const ContestExchange(),
     );
   }
 }
@@ -158,7 +184,17 @@ enum LogbookUploadStatus { pending, succeeded, failed, stale }
 
 enum ModelCapability { speech, streaming, text, structuring }
 
-enum ModelAssignmentTask { transcription, transcriptionStreaming, structuring }
+enum ModelAssignmentTask {
+  transcription,
+  transcriptionStreaming,
+  structuring;
+
+  ModelCapability get capability => switch (this) {
+    transcription => ModelCapability.speech,
+    transcriptionStreaming => ModelCapability.streaming,
+    structuring => ModelCapability.structuring,
+  };
+}
 
 enum TranscriptSpeaker { unknown, other, self }
 
@@ -314,6 +350,7 @@ class QsoDraft {
     this.mapDetails = const QsoMapDetails(),
     this.satellite,
     this.recordingRange,
+    this.contestExchange,
   }) : _band = band,
        _frequency = frequency,
        _mode = mode;
@@ -367,6 +404,7 @@ class QsoDraft {
   final AdifDetails? adifDetails;
   final QsoMapDetails mapDetails;
   final SatelliteContact? satellite;
+  final ContestExchange? contestExchange;
 
   /// A window into a shared original recording, in original audio coordinates.
   final RecordingRange? recordingRange;
@@ -392,6 +430,7 @@ class QsoDraft {
 
   bool get hasOperatorEdits =>
       satellite?.edited == true ||
+      contestExchange?.edited == true ||
       mapDetails.fieldActivityEdited ||
       mapDetails.contactPota != null ||
       mapDetails.contactSota != null ||
@@ -427,13 +466,13 @@ class QsoDraft {
   bool get hasRequiredFields {
     final hasFrequency = frequency.value.trim().isNotEmpty;
     final hasRadio =
-        (!manualEntry || hasFrequency) &&
+        (!manualEntry || contestExchange != null || hasFrequency) &&
         ((hasFrequency || band.value.trim().isNotEmpty) &&
             mode.value.trim().isNotEmpty);
     return callsign.value.trim().isNotEmpty &&
         dateTime.value != null &&
         (isFmo
-            ? !manualEntry || hasFrequency
+            ? !manualEntry || contestExchange != null || hasFrequency
             : (satellite != null || hasRadio) &&
                   sentRst.value.trim().isNotEmpty &&
                   receivedRst.value.trim().isNotEmpty);
@@ -499,6 +538,7 @@ class QsoDraft {
     DateTime? recordedAt,
     RecordingRange? recordingRange,
     bool clearRecordingRange = false,
+    ContestExchange? contestExchange,
   }) {
     final resolvedAudioPath = clearAudioPath
         ? null
@@ -555,6 +595,7 @@ class QsoDraft {
       adifDetails: adifDetails ?? this.adifDetails,
       mapDetails: mapDetails ?? this.mapDetails,
       satellite: clearSatellite ? null : satellite ?? this.satellite,
+      contestExchange: contestExchange ?? this.contestExchange,
       recordedAt: recordedAt ?? this.recordedAt,
       recordingRange: clearRecordingRange
           ? null

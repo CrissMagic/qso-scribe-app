@@ -358,7 +358,7 @@ void main() {
           tester,
           find.descendant(
             of: dialog,
-            matching: find.widgetWithText(FilledButton, strings.startRecording),
+            matching: find.widgetWithText(FilledButton, strings.recordOnly),
           ),
         );
         expect(capture.starts, 1);

@@ -332,6 +332,21 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
   final _manualModelController = TextEditingController();
   AiProvider _providerKey = AiProvider.openai;
   bool _busy = false;
+  bool _keyInvalidated = false;
+
+  bool get _reuseSavedKey {
+    final profile = widget.provider;
+    final descriptor = descriptorFor(_providerKey);
+    return !_keyInvalidated &&
+        profile?.hasApiKey == true &&
+        profile?.type == _providerKey.name &&
+        _effectiveBaseUrl == _profileSetupUrl(profile!, descriptor) &&
+        _apiKeyController.text.trim().isEmpty;
+  }
+
+  String get _effectiveBaseUrl =>
+      _blankToNull(_baseUrlController.text) ??
+      descriptorFor(_providerKey).defaultBaseUrl;
   bool _loadingInitial = false;
   List<FetchedProviderModel> _models = const [];
   final Set<ModelCapability> _manualCapabilities = {
@@ -419,11 +434,13 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
                           onChanged: disabled
                               ? null
                               : (value) {
-                                  if (value == null) {
+                                  if (value == null || value == _providerKey) {
                                     return;
                                   }
                                   setState(() {
                                     _providerKey = value;
+                                    _apiKeyController.clear();
+                                    _keyInvalidated = true;
                                     final descriptor = descriptorFor(value);
                                     _baseUrlController.text =
                                         descriptor.defaultBaseUrl;
@@ -449,6 +466,10 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
                           controller: _baseUrlController,
                           enabled: !disabled,
                           keyboardType: TextInputType.url,
+                          onChanged: (_) => setState(() {
+                            _apiKeyController.clear();
+                            _keyInvalidated = true;
+                          }),
                           decoration: InputDecoration(
                             labelText: l10n.baseUrl,
                             helperText: l10n.baseUrlHint,
@@ -459,8 +480,14 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
                           controller: _apiKeyController,
                           enabled: !disabled,
                           obscureText: true,
+                          autocorrect: false,
+                          enableSuggestions: false,
                           decoration: InputDecoration(
                             labelText: l10n.apiKey,
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
+                            hintText: _reuseSavedKey
+                                ? l10n.setupSavedKey
+                                : null,
                             helperText: l10n.apiKeyHint,
                             suffixIcon: IconButton(
                               icon: const Icon(Icons.content_paste),
@@ -643,7 +670,6 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
               (connection.baseUrl != null && connection.baseUrl!.isNotEmpty)
               ? connection.baseUrl!
               : descriptor.defaultBaseUrl;
-          _apiKeyController.text = connection.apiKey ?? '';
         }
         final presets = _presetModelsFor(descriptor);
         final persisted = models
@@ -693,46 +719,40 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
       _showSnack(l10n.stationServiceModel);
       return;
     }
-    final baseUrl =
-        _blankToNull(_baseUrlController.text) ?? descriptor.defaultBaseUrl;
-    final uri = Uri.tryParse(baseUrl);
-    final host = uri?.host ?? '';
-    final local =
-        host == 'localhost' ||
-        host == '::1' ||
-        host == '10.0.2.2' ||
-        InternetAddress.tryParse(host)?.isLoopback == true;
-    if (uri == null ||
-        host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        (uri.scheme != 'https' && !(local && uri.scheme == 'http'))) {
+    final baseUrl = _effectiveBaseUrl;
+    if (!_validSetupUrl(baseUrl)) {
       _showSnack(l10n.stationServiceUrl);
       return;
     }
     setState(() => _busy = true);
     try {
+      if (!await _confirmProviderProbe(context) || !mounted) return;
+      final saved = _reuseSavedKey
+          ? await ref
+                .read(providerRepositoryProvider)
+                .findConnection(widget.provider!.id)
+          : null;
+      if (_reuseSavedKey &&
+          (saved?.type != _providerKey.name ||
+              (_blankToNull(saved?.baseUrl ?? '') ??
+                      descriptor.defaultBaseUrl) !=
+                  baseUrl ||
+              saved?.hasApiKey != true)) {
+        _showSnack(l10n.setupKeyNeeded);
+        return;
+      }
       await ref
           .read(providerStructuringClientProvider)
           .probe(
             descriptor: descriptor,
             baseUrl: baseUrl,
-            apiKey: _blankToNull(_apiKeyController.text),
+            apiKey: saved?.apiKey ?? _blankToNull(_apiKeyController.text),
             modelName: structuringModel,
           );
       if (mounted) _showSnack(l10n.connectionTestSucceeded);
     } catch (error) {
       if (!mounted) return;
-      final message = error is StateError ? error.message.toString() : '';
-      _showSnack(switch (message) {
-        'connection_test_failed:401' ||
-        'connection_test_failed:403' => l10n.stationServiceDenied,
-        'connection_test_failed:429' => l10n.stationServiceRate,
-        'connection_test_failed:400' ||
-        'connection_test_failed:404' => l10n.stationServiceModel,
-        _ => l10n.stationServiceUnavailable,
-      });
+      _showSnack(_providerProbeError(l10n, error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -741,17 +761,19 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
   Future<void> _saveProvider() async {
     final l10n = context.l10n;
     final name = _nameController.text.trim();
-    final baseUrl = _baseUrlController.text.trim();
     if (name.isEmpty) {
       _showSnack(l10n.providerRequiredFields);
       return;
     }
-    final descriptor = descriptorFor(_providerKey);
-    final effectiveBaseUrl = baseUrl.isEmpty
-        ? descriptor.defaultBaseUrl
-        : baseUrl;
-    if (effectiveBaseUrl.isEmpty) {
-      _showSnack(l10n.baseUrlRequired);
+    final effectiveBaseUrl = _effectiveBaseUrl;
+    if (!_validSetupUrl(effectiveBaseUrl)) {
+      _showSnack(l10n.stationServiceUrl);
+      return;
+    }
+    if (_usesDefaultSetupUrl(descriptorFor(_providerKey), effectiveBaseUrl) &&
+        !_reuseSavedKey &&
+        _blankToNull(_apiKeyController.text) == null) {
+      _showSnack(l10n.setupKeyNeeded);
       return;
     }
 
@@ -761,17 +783,13 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
           'provider-${DateTime.now().toUtc().microsecondsSinceEpoch}';
       await ref
           .read(providerRepositoryProvider)
-          .saveProvider(
+          .saveConfiguration(
             id: providerId,
             name: name,
-            type: _providerKey.name,
+            provider: _providerKey,
             baseUrl: effectiveBaseUrl,
             apiKey: _blankToNull(_apiKeyController.text),
-          );
-      await ref
-          .read(modelRepositoryProvider)
-          .replaceModelsForProvider(
-            providerId: providerId,
+            reuseKey: _reuseSavedKey,
             models: _models
                 .where((model) => model.selected)
                 .map(
@@ -804,10 +822,8 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
     setState(() => _busy = true);
     try {
       await action();
-    } catch (error) {
-      if (mounted) {
-        _showSnack(_errorLabel(context, '$error'));
-      }
+    } catch (_) {
+      if (mounted) _showSnack(context.l10n.setupSaveFailed);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -1033,41 +1049,31 @@ class _ModelAssignmentScreenState extends ConsumerState<ModelAssignmentScreen> {
     String? selectedStreaming,
     String? selectedStructuring,
   ) async {
-    final transcription = _modelById(models, selectedTranscription);
-    final structuring = _modelById(models, selectedStructuring);
-    final streaming = _modelById(models, selectedStreaming);
-    if (transcription == null || structuring == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.modelAssignmentRequired)),
-      );
-      return;
-    }
-    final notifier = ref.read(modelAssignmentsProvider.notifier);
-    await notifier.save(
-      ModelAssignment(
-        task: ModelAssignmentTask.transcription,
-        providerId: transcription.providerId,
-        modelId: transcription.id,
-      ),
-    );
-    if (streaming != null) {
-      await notifier.save(
-        ModelAssignment(
-          task: ModelAssignmentTask.transcriptionStreaming,
-          providerId: streaming.providerId,
-          modelId: streaming.id,
-        ),
-      );
-    }
-    await notifier.save(
-      ModelAssignment(
-        task: ModelAssignmentTask.structuring,
-        providerId: structuring.providerId,
-        modelId: structuring.id,
-      ),
-    );
-    if (mounted) {
-      showTopNotice(context, context.l10n.modelAssignmentSaved);
+    final selections = {
+      ModelAssignmentTask.transcription: selectedTranscription,
+      ModelAssignmentTask.transcriptionStreaming: selectedStreaming,
+      ModelAssignmentTask.structuring: selectedStructuring,
+    };
+    final assignments = [
+      for (final selection in selections.entries)
+        if (_modelById(models, selection.value) case final model?)
+          ModelAssignment(
+            task: selection.key,
+            providerId: model.providerId,
+            modelId: model.id,
+          ),
+    ];
+    if (assignments.isEmpty) return;
+    try {
+      await ref
+          .read(modelAssignmentRepositoryProvider)
+          .saveAssignments(assignments);
+      if (mounted) {
+        ref.invalidate(modelAssignmentsProvider);
+        showTopNotice(context, context.l10n.modelAssignmentSaved);
+      }
+    } catch (_) {
+      if (mounted) showTopNotice(context, context.l10n.setupSaveFailed);
     }
   }
 

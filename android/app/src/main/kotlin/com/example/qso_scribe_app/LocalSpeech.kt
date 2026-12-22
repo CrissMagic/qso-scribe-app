@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Process
 import android.os.StatFs
 import android.system.Os
-import android.util.Log
 import androidx.annotation.Keep
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -14,10 +13,13 @@ import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.net.URL
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLException
 import kotlin.math.abs
 
 @Keep
@@ -39,7 +41,6 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
 
     companion object {
         private const val PICK_MODEL = 2043
-        private const val TAG = "QsoLocalSpeech"
         private const val MODEL_NAME = "ggml-tiny-q5_1.bin"
         private const val MODEL_BYTES = 32_152_673L
         private const val MODEL_SHA256 = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
@@ -58,6 +59,10 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
     private var picking: MethodChannel.Result? = null
     private var operation: String? = null
     @Volatile private var received = 0L
+    @Volatile private var transferStage: String? = null
+    @Volatile private var httpStatus: Int? = null
+    @Volatile private var redirects = 0
+    private var lastTransferError: String? = null
     private val supported = Process.is64Bit()
 
     init {
@@ -71,6 +76,10 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
                         "expectedBytes" to MODEL_BYTES,
                         "receivedBytes" to received,
                         "operation" to operation,
+                        "transferStage" to transferStage,
+                        "httpStatus" to httpStatus,
+                        "redirects" to redirects,
+                        "transferError" to lastTransferError,
                     ),
                 )
                 !supported -> result.error("local_asr_unsupported", null, null)
@@ -106,12 +115,21 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
         operation = name
         received = 0
         cancelled.set(false)
+        if (name == "download" || name == "import") {
+            transferStage = "preparing"
+            httpStatus = null
+            redirects = 0
+            lastTransferError = null
+        }
         worker.execute {
             val response = runCatching(action)
             activity.runOnUiThread {
                 operation = null
                 response.fold(
-                    onSuccess = result::success,
+                    onSuccess = {
+                        if (name == "download" || name == "import") transferStage = "complete"
+                        result.success(it)
+                    },
                     onFailure = { error ->
                         val code = when {
                             cancelled.get() -> "local_asr_cancelled"
@@ -119,6 +137,9 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
                             name == "download" -> "local_asr_download_failed"
                             name == "import" || name == "delete" -> "local_asr_storage"
                             else -> "local_asr_failed"
+                        }
+                        if (name == "download" || name == "import") {
+                            lastTransferError = code
                         }
                         result.error(code, null, null)
                     },
@@ -161,25 +182,61 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
     }
 
     private fun download() {
-        val connection = URL(MODEL_URL).openConnection() as HttpsURLConnection
+        var connection: HttpsURLConnection? = null
         try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 15_000
-            connection.setRequestProperty("Accept-Encoding", "identity")
             install {
-                val status = connection.responseCode
-                if (status != HttpsURLConnection.HTTP_OK) {
-                    Log.w(TAG, "Model source returned HTTP $status")
-                    throw Failure("local_asr_download_failed")
-                }
-                connection.inputStream
+                val source = openModelDownload()
+                connection = source
+                source.inputStream
             }
-        } catch (error: java.io.IOException) {
-            if (!cancelled.get()) Log.w(TAG, "Model transfer failed (${error.javaClass.simpleName})")
-            throw error
+        } catch (_: SocketTimeoutException) {
+            throw Failure("local_asr_download_timeout")
+        } catch (_: UnknownHostException) {
+            throw Failure("local_asr_download_dns")
+        } catch (_: SSLException) {
+            throw Failure("local_asr_download_tls")
         } finally {
-            connection.disconnect()
+            connection?.disconnect()
         }
+    }
+
+    private fun openModelDownload(): HttpsURLConnection {
+        var url = URL(MODEL_URL)
+        repeat(6) {
+            checkCancelled()
+            transferStage = "connecting"
+            val connection = url.openConnection() as HttpsURLConnection
+            var opened = false
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 15_000
+                connection.setRequestProperty("Accept-Encoding", "identity")
+                val status = connection.responseCode
+                httpStatus = status
+                if (status == HttpsURLConnection.HTTP_OK) {
+                    opened = true
+                    return connection
+                }
+                if (status !in setOf(301, 302, 303, 307, 308)) {
+                    throw Failure("local_asr_download_http")
+                }
+                val destination = connection.getHeaderField("Location")
+                    ?: throw Failure("local_asr_download_redirect")
+                url = try {
+                    URL(url, destination)
+                } catch (_: java.net.MalformedURLException) {
+                    throw Failure("local_asr_download_redirect")
+                }
+                if (url.protocol != "https" || url.userInfo != null) {
+                    throw Failure("local_asr_download_redirect")
+                }
+                redirects++
+            } finally {
+                if (!opened) connection.disconnect()
+            }
+        }
+        throw Failure("local_asr_download_redirect")
     }
 
     private fun checkCancelled() {
@@ -194,6 +251,7 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
         try {
             val hash = MessageDigest.getInstance("SHA-256")
             open().use { input ->
+                transferStage = "transferring"
                 staging.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -205,6 +263,7 @@ internal class LocalSpeech(private val activity: Activity, messenger: BinaryMess
                         hash.update(buffer, 0, count)
                         received += count
                     }
+                    transferStage = "verifying"
                     if (received != MODEL_BYTES || hash.hex() != MODEL_SHA256) {
                         throw Failure("local_asr_corrupt")
                     }

@@ -71,7 +71,12 @@ class SatelliteContact {
   static final namePattern = RegExp(r'^[\x20-\x7e]*$');
 
   static SatelliteContact? fromJson(Object? value) {
-    if (value is! Map) return null;
+    // Earlier test builds used a flat metadata shape. Leave those rows with
+    // their original radio fields and let the repository retain the raw value.
+    if (value is! Map ||
+        (value['uplink'] is! Map && value['downlink'] is! Map)) {
+      return null;
+    }
     return SatelliteContact(
       name: _text(value['name']),
       uplink: SatelliteLink.fromJson(value['uplink']),

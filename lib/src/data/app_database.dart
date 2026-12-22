@@ -8,7 +8,7 @@ class AppDatabase {
       _databasePath = databasePath;
 
   static const databaseName = 'qso_scribe.db';
-  static const databaseVersion = 16;
+  static const databaseVersion = 17;
 
   Database? _database;
   final String? _databasePath;
@@ -41,6 +41,7 @@ class AppDatabase {
     await _createStationSessions(db);
     await _addCloudUsageColumns(db);
     await _createQslTracking(db);
+    await _createContestSerials(db);
     await _seedSettings(db);
   }
 
@@ -104,7 +105,17 @@ class AppDatabase {
     if (oldVersion < 14) await _createStationSessions(db);
     if (oldVersion < 15) await _addCloudUsageColumns(db);
     if (oldVersion < 16) await _createQslTracking(db);
+    if (oldVersion < 17) await _createContestSerials(db);
   }
+
+  static Future<void> _createContestSerials(Database db) => db.execute('''
+CREATE TABLE IF NOT EXISTS contest_serials (
+  station_session_id TEXT NOT NULL REFERENCES station_sessions(id) ON DELETE CASCADE,
+  serial INTEGER NOT NULL CHECK (serial BETWEEN 1 AND 999999),
+  owner_id TEXT NOT NULL,
+  PRIMARY KEY (station_session_id, serial)
+) WITHOUT ROWID
+''');
 
   static Future<void> _createQslTracking(Database db) => db.execute('''
 CREATE TABLE IF NOT EXISTS qsl_tracking (
@@ -734,7 +745,7 @@ FROM import_jobs_v1
   static Future<void> _seedSettings(DatabaseExecutor db) async {
     final defaults = <String, String>{
       'localeMode': 'system',
-      'transcriptionMode': 'afterQso',
+      'transcriptionMode': 'recordOnly',
       'failureHandling': 'alert',
       'audioRetentionPolicy': 'keep',
       'checkUpdatesOnStartup': 'true',

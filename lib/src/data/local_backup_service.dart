@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../domain/qso_contest.dart';
 import '../domain/qrz_upload.dart';
 import '../domain/qso_qsl.dart';
 import '../services/qso_artifact_service.dart';
@@ -58,6 +59,7 @@ class LocalBackupService {
   static const _magic = 'QSOBACK1';
   static const _tables = [
     'station_sessions',
+    'contest_serials',
     'qso_logs',
     'transcript_segments',
     'import_jobs',
@@ -187,7 +189,7 @@ class LocalBackupService {
     }
     final manifest = utf8.encode(
       jsonEncode({
-        'version': 3,
+        'version': 4,
         'createdAt': DateTime.now().toUtc().toIso8601String(),
         'missingAudio': missing,
         'rows': rows,
@@ -256,7 +258,7 @@ class LocalBackupService {
       await source.close();
     }
     final version = manifest['version'];
-    if (version != 1 && version != 2 && version != 3) {
+    if (version is! int || version < 1 || version > 4) {
       throw const FormatException('backup_version');
     }
     final time = DateTime.parse(manifest['createdAt'] as String);
@@ -285,7 +287,8 @@ class LocalBackupService {
         .where(
           (table) =>
               (version != 1 || table != 'station_sessions') &&
-              (version == 3 || table != 'qsl_tracking'),
+              (version >= 3 || table != 'qsl_tracking') &&
+              (version >= 4 || table != 'contest_serials'),
         )
         .toSet();
     if (rawRows.length != tables.length || !tables.every(rawRows.containsKey)) {
@@ -364,6 +367,8 @@ class LocalBackupService {
     Map<String, _Audio> audio,
   ) {
     for (final table in _tables) {
+      // Contest serials are validated by their composite key below.
+      if (table == 'contest_serials') continue;
       final key = switch (table) {
         'app_settings' => 'key',
         'qsl_tracking' => 'qso_id',
@@ -385,16 +390,42 @@ class LocalBackupService {
     final sessionIds = rows['station_sessions']!
         .map((row) => row['id'])
         .toSet();
+    final contestIds = <Object?>{};
     for (final row in rows['station_sessions']!) {
       if (row['ended_at'] == null || row['allow_cloud'] != 0) {
         throw const FormatException('backup_station_session');
       }
-      StationParameters.fromJson(jsonDecode(row['parameters'] as String));
+      final parameters = StationParameters.fromJson(
+        jsonDecode(row['parameters'] as String),
+      );
+      if (parameters.contest != null) contestIds.add(row['id']);
+    }
+    final serialOwners = <(Object?, Object?), Object?>{};
+    for (final row in rows['contest_serials']!) {
+      final session = row['station_session_id'];
+      final serial = row['serial'];
+      final owner = row['owner_id'];
+      if (!contestIds.contains(session) ||
+          serial is! int ||
+          serial < 1 ||
+          serial > maxContestSerial ||
+          owner is! String ||
+          owner.isEmpty ||
+          serialOwners.containsKey((session, serial))) {
+        throw const FormatException('backup_contest_serial');
+      }
+      serialOwners[(session, serial)] = owner;
     }
     final recordingReferences = <String>[];
     final sharedRecordings = <String>{};
     for (final row in rows['qso_logs']!) {
       final qso = decodeQsoRow(row);
+      final session = qso.stationSessionId;
+      final serial = qso.contestExchange?.sent;
+      if ((qso.contestExchange != null) != contestIds.contains(session) ||
+          (serial != null && serialOwners[(session, serial)] != qso.id)) {
+        throw const FormatException('backup_contest_serial');
+      }
       if ((qso.stationSessionId != null &&
               (!sessionIds.contains(qso.stationSessionId) ||
                   qso.recordedAt == null)) ||
@@ -550,6 +581,19 @@ class LocalBackupService {
         for (final row in fresh._rows['station_sessions']!) {
           if (!sessions.contains(row['id'])) {
             await txn.insert('station_sessions', row);
+          }
+        }
+        for (final row in fresh._rows['contest_serials']!) {
+          final current = await txn.query(
+            'contest_serials',
+            columns: ['owner_id'],
+            where: 'station_session_id = ? AND serial = ?',
+            whereArgs: [row['station_session_id'], row['serial']],
+          );
+          if (current.isEmpty) {
+            await txn.insert('contest_serials', row);
+          } else if (current.single['owner_id'] != row['owner_id']) {
+            throw const FormatException('backup_contest_serial');
           }
         }
         final added = <Object?>{};

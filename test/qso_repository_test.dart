@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,28 @@ void main() {
       );
       expect(database.uploadRow['status'], LogbookUploadStatus.stale.name);
       expect((await repository.findQso('qso-1'))?.frequency.value, '435.25');
+    },
+  );
+
+  test(
+    'editing an existing row preserves satellite test-build metadata',
+    () async {
+      const satellite = {
+        'satName': 'Fixture satellite',
+        'frequencyRx': '435.350',
+      };
+      final database = _QsoDatabase();
+      database.qsoRow['field_metadata'] = jsonEncode({'satellite': satellite});
+      final repository = QsoRepository(AppDatabase(database: database));
+
+      final saved = (await repository.findQso('qso-1'))!;
+      await repository.saveQso(
+        saved.copyWith(antenna: const QsoField(value: 'Yagi')),
+      );
+
+      final metadata =
+          jsonDecode(database.qsoRow['field_metadata'] as String) as Map;
+      expect(metadata['satellite'], satellite);
     },
   );
 

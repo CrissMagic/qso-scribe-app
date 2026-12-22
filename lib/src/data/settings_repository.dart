@@ -16,7 +16,11 @@ class SettingsRepository {
     final values = await _loadSettingsMap();
     return AppSettings(
       localeMode: decodeLocaleMode(values['localeMode']),
-      transcriptionMode: decodeTranscriptionMode(values['transcriptionMode']),
+      transcriptionMode:
+          values['transcriptionMode'] == null &&
+              values['setupCompleted'] != 'true'
+          ? TranscriptionMode.recordOnly
+          : decodeTranscriptionMode(values['transcriptionMode']),
       failureHandling: decodeFailureHandling(values['failureHandling']),
       audioRetentionPolicy: decodeAudioRetentionPolicy(
         values['audioRetentionPolicy'],

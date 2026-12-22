@@ -149,6 +149,9 @@ class _RadioScreen extends StatelessWidget {
     final knownDual = dual && selected != null;
     final hasManual =
         frequency.trim().isNotEmpty && !hidden.contains('frequency');
+    final controlMessage = status == null
+        ? null
+        : _vrn76ControlMessage(l, status!);
     return Column(
       spacing: 5,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,18 +204,15 @@ class _RadioScreen extends StatelessWidget {
               ],
             ),
           ),
-        if (t == null) ...[
-          if (status != null && tuningVisible)
-            line(
-              status!.phase == Vrn76Phase.closed
-                  ? l.vrn76Disconnected
-                  : l.vrn76ControlUnavailable,
-            ),
+        if (controlMessage != null &&
+            (tuningVisible || !hidden.containsAll({'battery', 'signal'})))
+          Text(controlMessage, style: theme.textTheme.appSupporting),
+        if (t == null ||
+            (t.selected == null && t.receiving == null && t.other == null)) ...[
           if (hasManual) ...[
             line(l.radioRecord),
             line('$frequency MHz', big: true),
-          ] else if (tuningVisible)
-            line(l.vrn76NoReading),
+          ],
         ] else if (tuningVisible) ...[
           if (side && dual)
             line(

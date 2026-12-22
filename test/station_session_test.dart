@@ -28,6 +28,49 @@ void main() {
   });
 
   test(
+    'audio journal and timer origin exclude the permission and startup wait',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'station-permission',
+      );
+      final requested = Completer<void>();
+      final granted = Completer<void>();
+      final mic = _Mic(
+        onPermission: () async {
+          requested.complete();
+          await granted.future;
+          return true;
+        },
+      );
+      var now = DateTime.utc(2026, 12, 21, 5);
+      final service = RecordAudioCaptureService(
+        recorder: mic,
+        applicationDirectory: () async => directory,
+        clock: () => now,
+      );
+      DateTime? journalTime;
+      final starting = service.startCapture(
+        journal: (_, time) async {
+          journalTime = time;
+        },
+      );
+      try {
+        await requested.future;
+        expect(journalTime, isNull);
+        now = now.add(const Duration(seconds: 7));
+        granted.complete();
+        expect(await starting, now);
+        expect(journalTime, now);
+        await mic.write(service, 21);
+        expect(await service.stop(), isNotNull);
+      } finally {
+        await service.dispose();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'live capture keeps ten transport contexts isolated through delayed finals and a 42/8 cut',
     () async {
       final root = await Directory.systemTemp.createTemp('station-realtime');
@@ -538,12 +581,15 @@ class _ReachableNetwork extends CloudNetwork {
 }
 
 class _Mic implements AudioRecorder {
+  _Mic({this.onPermission});
+  final Future<bool> Function()? onPermission;
   final _pcm = StreamController<Uint8List>.broadcast();
   int starts = 0;
   int stops = 0;
 
   @override
-  Future<bool> hasPermission({bool request = true}) async => true;
+  Future<bool> hasPermission({bool request = true}) async =>
+      await onPermission?.call() ?? true;
 
   @override
   Future<Stream<Uint8List>> startStream(RecordConfig config) async {
