@@ -5987,13 +5987,16 @@ class _LogListItem extends StatelessWidget {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, AppLayout.controlHeight),
                     ),
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => _QslTrackingDialog(
-                        id: id,
-                        callsign: log.callsign.value,
-                      ),
-                    ),
+                    onPressed: () {
+                      FocusScope.of(context).unfocus();
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) => _QslTrackingDialog(
+                          id: id,
+                          callsign: log.callsign.value,
+                        ),
+                      );
+                    },
                     icon: const Icon(Icons.contact_mail_outlined, size: 18),
                     label: Text(l10n.qslTracking),
                   ),
