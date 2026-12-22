@@ -185,6 +185,9 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                 _StationParametersSummary(
                   parameters: current?.parameters ?? parameters,
                 ),
+                if (radio &&
+                    (current?.parameters ?? parameters).satellite != null)
+                  Text(l10n.satelliteManualRadio),
                 if (contest != null)
                   Text(
                     '${contest.year} CQ WPX SSB · ${contest.callsign} · ${l10n.contestSingle}',

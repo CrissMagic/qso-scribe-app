@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +35,7 @@ import '../services/qso_processing_service.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/qwen_realtime_speech_provider.dart';
 import '../services/record_audio_capture_service.dart';
+import '../services/recording_foreground_bridge.dart';
 import '../services/release_info_service.dart';
 import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_counterparty.dart';
@@ -470,6 +473,11 @@ final audioCaptureServiceProvider = Provider<AudioCaptureService>((ref) {
   final service = RecordAudioCaptureService(
     clock: ref.watch(recordingClockProvider),
     radio: ref.watch(vrn76ReceiverProvider),
+    foreground: Platform.isAndroid ? RecordingForegroundBridge() : null,
+    chinese: () =>
+        ref.read(localeModeProvider).locale?.languageCode == 'zh' ||
+        (ref.read(localeModeProvider) == AppLocaleMode.system &&
+            PlatformDispatcher.instance.locale.languageCode == 'zh'),
   );
   ref.onDispose(service.dispose);
   return service;
@@ -713,6 +721,7 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
       elapsed: ref.read(recordingClockProvider)().difference(startedAt),
       mode: state.mode,
       startedAt: startedAt,
+      notificationHidden: state.notificationHidden,
     );
     _startTimer();
   }
@@ -731,6 +740,7 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
     TranscriptionMode mode, {
     DateTime? startedAt,
     Future<void> Function(String path, DateTime time)? journal,
+    bool? fromRadio,
   }) async {
     prepareStart(mode);
     try {
@@ -740,6 +750,7 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
         actualStartedAt = await service.startCapture(
           startedAt: startedAt,
           journal: journal,
+          fromRadio: fromRadio,
         );
       } else {
         await service.start();
@@ -750,6 +761,8 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
         elapsed: Duration.zero,
         mode: mode,
         startedAt: actualStartedAt,
+        notificationHidden:
+            service is RecordAudioCaptureService && service.notificationHidden,
       );
       _startTimer();
     } catch (error) {
@@ -793,6 +806,10 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
       );
       return null;
     }
+  }
+
+  void reportRecordingEnd(String reason) {
+    if (!state.isRecording) state = state.copyWith(errorMessage: reason);
   }
 }
 
@@ -985,6 +1002,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   String? _recordingId;
   bool _localOnly = false;
   bool _radioCapture = false;
+  Future<QsoDraft?>? _finishingRecording;
   Future<void>? _realtimeStructuringTask;
   bool _realtimeStructuringRequested = false;
 
@@ -1054,6 +1072,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     );
     await recorder.start(
       mode,
+      fromRadio: _radioCapture,
       journal: (path, startedAt) async {
         await ref.read(recordingRecoveryProvider.future);
         final current = (await future).currentDraft;
@@ -1100,7 +1119,18 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     return true;
   }
 
-  Future<QsoDraft?> finishRecordedQso({bool interrupted = false}) async {
+  Future<QsoDraft?> finishRecordedQso({
+    bool interrupted = false,
+    bool deferProcessing = false,
+  }) => _finishingRecording ??= _finishRecordedQso(
+    interrupted: interrupted,
+    deferProcessing: deferProcessing,
+  ).whenComplete(() => _finishingRecording = null);
+
+  Future<QsoDraft?> _finishRecordedQso({
+    required bool interrupted,
+    required bool deferProcessing,
+  }) async {
     final recorder = ref.read(recordingSessionProvider.notifier);
     final session = ref.read(recordingSessionProvider);
     final audioPath = session.isRecording
@@ -1128,7 +1158,8 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       clearAudioPath: !playable,
       recordingStatus: RecordingStatus.pending,
       clearRecordingStatus: !playable,
-      recordingInterrupted: interrupted || audioPath == null,
+      recordingInterrupted:
+          interrupted || (audioPath == null && !_radioCapture),
       clearErrorMessage: true,
     );
     if (session.mode == TranscriptionMode.streaming && !_localOnly) {
@@ -1166,6 +1197,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
     if (playable &&
         !interrupted &&
+        !deferProcessing &&
         audioPath != null &&
         !_localOnly &&
         session.mode == TranscriptionMode.afterQso) {

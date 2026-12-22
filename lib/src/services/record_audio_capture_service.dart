@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../domain/service_contracts.dart';
+import 'recording_foreground_bridge.dart';
 import 'wav_audio.dart';
 import 'vrn76/vrn76_receiver.dart';
 
@@ -18,14 +19,20 @@ class RecordAudioCaptureService implements AudioCaptureService {
     this.sampleRate = 16000,
     this.channels = 1,
     Vrn76Receiver? radio,
+    RecordingForegroundBridge? foreground,
+    bool Function()? chinese,
   }) : _recorder = recorder,
        _radio = radio,
+       _foreground = foreground,
+       _chinese = chinese ?? _useEnglish,
        _applicationDirectory =
            applicationDirectory ?? getApplicationDocumentsDirectory,
        _clock = clock ?? DateTime.now;
 
   AudioRecorder? _recorder;
   final Vrn76Receiver? _radio;
+  final RecordingForegroundBridge? _foreground;
+  final bool Function() _chinese;
   bool _radioCapture = false;
   final Future<Directory> Function() _applicationDirectory;
   final DateTime Function() _clock;
@@ -33,13 +40,21 @@ class RecordAudioCaptureService implements AudioCaptureService {
   final int channels;
   final _frames = StreamController<AudioFrame>.broadcast(sync: true);
   final _interruptions = StreamController<void>.broadcast();
+  final _commands = StreamController<String?>.broadcast();
 
   StreamSubscription<Uint8List>? _subscription;
   StreamSubscription<void>? _radioInterruptions;
+  StreamSubscription<Vrn76Status>? _radioStatus;
+  StreamSubscription<String?>? _foregroundCommands;
   RandomAccessFile? _audioFile;
   String? _audioPath;
   bool _isRecording = false;
+  bool _starting = false;
   bool _stopping = false;
+  bool _interrupted = false;
+  String? _startupFault;
+  Timer? _microphoneDeadline;
+  String? _inputStatus;
   final _sinceFlush = Stopwatch();
 
   @override
@@ -47,6 +62,10 @@ class RecordAudioCaptureService implements AudioCaptureService {
 
   String? get currentAudioPath => _audioPath;
   Stream<void> get interruptions => _interruptions.stream;
+  Stream<String?> get commands => _commands.stream;
+  bool get backgroundActive => _foreground?.active == true;
+  bool get notificationHidden =>
+      backgroundActive && !_foreground!.notificationVisible;
 
   @override
   Future<void> start() async {
@@ -56,25 +75,46 @@ class RecordAudioCaptureService implements AudioCaptureService {
   Future<DateTime> startCapture({
     DateTime? startedAt,
     Future<void> Function(String path, DateTime startedAt)? journal,
+    bool? fromRadio,
   }) async {
-    if (_isRecording) throw StateError('recording_already_started');
-
+    if (_isRecording || _starting) {
+      throw StateError('recording_already_started');
+    }
+    final foreground = _foreground;
     final radio = _radio;
-    _radioCapture = radio?.isRadio == true;
-    final recorder = _radioCapture ? null : (_recorder ??= AudioRecorder());
-    if (_radioCapture && !radio!.connected) {
+    _radioCapture = fromRadio ?? (radio?.isRadio == true);
+    if (_radioCapture && (radio?.isRadio != true || radio?.connected != true)) {
       throw StateError('vrn76_not_connected');
     }
-    if (recorder != null && !await recorder.hasPermission()) {
-      throw StateError('microphone_permission_denied');
-    }
-
+    _starting = true;
+    _interrupted = false;
+    _startupFault = null;
+    _inputStatus = null;
+    _audioPath = null;
+    final recorder = _radioCapture || foreground != null
+        ? null
+        : (_recorder ??= AudioRecorder());
     late final DateTime time;
     var capturingInput = false;
     try {
-      final stream = recorder == null
+      if (recorder != null && !await recorder.hasPermission()) {
+        throw StateError('microphone_permission_denied');
+      }
+      _foregroundCommands = foreground?.commands.listen((command) {
+        if (command != null) _signalInterruption(command);
+        if (command == null && _isRecording && !_stopping) _commands.add(null);
+      });
+      final platformStart = await foreground?.start(
+        radio: _radioCapture,
+        chinese: _chinese(),
+        sampleRate: sampleRate,
+        channels: channels,
+      );
+      final stream = _radioCapture
           ? radio!.pcm
-          : await recorder.startStream(
+          : foreground != null
+          ? foreground.phonePcm
+          : await recorder!.startStream(
               RecordConfig(
                 encoder: AudioEncoder.pcm16bits,
                 sampleRate: sampleRate,
@@ -83,20 +123,27 @@ class RecordAudioCaptureService implements AudioCaptureService {
               ),
             );
       capturingInput = recorder != null;
-      if (recorder == null) {
+      if (_radioCapture) {
         if (!radio!.connected) throw StateError('vrn76_not_connected');
         radio.beginRecording();
         _radioInterruptions = radio.interruptions.listen(
-          (_) => _signalInterruption(),
+          (_) => _signalInterruption('recording_radio_interrupted'),
         );
+        _radioStatus = radio.changes.listen((status) {
+          if (status.phase == Vrn76Phase.waiting && _isRecording) {
+            _showInput('waiting');
+          }
+        });
       }
-      final activeAt = startedAt ?? _clock();
+      if (_startupFault case final reason?) throw StateError(reason);
+      final activeAt = startedAt ?? platformStart ?? _clock();
       time = activeAt;
       // Buffer the first frames while opening the file and saving its journal.
       _subscription = stream.listen(
         _writeFrame,
-        onError: (Object _) => _signalInterruption(),
-        onDone: _signalInterruption,
+        onError: (Object _) =>
+            _signalInterruption('recording_input_unavailable'),
+        onDone: () => _signalInterruption('recording_input_unavailable'),
       )..pause();
       final next = await _prepareAudio(
         activeAt,
@@ -104,27 +151,51 @@ class RecordAudioCaptureService implements AudioCaptureService {
       );
       _audioPath = next.path;
       _audioFile = next.file;
+      _isRecording = true;
+      _sinceFlush
+        ..reset()
+        ..start();
+      if (_radioCapture) {
+        _showInput('waiting');
+      } else if (foreground != null) {
+        _watchMicrophone();
+      }
+      _subscription!.resume();
+      if (_startupFault case final reason?) _signalInterruption(reason);
     } catch (_) {
-      await _subscription?.cancel();
-      _subscription = null;
-      await _radioInterruptions?.cancel();
-      _radioInterruptions = null;
-      if (capturingInput) await recorder?.stop();
-      await _audioFile?.close();
-      _audioFile = null;
+      try {
+        if (capturingInput) await recorder?.stop();
+      } finally {
+        await _detachInput();
+        await _audioFile?.close();
+        _audioFile = null;
+      }
       rethrow;
+    } finally {
+      _starting = false;
     }
-
-    _isRecording = true;
-    _sinceFlush
-      ..reset()
-      ..start();
-    _subscription!.resume();
     return time;
   }
 
+  static bool _useEnglish() => false;
+
+  void _showInput(String value) {
+    if (_inputStatus == value) return;
+    _inputStatus = value;
+    unawaited(_foreground?.status(value));
+  }
+
+  void _watchMicrophone() {
+    // A quiet room still delivers PCM. An input with no frames has failed.
+    _microphoneDeadline?.cancel();
+    _microphoneDeadline = Timer(
+      const Duration(seconds: 4),
+      () => _signalInterruption('recording_input_unavailable'),
+    );
+  }
+
   void _writeFrame(Uint8List bytes) {
-    if (!_isRecording) return;
+    if (!_isRecording || _interrupted || bytes.isEmpty) return;
     try {
       _audioFile!.writeFromSync(bytes);
       if (_sinceFlush.elapsed >= const Duration(seconds: 1)) {
@@ -132,9 +203,11 @@ class RecordAudioCaptureService implements AudioCaptureService {
         _sinceFlush.reset();
       }
     } on FileSystemException {
-      _signalInterruption();
+      _signalInterruption('recording_storage_failed');
       return;
     }
+    _showInput('recording');
+    if (!_radioCapture && _foreground != null) _watchMicrophone();
     _frames.add(
       AudioFrame(
         bytes: bytes,
@@ -202,8 +275,32 @@ class RecordAudioCaptureService implements AudioCaptureService {
     }
   }
 
-  void _signalInterruption() {
-    if (_isRecording && !_stopping) _interruptions.add(null);
+  void _signalInterruption(String reason) {
+    if (_stopping || _interrupted) return;
+    if (!_isRecording && _starting) {
+      _startupFault = reason;
+      return;
+    }
+    if (!_isRecording) return;
+    _interrupted = true;
+    _interruptions.add(null);
+    // The start caller publishes its journal and RecordingSessionState first.
+    Timer.run(() {
+      if (!_commands.isClosed && _isRecording) _commands.add(reason);
+    });
+  }
+
+  Future<void> _detachInput() async {
+    _microphoneDeadline?.cancel();
+    await _subscription?.cancel();
+    _subscription = null;
+    await _radioInterruptions?.cancel();
+    _radioInterruptions = null;
+    await _radioStatus?.cancel();
+    _radioStatus = null;
+    await _foregroundCommands?.cancel();
+    _foregroundCommands = null;
+    await _foreground?.stop();
   }
 
   @override
@@ -219,13 +316,13 @@ class RecordAudioCaptureService implements AudioCaptureService {
       _isRecording = false;
       _stopping = false;
       _sinceFlush.stop();
-      await _subscription?.cancel();
-      _subscription = null;
-      await _radioInterruptions?.cancel();
-      _radioInterruptions = null;
-      final audioFile = _audioFile;
-      _audioFile = null;
-      await audioFile?.close();
+      try {
+        await _detachInput();
+      } finally {
+        final audioFile = _audioFile;
+        _audioFile = null;
+        await audioFile?.close();
+      }
     }
     return await finalizeCapturedWav(_audioPath!) ? _audioPath : null;
   }
@@ -235,6 +332,8 @@ class RecordAudioCaptureService implements AudioCaptureService {
     await stop();
     await _frames.close();
     await _interruptions.close();
+    await _commands.close();
+    await _foreground?.dispose();
     await _recorder?.dispose();
   }
 }

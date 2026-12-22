@@ -519,7 +519,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   bool _finalizing = false;
   bool _savingMode = false;
   late final AppLifecycleListener _lifecycle;
-  StreamSubscription<void>? _interruptions;
+  StreamSubscription<String?>? _recordingCommands;
 
   @override
   void initState() {
@@ -533,34 +533,81 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       initialIndex: initialIndex,
     );
     _tabController.addListener(_onTabChanged);
-    _lifecycle = AppLifecycleListener(
-      onPause: _finishInterrupted,
-      onResume: _syncAwake,
+    _lifecycle = AppLifecycleListener(onPause: _onPause, onResume: _syncAwake);
+    final service = ref.read(audioCaptureServiceProvider);
+    if (service is RecordAudioCaptureService) {
+      _recordingCommands = service.commands.listen((reason) {
+        if (reason == null) {
+          _finishFromNotification();
+        } else {
+          _finishInterrupted(reason: reason);
+        }
+      });
+    }
+  }
+
+  void _onPause() {
+    _syncAwake();
+    final service = ref.read(audioCaptureServiceProvider);
+    if (service is RecordAudioCaptureService && service.backgroundActive) {
+      return;
+    }
+    _finishInterrupted();
+  }
+
+  void _finishFromNotification() {
+    if (ref.read(stationCaptureProvider) != null) {
+      unawaited(
+        ref
+            .read(stationCaptureProvider.notifier)
+            .finishFromNotification()
+            .catchError((Object _) => _recordingSaveError()),
+      );
+      return;
+    }
+    if (!ref.read(recordingSessionProvider).isRecording) return;
+    unawaited(
+      _finalize(
+        () => ref
+            .read(qsoCaptureProvider.notifier)
+            .finishRecordedQso(deferProcessing: true),
+        showReview: false,
+      ),
     );
   }
 
-  void _finishInterrupted() {
-    _syncAwake();
+  void _recordingSaveError() {
+    if (mounted) showTopNotice(context, context.l10n.recordingStorageError);
+  }
+
+  void _finishInterrupted({String? reason}) {
+    if (reason != null &&
+        mounted &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      showTopNotice(context, _errorLabel(context, reason));
+    }
     if (ref.read(stationCaptureProvider) != null) {
       unawaited(
-        ref.read(stationCaptureProvider.notifier).interrupt().catchError((
-          Object _,
-        ) {
-          if (mounted) {
-            showTopNotice(context, context.l10n.recordingStorageError);
-          }
-        }),
+        ref
+            .read(stationCaptureProvider.notifier)
+            .interrupt(reason: reason)
+            .catchError((Object _) => _recordingSaveError()),
       );
       return;
     }
     if (_finalizing || !ref.read(recordingSessionProvider).isRecording) return;
     unawaited(
-      _finalize(
-        () => ref
+      _finalize(() async {
+        final draft = await ref
             .read(qsoCaptureProvider.notifier)
-            .finishRecordedQso(interrupted: true),
-        showReview: false,
-      ),
+            .finishRecordedQso(interrupted: true);
+        if (mounted && reason != null) {
+          ref
+              .read(recordingSessionProvider.notifier)
+              .reportRecordingEnd(reason);
+        }
+        return draft;
+      }, showReview: false),
     );
   }
 
@@ -619,7 +666,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
     _tabController.dispose();
     _lifecycle.dispose();
     unawaited(_keepRecordingScreenAwake(false));
-    unawaited(_interruptions?.cancel());
+    unawaited(_recordingCommands?.cancel());
     super.dispose();
   }
 
@@ -635,14 +682,9 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
     ref.listen(recordingSessionProvider, (previous, next) {
       if (previous?.isRecording == next.isRecording) return;
       _syncAwake();
-      unawaited(_interruptions?.cancel());
-      _interruptions = null;
       if (!next.isRecording) return;
       final service = ref.read(audioCaptureServiceProvider);
-      if (service is RecordAudioCaptureService) {
-        _interruptions = service.interruptions.listen(
-          (_) => _finishInterrupted(),
-        );
+      if (service is RecordAudioCaptureService && !service.backgroundActive) {
         if (WidgetsBinding.instance.lifecycleState ==
             AppLifecycleState.paused) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -5859,7 +5901,7 @@ class _ChoiceCard<T> extends StatelessWidget {
   }
 }
 
-class _StatusPanel extends StatelessWidget {
+class _StatusPanel extends ConsumerWidget {
   const _StatusPanel({
     required this.session,
     required this.finalizing,
@@ -5871,7 +5913,7 @@ class _StatusPanel extends StatelessWidget {
   final bool localFallback;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final elapsed = session.elapsed;
     final minutes = elapsed.inMinutes.toString().padLeft(2, '0');
     final seconds = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
@@ -5879,7 +5921,11 @@ class _StatusPanel extends StatelessWidget {
     final colors = theme.colorScheme;
     final l10n = context.l10n;
     final active = session.isRecording;
+    final radioWaiting =
+        active &&
+        ref.watch(vrn76StatusProvider).value?.phase == Vrn76Phase.waiting;
     final title = switch ((active, finalizing, session.isProcessing)) {
+      (true, _, _) when radioWaiting => l10n.vrn76Waiting,
       (true, _, _) => l10n.recording,
       (_, true, _) => l10n.recordingRecognition,
       (_, _, true) => l10n.startingRecording,
@@ -5899,7 +5945,9 @@ class _StatusPanel extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  active ? Icons.fiber_manual_record : Icons.radio_button_off,
+                  active && !radioWaiting
+                      ? Icons.fiber_manual_record
+                      : Icons.radio_button_off,
                   size: 14,
                   color: active ? colors.error : colors.outline,
                 ),
@@ -5932,6 +5980,17 @@ class _StatusPanel extends StatelessWidget {
                 },
                 style: theme.textTheme.appSupporting.copyWith(
                   color: foreground,
+                ),
+              ),
+            if (active && session.notificationHidden)
+              Padding(
+                padding: const EdgeInsets.only(top: AppLayout.smallGap),
+                child: Text(
+                  l10n.recordingNotificationHidden,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.appSupporting.copyWith(
+                    color: foreground,
+                  ),
                 ),
               ),
           ],
@@ -8134,6 +8193,12 @@ String _errorLabel(BuildContext context, String error) {
     'base_url_required' => l10n.baseUrlRequired,
     'model_list_empty' => l10n.modelListEmpty,
     'microphone_permission_denied' => l10n.microphonePermissionDenied,
+    'recording_visible_required' => l10n.recordingStartVisible,
+    'recording_foreground_unavailable' => l10n.recordingServiceUnavailable,
+    'recording_input_unavailable' => l10n.recordingInputUnavailable,
+    'recording_microphone_silenced' => l10n.recordingMicrophoneSilenced,
+    'recording_radio_interrupted' => l10n.recordingRadioInterrupted,
+    'recording_storage_failed' => l10n.recordingStorageError,
     'no_transcription_model_assigned' => l10n.noTranscriptionModelAssigned,
     'assigned_transcription_provider_missing' =>
       l10n.assignedTranscriptionProviderMissing,

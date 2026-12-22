@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">QSO Scribe</string>
+    <string name="recording_notification_channel">QSO recording</string>
+    <string name="recording_notification_starting">Starting recording…</string>
+    <string name="recording_notification_active">Recording in progress</string>
+    <string name="recording_notification_waiting">Waiting for radio audio</string>
+    <string name="recording_notification_saving">Saving recording…</string>
+    <string name="recording_notification_stop">Stop and save</string>
 </resources>
