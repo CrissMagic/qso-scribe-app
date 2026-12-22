@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
-import 'dart:ui' as ui show Image;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show compute, setEquals;
@@ -39,7 +38,6 @@ import '../domain/qrz_upload.dart';
 import '../services/cloud_meter.dart';
 import '../services/cloud_network.dart';
 import '../services/qso_quick_recap.dart';
-import '../services/qsl_card_image.dart';
 import '../services/qso_segment_review.dart';
 import '../services/qso_transcript_evidence.dart';
 import '../services/release_info_service.dart';
@@ -82,7 +80,7 @@ part 'qso_map_canvas.dart';
 part 'qso_map_labels.dart';
 part 'qso_map_panels.dart';
 part 'qso_map_report.dart';
-part 'qsl_screen.dart';
+part 'qsl_tracking_dialog.dart';
 
 extension L10nX on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -4742,28 +4740,6 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 ? l10n.manualQso
                 : l10n.qsoReview,
           ),
-          actions: [
-            if (qsoId != null && !widget.practice)
-              IconButton(
-                tooltip: l10n.qslTitle,
-                icon: const Icon(Icons.contact_mail_outlined),
-                onPressed: busy
-                    ? null
-                    : () {
-                        if (hasUnsavedEdits) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(l10n.qslSaveEdits)),
-                          );
-                          return;
-                        }
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => _QslScreen(id: qsoId),
-                          ),
-                        );
-                      },
-              ),
-          ],
         ),
         body: Column(
           children: [
@@ -6361,64 +6337,95 @@ class _LogListItem extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          child: InkWell(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<LogStatus>(
-                builder: (_) => QsoReviewScreen(draft: log),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(width: 4, color: strip)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<LogStatus>(
+                      builder: (_) => QsoReviewScreen(draft: log),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppLayout.gutter + 4,
+                      AppLayout.gutter,
+                      AppLayout.gutter,
+                      AppLayout.gutter,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stack =
+                            constraints.maxWidth < 304 ||
+                            MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(AppTypeScale.supporting) >
+                                AppTypeScale.supporting * 1.2;
+                        if (stack) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              contact,
+                              const SizedBox(height: AppLayout.smallGap),
+                              Wrap(
+                                spacing: AppLayout.groupGap,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: details,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: contact),
+                            const SizedBox(width: AppLayout.smallGap),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: details,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ),
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(left: BorderSide(width: 4, color: strip)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppLayout.gutter + 4,
-                  AppLayout.gutter,
-                  AppLayout.gutter,
-                  AppLayout.gutter,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stack =
-                        constraints.maxWidth < 304 ||
-                        MediaQuery.textScalerOf(
-                              context,
-                            ).scale(AppTypeScale.supporting) >
-                            AppTypeScale.supporting * 1.2;
-                    if (stack) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          contact,
-                          const SizedBox(height: AppLayout.smallGap),
-                          Wrap(
-                            spacing: AppLayout.groupGap,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: details,
-                          ),
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: contact),
-                        const SizedBox(width: AppLayout.smallGap),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: details,
+            if (log.id case final id?)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: AppLayout.smallGap),
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, AppLayout.controlHeight),
+                    ),
+                    onPressed: () {
+                      final focus = FocusManager.instance;
+                      focus.primaryFocus?.unfocus();
+                      focus.applyFocusChangesIfNeeded();
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) => _QslTrackingDialog(
+                          id: id,
+                          callsign: log.callsign.value,
                         ),
-                      ],
-                    );
-                  },
+                      );
+                    },
+                    icon: const Icon(Icons.contact_mail_outlined, size: 18),
+                    label: Text(l10n.qslTracking),
+                  ),
                 ),
               ),
-            ),
-          ),
+          ],
         ),
       ),
     );

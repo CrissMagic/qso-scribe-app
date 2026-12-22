@@ -98,256 +98,22 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
-  /// No description provided for @qslTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Electronic QSL'**
-  String get qslTitle;
-
-  /// No description provided for @qslCardHeading.
-  ///
-  /// In en, this message translates to:
-  /// **'QSL CONTACT CARD'**
-  String get qslCardHeading;
-
-  /// No description provided for @qslLocalCall.
-  ///
-  /// In en, this message translates to:
-  /// **'My callsign'**
-  String get qslLocalCall;
-
-  /// No description provided for @qslContactCall.
-  ///
-  /// In en, this message translates to:
-  /// **'Contact callsign'**
-  String get qslContactCall;
-
-  /// No description provided for @qslVerifyLocalCall.
-  ///
-  /// In en, this message translates to:
-  /// **'Verify the callsign used for this contact.'**
-  String get qslVerifyLocalCall;
-
-  /// No description provided for @qslAdifLocalCall.
-  ///
-  /// In en, this message translates to:
-  /// **'From the imported ADIF record.'**
-  String get qslAdifLocalCall;
-
-  /// No description provided for @qslInvalidLocalCall.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a valid callsign different from the contact callsign (up to 40 characters).'**
-  String get qslInvalidLocalCall;
-
-  /// No description provided for @qslTemplate.
-  ///
-  /// In en, this message translates to:
-  /// **'Card template'**
-  String get qslTemplate;
-
-  /// No description provided for @qslChinese.
-  ///
-  /// In en, this message translates to:
-  /// **'简体中文'**
-  String get qslChinese;
-
-  /// No description provided for @qslEnglish.
-  ///
-  /// In en, this message translates to:
-  /// **'English'**
-  String get qslEnglish;
-
-  /// No description provided for @qslChooseImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose local image'**
-  String get qslChooseImage;
-
-  /// No description provided for @qslChangeImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Change image'**
-  String get qslChangeImage;
-
-  /// No description provided for @qslRemoveImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove image'**
-  String get qslRemoveImage;
-
-  /// No description provided for @qslCropHint.
-  ///
-  /// In en, this message translates to:
-  /// **'The preview shows the center crop. For clear prints, use a photo of at least 700 × 450 px near this aspect ratio.'**
-  String get qslCropHint;
-
-  /// No description provided for @qslImageFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not open the image. Choose another image under 20 MB.'**
-  String get qslImageFailed;
-
-  /// No description provided for @qslOpenPreview.
-  ///
-  /// In en, this message translates to:
-  /// **'Preview QSL card'**
-  String get qslOpenPreview;
-
-  /// No description provided for @qslVerifyFields.
-  ///
-  /// In en, this message translates to:
-  /// **'Check card fields'**
-  String get qslVerifyFields;
-
-  /// No description provided for @qslVerified.
-  ///
-  /// In en, this message translates to:
-  /// **'I checked these fields, including the direction of both RST reports.'**
-  String get qslVerified;
-
-  /// No description provided for @qslPrintSize.
-  ///
-  /// In en, this message translates to:
-  /// **'140 × 90 mm at 300 dpi · 1654 × 1063 px'**
-  String get qslPrintSize;
-
-  /// No description provided for @qslDate.
-  ///
-  /// In en, this message translates to:
-  /// **'Date (UTC)'**
-  String get qslDate;
-
-  /// No description provided for @qslTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Time (UTC)'**
-  String get qslTime;
-
-  /// No description provided for @qslUtcDateTime.
-  ///
-  /// In en, this message translates to:
-  /// **'UTC date and time'**
-  String get qslUtcDateTime;
-
-  /// No description provided for @qslFrequency.
-  ///
-  /// In en, this message translates to:
-  /// **'Frequency'**
-  String get qslFrequency;
-
-  /// No description provided for @qslMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Mode'**
-  String get qslMode;
-
-  /// No description provided for @qslSentRst.
-  ///
-  /// In en, this message translates to:
-  /// **'RST sent (my station → contact)'**
-  String get qslSentRst;
-
-  /// No description provided for @qslReceivedRst.
-  ///
-  /// In en, this message translates to:
-  /// **'RST received (contact → my station)'**
-  String get qslReceivedRst;
-
-  /// No description provided for @qslNeedsConfirmation.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm and save the log to make a QSL card.'**
-  String get qslNeedsConfirmation;
-
-  /// No description provided for @qslResolveFields.
-  ///
-  /// In en, this message translates to:
-  /// **'Review these card fields in the log, then confirm and save it.'**
-  String get qslResolveFields;
-
-  /// No description provided for @qslReturnToLog.
-  ///
-  /// In en, this message translates to:
-  /// **'Return to log'**
-  String get qslReturnToLog;
-
-  /// No description provided for @qslSaveEdits.
-  ///
-  /// In en, this message translates to:
-  /// **'Save the log edits before opening Electronic QSL.'**
-  String get qslSaveEdits;
-
-  /// No description provided for @qslFieldSeparator.
-  ///
-  /// In en, this message translates to:
-  /// **', '**
-  String get qslFieldSeparator;
-
-  /// No description provided for @qslLogGone.
-  ///
-  /// In en, this message translates to:
-  /// **'This log is no longer available.'**
-  String get qslLogGone;
-
-  /// No description provided for @qslLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not load the log.'**
-  String get qslLoadFailed;
-
-  /// No description provided for @qslRenderFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not render the card. Go back and retry.'**
-  String get qslRenderFailed;
-
-  /// No description provided for @qslSaving.
-  ///
-  /// In en, this message translates to:
-  /// **'Saving image…'**
-  String get qslSaving;
-
-  /// No description provided for @qslSaveImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Save PNG locally'**
-  String get qslSaveImage;
-
-  /// No description provided for @qslImageSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'QSL card saved to the selected location.'**
-  String get qslImageSaved;
-
-  /// No description provided for @qslSaveFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not save the PNG. Choose a location and try again.'**
-  String get qslSaveFailed;
-
-  /// No description provided for @qslLogChanged.
-  ///
-  /// In en, this message translates to:
-  /// **'The log changed. Reopen Electronic QSL from the log for a fresh preview.'**
-  String get qslLogChanged;
-
   /// No description provided for @qslTracking.
   ///
   /// In en, this message translates to:
-  /// **'QSL tracking'**
+  /// **'QSL status'**
   String get qslTracking;
 
   /// No description provided for @qslOutgoing.
   ///
   /// In en, this message translates to:
-  /// **'Outgoing card'**
+  /// **'Outgoing'**
   String get qslOutgoing;
 
   /// No description provided for @qslIncoming.
   ///
   /// In en, this message translates to:
-  /// **'Incoming card'**
+  /// **'Incoming'**
   String get qslIncoming;
 
   /// No description provided for @qslUnmarked.
@@ -373,12 +139,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Received'**
   String get qslReceived;
-
-  /// No description provided for @qslEditTracking.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit QSL status'**
-  String get qslEditTracking;
 
   /// No description provided for @qslSaveTracking.
   ///
@@ -2509,6 +2269,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Callsign'**
   String get callsign;
+
+  /// No description provided for @stationCallsign.
+  ///
+  /// In en, this message translates to:
+  /// **'My callsign'**
+  String get stationCallsign;
 
   /// No description provided for @dateTime.
   ///
