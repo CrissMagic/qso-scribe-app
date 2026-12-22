@@ -34,6 +34,7 @@
 ## 导出和上传
 
 - **ADIF** 用于与其他日志工具交换，**CSV** 可用于表格整理，**原始转写文本** 保留识别结果供查阅。从「日志 → 导出」选择格式和范围。已有的旧版 FMO 中继记录可导出为 CSV 或原始转写文本。
+- **QSL 收发状态（开发版）。** 在日志条目中分别记录寄出、收到或各自待确认，也可清除。制卡、邮寄和交换由用户自行安排。
 - **QRZ 上传可选。** 在「设置 → 日志网站上传」填写 QRZ Logbook API Key，打开已确认或已导出的通联记录，从复核页手动上传。FMO 中继记录不支持 QRZ 上传。
 
 ## 数据存放与联网
@@ -60,7 +61,7 @@ flutter run
 flutter build apk --debug --target-platform android-arm64
 ```
 
-应用可在「设置 → 软件更新」检查 GitHub 发行版并下载 APK。正式 APK 由 GitHub Actions 签名构建。发布标签形如 `v0.1.9+10`，去掉 `v` 后须与 `pubspec.yaml` 的版本一致。参见 [发布流程](./.github/workflows/release.yml)、[更新日志](./CHANGELOG.md) 和 [发布说明](./RELEASE_NOTES.md)。
+应用可在「设置 → 软件更新」检查 GitHub 发行版并下载 APK。正式 APK 由 GitHub Actions 签名构建。发布标签形如 `v0.1.9+10`，去掉 `v` 后须与 `pubspec.yaml` 的版本一致。参见 [路线图](./ROADMAP.md)、[发布流程](./.github/workflows/release.yml)、[更新日志](./CHANGELOG.md) 和 [发布说明](./RELEASE_NOTES.md)。
 
 ## 开源许可
 
