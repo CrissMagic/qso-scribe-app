@@ -10,12 +10,16 @@ class StationRealtimeCapture {
     required Future<SpeechTranscriptionProvider?> Function() resolve,
     required this.onChange,
     required this.onStable,
+    this.onFrameSent,
+    this.onResult,
   }) {
     _opening = Future.microtask(() => _open(resolve));
   }
 
   final void Function() onChange;
   final void Function(List<TranscriptSegment>) onStable;
+  final void Function()? onFrameSent;
+  final void Function(bool isFinal)? onResult;
   final _buffer = Queue<AudioFrame>();
   final _stable = <TranscriptSegment>[];
   late final Future<void> _opening;
@@ -64,6 +68,7 @@ class StationRealtimeCapture {
         },
       );
       await provider.startSession();
+      if (status == LiveRecognitionStatus.unavailable) return;
       _ready = true;
       status = LiveRecognitionStatus.live;
       onChange();
@@ -81,7 +86,8 @@ class StationRealtimeCapture {
     if (segment.id != null && _stable.any((item) => item.id == segment.id)) {
       return;
     }
-    status = LiveRecognitionStatus.live;
+    if (status == LiveRecognitionStatus.unavailable && !segment.isFinal) return;
+    onResult?.call(segment.isFinal);
     if (segment.isFinal) {
       _stable.add(segment);
       onStable(stable);
@@ -110,6 +116,7 @@ class StationRealtimeCapture {
         final frame = _buffer.removeFirst();
         _bytes -= frame.bytes.length;
         await _provider!.sendAudioFrame(frame);
+        onFrameSent?.call();
       }
     } catch (_) {
       _ready = false;
@@ -118,10 +125,9 @@ class StationRealtimeCapture {
   }
 
   void _unavailable() {
-    if (!_ready) {
-      _buffer.clear();
-      _bytes = 0;
-    }
+    _ready = false;
+    _buffer.clear();
+    _bytes = 0;
     status = LiveRecognitionStatus.unavailable;
     _partial = null;
     onChange();

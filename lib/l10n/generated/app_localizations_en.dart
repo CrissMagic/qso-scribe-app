@@ -521,7 +521,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vrn76LiveHelp =>
-      'When enabled, starting recording can send received audio to your configured real-time provider.';
+      'Starting a recording in real-time mode sends received audio to the configured provider. Authorize each connection separately.';
+
+  @override
+  String get vrn76RealtimeBeforeConnect =>
+      'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.';
+
+  @override
+  String get vrn76RealtimePermissionNeeded =>
+      'Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.';
+
+  @override
+  String get vrn76RealtimeModelNeeded =>
+      'A real-time model or its credentials are missing. Finish setup in AI models.';
+
+  @override
+  String get vrn76RealtimeFailed =>
+      'Real-time transcription stopped. Audio is still saved locally. Retry before the next recording.';
+
+  @override
+  String get vrn76SetRealtimeModel => 'Set up real-time transcription';
+
+  @override
+  String get vrn76StationCloudDisabled =>
+      'This station session is local. To transcribe in real time, allow cloud processing when starting a new session.';
+
+  @override
+  String get vrn76LocalModeSelected =>
+      'On-device transcription runs after recording. Change the processing mode before the next segment.';
+
+  @override
+  String get vrn76DiagAsr => 'Real-time transcription';
+
+  @override
+  String get vrn76DiagAsrConfigured => 'Real-time transcription setup';
+
+  @override
+  String get vrn76DiagAsrAuthorized => 'Authorized for this connection';
+
+  @override
+  String get vrn76DiagAsrFrames => 'PCM batches passed to the live service';
+
+  @override
+  String get vrn76DiagAsrResults => 'Partial / final subtitle events';
 
   @override
   String get vrn76CaptureLocal => 'Record locally · transcribe after recording';
@@ -653,13 +695,140 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vrn76Updated => 'Last tuning update';
 
   @override
-  String get vrn76NoReading => 'Unavailable';
+  String get vrn76NoReading => '—';
 
   @override
-  String get vrn76ControlWaiting => 'Waiting for tuning data';
+  String get vrn76ControlWaiting => 'Reading radio…';
 
   @override
-  String get vrn76ControlUnavailable => 'Radio readings unavailable';
+  String get vrn76ControlUnavailable => 'Radio readings disconnected.';
+
+  @override
+  String get vrn76ControlPartial =>
+      'Some readings are missing. Retry in the Bluetooth panel.';
+
+  @override
+  String get vrn76ControlFailed =>
+      'Radio readings could not connect. If HT is connected, disconnect it and retry.';
+
+  @override
+  String get vrn76ControlUnrecognized =>
+      'Radio not recognized. Check the paired device in the Bluetooth panel.';
+
+  @override
+  String get vrn76ControlReady => 'Radio readings connected';
+
+  @override
+  String get vrn76RetryControl => 'Retry readings';
+
+  @override
+  String get vrn76DiagnosticTitle => 'Bluetooth connection diagnostics';
+
+  @override
+  String get vrn76DiagRefresh => 'Refresh checks';
+
+  @override
+  String get vrn76DiagSystem => 'System Bluetooth';
+
+  @override
+  String get vrn76DiagPermission => 'Nearby devices permission';
+
+  @override
+  String get vrn76DiagBluetooth => 'Bluetooth adapter';
+
+  @override
+  String get vrn76DiagAllowed => 'Allowed';
+
+  @override
+  String get vrn76DiagDenied => 'Denied';
+
+  @override
+  String get vrn76DiagOn => 'On';
+
+  @override
+  String get vrn76DiagOff => 'Off';
+
+  @override
+  String get vrn76DiagUnknown => 'Unknown';
+
+  @override
+  String get vrn76DiagNotConnected => 'Disconnected';
+
+  @override
+  String vrn76DiagPaired(int count) {
+    return '$count paired';
+  }
+
+  @override
+  String get vrn76DiagSelectedPaired => 'Selected device is still paired';
+
+  @override
+  String get vrn76DiagOpeningControl => 'Opening the readings connection…';
+
+  @override
+  String get vrn76DiagIdentifying =>
+      'Readings connection open. Identifying the radio…';
+
+  @override
+  String get vrn76DiagPartial => 'Radio identified. Some readings are missing.';
+
+  @override
+  String get vrn76DiagCheckFailed =>
+      'Couldn\'t check system Bluetooth. Refresh to try again.';
+
+  @override
+  String get vrn76DiagChooseDevice =>
+      'Return to the Bluetooth panel, select your paired radio, and connect.';
+
+  @override
+  String get vrn76DiagRetryHelp =>
+      'Retry readings independently to keep any recording running.';
+
+  @override
+  String get vrn76DiagControl => 'Readings connection and handshake';
+
+  @override
+  String get vrn76DiagFirmware => 'Radio firmware (protocol value)';
+
+  @override
+  String get vrn76DiagIdentity => 'Device info reply';
+
+  @override
+  String get vrn76DiagReplyFormat => 'Device info format';
+
+  @override
+  String get vrn76DiagStatus => 'Radio status reply';
+
+  @override
+  String get vrn76DiagAudio => 'Bluetooth audio';
+
+  @override
+  String get vrn76DiagAudioLink => 'Audio connection';
+
+  @override
+  String get vrn76DiagFrames => 'Valid / rejected frames';
+
+  @override
+  String get vrn76DiagLastAudio => 'Last valid audio';
+
+  @override
+  String get vrn76DiagNoReply => 'No valid data yet';
+
+  @override
+  String vrn76DiagAge(int seconds) {
+    return 'Valid data received ${seconds}s ago';
+  }
+
+  @override
+  String vrn76DiagTimeouts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count timeouts',
+      one: '1 timeout',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get vrn76Vfo => 'VFO';
@@ -2946,6 +3115,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get localAsrDownloadFailed =>
       'Model download failed. Check the connection or import the model file.';
+
+  @override
+  String get localAsrDownloadTimeout =>
+      'The model connection or transfer timed out. Retry, or save the file from a computer and import it.';
+
+  @override
+  String get localAsrDownloadDns =>
+      'The model host could not be resolved. Check your network or import the downloaded file.';
+
+  @override
+  String get localAsrDownloadTls =>
+      'A secure connection to the model host failed. You can import a verified model file.';
+
+  @override
+  String get localAsrDownloadSource =>
+      'The model host could not serve the file. Retry or import the downloaded file.';
+
+  @override
+  String get localAsrCopyDiagnostics => 'Copy model diagnostics';
+
+  @override
+  String get localAsrImportHelp =>
+      'If the phone cannot download the file, save the same file to Downloads from a computer and choose Import model file. The app verifies the file.';
 
   @override
   String get localAsrStorage =>

@@ -790,8 +790,8 @@ final qsoSessionProvider = NotifierProvider<QsoSessionNotifier, List<QsoDraft>>(
   QsoSessionNotifier.new,
 );
 
-final streamingSpeechResolverProvider =
-    Provider<Future<SpeechTranscriptionProvider?> Function()>(
+final _streamingConfigurationResolverProvider =
+    Provider<Future<({String key, String model})?> Function()>(
       (ref) => () async {
         final assignments = await ref
             .read(modelAssignmentRepositoryProvider)
@@ -845,9 +845,29 @@ final streamingSpeechResolverProvider =
         if (model == null || !model.supports(ModelCapability.streaming)) {
           return null;
         }
+        return (key: connection.apiKey!, model: model.name);
+      },
+    );
+
+final streamingConfiguredProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  ref.watch(modelAssignmentsProvider);
+  ref.watch(modelOptionsProvider);
+  ref.watch(providerProfilesProvider);
+  return await ref.read(_streamingConfigurationResolverProvider)() != null;
+});
+
+final streamingSpeechResolverProvider =
+    Provider<Future<SpeechTranscriptionProvider?> Function()>(
+      (ref) => () async {
+        final config = await ref.read(
+          _streamingConfigurationResolverProvider,
+        )();
+        if (config == null) return null;
         return QwenRealtimeSpeechProvider(
-          apiKey: connection.apiKey!,
-          modelName: model.name,
+          apiKey: config.key,
+          modelName: config.model,
           meter: ref.read(cloudMeterProvider),
         );
       },
@@ -916,9 +936,17 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     final radio = ref.read(vrn76ReceiverProvider);
     _radioCapture = radio.isRadio;
     if (_radioCapture) {
-      mode = radio.connected && radio.allowRealtime && !localOnly
+      final requested = mode == TranscriptionMode.streaming && !localOnly;
+      mode = requested && radio.connected && radio.allowRealtime
           ? TranscriptionMode.streaming
           : TranscriptionMode.localAfterQso;
+      if (requested && radio.connected && !radio.allowRealtime) {
+        _updateCapture(
+          (state) => state.copyWith(
+            warningMessage: 'vrn76_realtime_permission_needed',
+          ),
+        );
+      }
     }
     _localOnly = localOnly || mode == TranscriptionMode.localAfterQso;
     if (_localOnly) {
@@ -935,9 +963,12 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       if (!ready || _streamingFailure != null) {
         await _stopStreaming();
         _localOnly = true;
+        if (_radioCapture) mode = TranscriptionMode.localAfterQso;
         _updateCapture(
           (state) => state.copyWith(
-            warningMessage: 'recording_local_fallback',
+            warningMessage: _radioCapture
+                ? state.warningMessage ?? 'streaming_connection_failed'
+                : 'recording_local_fallback',
             recognitionStatus: LiveRecognitionStatus.unavailable,
           ),
         );
@@ -1118,6 +1149,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     AudioFrame frame,
     SpeechTranscriptionProvider provider,
   ) {
+    if (_radioCapture && _streamingFailure != null) return;
     _segmentSampleRate = frame.sampleRate;
     _segmentChannels = frame.channels;
     _segmentAudio.add(frame.bytes);
@@ -1130,19 +1162,28 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   ) async {
     try {
       await provider.sendAudioFrame(frame);
+      if (_radioCapture && identical(_streamingProvider, provider)) {
+        ref.read(vrn76ReceiverProvider).countAsrFrame();
+      }
     } catch (error) {
       _handleStreamingError(error);
     }
   }
 
   void _handleStreamingError(Object error) {
-    _streamingFailure = error.toString();
+    if (_radioCapture && _streamingFailure != null) return;
+    _streamingFailure = _radioCapture
+        ? 'streaming_connection_failed'
+        : error.toString();
     _updateCapture(
-      (state) =>
-          state.copyWith(recognitionStatus: LiveRecognitionStatus.unavailable),
+      (state) => state.copyWith(
+        recognitionStatus: LiveRecognitionStatus.unavailable,
+        warningMessage: _radioCapture ? 'streaming_connection_failed' : null,
+      ),
     );
-    _addUnrecognizedSegment(error.toString());
-    if (ref.read(failureHandlingProvider) == FailureHandling.alert &&
+    _addUnrecognizedSegment(_streamingFailure!);
+    if (!_radioCapture &&
+        ref.read(failureHandlingProvider) == FailureHandling.alert &&
         !_finalSegments.any((segment) => segment.hasText)) {
       _updateCapture(
         (state) => state.copyWith(warningMessage: 'no_streaming_transcript'),
@@ -1151,15 +1192,23 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   }
 
   void _onTranscript(TranscriptSegment segment) {
+    if (_radioCapture && _streamingFailure != null && !segment.isFinal) return;
     if (segment.id != null &&
         _finalSegments.any((saved) => saved.id == segment.id)) {
       return;
     }
     if (segment.hasText) {
-      _updateCapture(
-        (state) =>
-            state.copyWith(recognitionStatus: LiveRecognitionStatus.live),
-      );
+      if (_radioCapture) {
+        ref
+            .read(vrn76ReceiverProvider)
+            .countAsrResult(isFinal: segment.isFinal);
+      }
+      if (_streamingFailure == null || !_radioCapture) {
+        _updateCapture(
+          (state) =>
+              state.copyWith(recognitionStatus: LiveRecognitionStatus.live),
+        );
+      }
     }
     if (segment.isFinal) {
       _finalSegments = [..._finalSegments, _finalizeTranscriptSegment(segment)];

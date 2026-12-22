@@ -160,12 +160,12 @@ class QwenRealtimeSpeechProvider implements SpeechTranscriptionProvider {
   @override
   Future<void> sendAudioFrame(AudioFrame frame) async {
     final socket = _socket;
-    if (_stopped ||
-        _connectionFailed ||
+    if (_connectionFailed ||
         socket == null ||
         socket.readyState != WebSocket.open) {
-      return;
+      throw StateError('streaming_connection_closed');
     }
+    if (_stopped) throw StateError('streaming_connection_closed');
     _send({
       'type': 'input_audio_buffer.append',
       'event_id': _nextEventId(),

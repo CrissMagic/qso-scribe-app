@@ -77,6 +77,25 @@ class _LocalSpeechSettingsScreenState
     }
   }
 
+  Future<void> _copyDiagnostics() async {
+    final status = _status;
+    final error = _error ?? status?['transferError'];
+    await Clipboard.setData(
+      ClipboardData(
+        text: [
+          _localModelFile,
+          'installed=${status?['installed'] == true}',
+          'stage=${status?['transferStage'] ?? 'unknown'}',
+          'http_status=${status?['httpStatus'] ?? 'unknown'}',
+          'redirects=${status?['redirects'] ?? 0}',
+          'received_bytes=${status?['receivedBytes'] ?? 0}',
+          'error=${error ?? 'none'}',
+        ].join('\n'),
+      ),
+    );
+    if (mounted) showTopNotice(context, context.l10n.vrn76Copied);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -164,7 +183,11 @@ class _LocalSpeechSettingsScreenState
                     ),
                   ],
                 ],
-                if (_error case final error?) Text(_errorLabel(context, error)),
+                if (_error case final error?) ...[
+                  Text(_errorLabel(context, error)),
+                  if (error.startsWith('local_asr_download'))
+                    Text(l10n.localAsrImportHelp),
+                ],
                 if (_completed case final action?)
                   Text(switch (action) {
                     'download' || 'import' => l10n.localAsrInstallSuccess,
@@ -196,6 +219,11 @@ class _LocalSpeechSettingsScreenState
                           : () => _manage('import'),
                       child: Text(l10n.localAsrImport),
                     ),
+                    if (_status?['transferStage'] != null || _error != null)
+                      TextButton(
+                        onPressed: _copyDiagnostics,
+                        child: Text(l10n.localAsrCopyDiagnostics),
+                      ),
                     if (installed)
                       TextButton(
                         onPressed: busy ? null : () => _manage('delete'),

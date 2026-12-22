@@ -633,6 +633,9 @@ class QsoRepository {
       id: id,
       timestamp: now,
       createdAt: rows.single['created_at'] as String,
+      existingSatellite: _decodeFieldMetadata(
+        rows.single['field_metadata'] as String?,
+      )?['satellite'],
     );
     await txn.update('qso_logs', encoded, where: 'id = ?', whereArgs: [id]);
     await _replaceTranscriptSegments(
@@ -866,6 +869,7 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
     required String id,
     required String timestamp,
     String? createdAt,
+    Object? existingSatellite,
   }) {
     return {
       'id': id,
@@ -904,6 +908,7 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         'band': _encodeFieldMetadata(qso.band),
         'frequency': _encodeFieldMetadata(qso.frequency),
         'mode': _encodeFieldMetadata(qso.mode),
+        'satellite': ?existingSatellite,
         'sentRst': _encodeFieldMetadata(qso.sentRst),
         'receivedRst': _encodeFieldMetadata(qso.receivedRst),
         if (qso.name != null) 'name': _encodeFieldMetadata(qso.name!),

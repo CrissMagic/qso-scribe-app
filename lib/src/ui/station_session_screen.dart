@@ -83,6 +83,10 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     final parameters = active?.parameters ?? _parameters;
     final l10n = context.l10n;
     final capture = ref.read(stationCaptureProvider.notifier);
+    final live = ref.watch(stationLiveProvider)?.capture;
+    final radio = ref.watch(vrn76StatusProvider).value?.selected == true;
+    final realtimeRequested =
+        !localAsr && (_realtime ?? capture.usesRealtime(active?.id));
     return LayoutBuilder(
       builder: (context, constraints) => Column(
         children: [
@@ -134,15 +138,32 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   icon: const Icon(Icons.fullscreen),
                   label: Text(l10n.cockpitTitle),
                 ),
-                _StatusPanel(session: recorder, finalizing: false),
-                const _Vrn76Action(),
+                _StatusPanel(
+                  session: recorder,
+                  finalizing: false,
+                  localFallback:
+                      radio &&
+                      live?.recognitionStatus ==
+                          LiveRecognitionStatus.unavailable,
+                ),
+                _Vrn76Action(realtimeRequested: realtimeRequested),
                 const _Vrn76Readings(),
-                if (recording && !ref.watch(vrn76ReceiverProvider).isRadio) ...[
+                if (radio &&
+                    (realtimeRequested || live?.warningMessage != null))
+                  _Vrn76RealtimeNotice(warning: live?.warningMessage),
+                if (recording && !radio) ...[
                   const SizedBox(height: AppLayout.groupGap),
                   const _MicrophoneMeter(),
                 ],
                 if (recorder.errorMessage case final error?)
                   Text(_errorLabel(context, error)),
+                if (recording &&
+                    live != null &&
+                    live.transcriptSegments.isNotEmpty)
+                  _TranscriptCard(
+                    segments: live.transcriptSegments,
+                    otherCallsign: live.currentDraft.callsign.value,
+                  ),
                 const SizedBox(height: AppLayout.groupGap),
                 Text(
                   recording ? l10n.stationCurrent : l10n.stationParameters,
