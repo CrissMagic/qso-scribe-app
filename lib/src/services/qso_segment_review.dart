@@ -8,7 +8,7 @@ List<TranscriptSegment> recordingReviewTurns(QsoDraft draft) {
     (turn) => turn.hasText || turn.isRadioTransmitMarker,
   )) {
     return draft.transcriptSegments
-        .where((turn) => turn.hasText || turn.isRadioTransmitMarker)
+        .where((turn) => !turn.isRadioReceptionProof)
         .toList();
   }
   return [

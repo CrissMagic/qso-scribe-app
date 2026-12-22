@@ -4741,7 +4741,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     : _deleteRetainedAudio,
               ),
               const SizedBox(height: 12),
-              if (_transcriptSegments.isNotEmpty)
+              if (_transcriptSegments.any(
+                (turn) => !turn.isRadioReceptionProof,
+              ))
                 _RetainedTranscriptCard(
                   title: l10n.originalTranscript,
                   segments: _transcriptSegments,

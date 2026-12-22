@@ -737,7 +737,10 @@ class TranscriptSegment {
     _ => false,
   };
   bool get isRadioReceptionProof =>
-      speaker == TranscriptSpeaker.channelReceive && !hasText;
+      speaker == TranscriptSpeaker.channelReceive &&
+      !hasText &&
+      startOffset == null &&
+      endOffset == null;
 
   TranscriptSegment copyWith({
     String? id,

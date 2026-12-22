@@ -75,9 +75,7 @@ List<TranscriptSegment> attributeRecordedRadio(
   List<TranscriptSegment> transcript,
   List<TranscriptSegment> evidence,
 ) {
-  final verified = evidence.any(
-    (turn) => !turn.hasText && turn.speaker == TranscriptSpeaker.channelReceive,
-  );
+  final verified = evidence.any((turn) => turn.isRadioReceptionProof);
   return [
     for (final turn in transcript)
       if (turn.hasText)

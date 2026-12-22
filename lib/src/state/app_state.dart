@@ -1548,7 +1548,9 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     return segment.copyWith(
       id: id,
       speaker: _radioCapture
-          ? _radioSubtitleEvidence.speaker
+          ? segment.hasText
+                ? _radioSubtitleEvidence.speaker
+                : TranscriptSpeaker.radioUncertain
           : TranscriptSpeaker.unknown,
       duration: duration,
       startOffset: segment.startOffset ?? startOffset,

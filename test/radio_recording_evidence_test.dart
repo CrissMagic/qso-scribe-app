@@ -108,6 +108,25 @@ void main() {
     expect(marks, hasLength(1));
     expect(marks.single.isRadioTransmitMarker, isTrue);
     expect(formatTranscriptSegmentsForStructuring(marks), isEmpty);
+    final later = attributeRecordedRadio(
+      const [
+        TranscriptSegment(
+          speaker: TranscriptSpeaker.unknown,
+          text: 'Local result',
+          isFinal: true,
+        ),
+      ],
+      const [
+        TranscriptSegment(
+          speaker: TranscriptSpeaker.channelReceive,
+          text: '',
+          isFinal: true,
+          startOffset: Duration.zero,
+          endOffset: Duration(seconds: 2),
+        ),
+      ],
+    );
+    expect(later.single.speaker, TranscriptSpeaker.radioUncertain);
   });
 }
 
