@@ -2034,6 +2034,123 @@ class AppLocalizationsZh extends AppLocalizations {
   String get save => '保存';
 
   @override
+  String get contestSetup => '比赛模板';
+
+  @override
+  String get contestClear => '清除比赛模板';
+
+  @override
+  String get contestSingle => '单台 · 单操作员';
+
+  @override
+  String get contestEdition => '比赛日期（UTC）';
+
+  @override
+  String get contestProvisionalRules =>
+      '2027 年赛期已公布。本模板按 2026 年规则运行，参赛前请核对 2027 年规则。';
+
+  @override
+  String get contestOwnCall => '本台实际发送的呼号';
+
+  @override
+  String get contestCallIssue => '请输入实际发送的完整呼号';
+
+  @override
+  String get contestLocation => '台站位置代码';
+
+  @override
+  String get contestLocationHelp => '美国、加拿大台站请填写官方位置代码，其他台站填写 DX。';
+
+  @override
+  String get contestPower => '功率组别';
+
+  @override
+  String get contestAssistance => '通联提示辅助';
+
+  @override
+  String get contestAssisted => '使用辅助';
+
+  @override
+  String get contestUnassisted => '不使用辅助';
+
+  @override
+  String get contestCategoryBand => '参赛波段组别';
+
+  @override
+  String get contestSelectCategory => '请选择实际参赛组别';
+
+  @override
+  String get contestExchange => '比赛交换';
+
+  @override
+  String get contestEditExchange => '记录交换';
+
+  @override
+  String get contestSent => '本台发送';
+
+  @override
+  String get contestReceived => '本台接收';
+
+  @override
+  String get contestSentSerial => '本台发送的流水号';
+
+  @override
+  String get contestReceivedSerial => '本台收到的流水号';
+
+  @override
+  String get contestSerialHelp => '请输入 001 至 999999 的流水号。';
+
+  @override
+  String get contestSuggestedSerial => '保存时保留本台流水号。号码已发出时，请保存这条记录，即使交换还未填齐。';
+
+  @override
+  String get contestSerialUsed => '该流水号已由本场其他通联使用。请输入实际发送的号码。';
+
+  @override
+  String get contestSerialLimit => '本场已达到 Cabrillo 流水号上限。';
+
+  @override
+  String get contestSaveAndNext => '保存交换并切台';
+
+  @override
+  String get contestPause => '暂停录音';
+
+  @override
+  String get contestDiscardConfirm =>
+      '丢弃这段未完成的记录及录音？已经分配的本台流水号会保留。实际完成的通联应留在日志里。';
+
+  @override
+  String get contestDuplicate => '同场同波段可能重复';
+
+  @override
+  String get contestReview => '复核比赛日志';
+
+  @override
+  String get contestFixFields => '请先核对比赛必填项，再确认和导出。';
+
+  @override
+  String get contestTimeIssue => '赛期内的日期和时间（UTC）';
+
+  @override
+  String get contestBandIssue => 'WPX 频率和波段';
+
+  @override
+  String get contestModeIssue => 'SSB 模式（SSB、LSB 或 USB）';
+
+  @override
+  String get contestReviewRule =>
+      '复核比赛期间录下的日志。WPX 规则禁止赛后利用录音、数据库或其他通联确认方式更正呼号和交换信息。';
+
+  @override
+  String get contestPreview => '预览 Cabrillo';
+
+  @override
+  String get contestSaveLocal => '保存 Cabrillo 到本机';
+
+  @override
+  String get contestSaved => 'Cabrillo 已保存。';
+
+  @override
   String get sortDate => '日期';
 
   @override

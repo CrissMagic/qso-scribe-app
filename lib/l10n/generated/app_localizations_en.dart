@@ -2182,6 +2182,130 @@ class AppLocalizationsEn extends AppLocalizations {
   String get save => 'Save';
 
   @override
+  String get contestSetup => 'Contest template';
+
+  @override
+  String get contestClear => 'Clear contest template';
+
+  @override
+  String get contestSingle => 'Single operator · One station';
+
+  @override
+  String get contestEdition => 'Contest dates (UTC)';
+
+  @override
+  String get contestProvisionalRules =>
+      '2027 dates are published. This template uses the 2026 rules. Check the 2027 rules before operating.';
+
+  @override
+  String get contestOwnCall => 'Callsign used on air';
+
+  @override
+  String get contestCallIssue => 'Enter the complete callsign used on air';
+
+  @override
+  String get contestLocation => 'Station location code';
+
+  @override
+  String get contestLocationHelp =>
+      'Use the official US or Canadian location code, or enter DX for other stations.';
+
+  @override
+  String get contestPower => 'Power category';
+
+  @override
+  String get contestAssistance => 'QSO alerting assistance';
+
+  @override
+  String get contestAssisted => 'Assisted';
+
+  @override
+  String get contestUnassisted => 'Unassisted';
+
+  @override
+  String get contestCategoryBand => 'Entry band category';
+
+  @override
+  String get contestSelectCategory =>
+      'Select the category you are operating in';
+
+  @override
+  String get contestExchange => 'Contest exchange';
+
+  @override
+  String get contestEditExchange => 'Enter exchange';
+
+  @override
+  String get contestSent => 'Sent by this station';
+
+  @override
+  String get contestReceived => 'Received by this station';
+
+  @override
+  String get contestSentSerial => 'Serial sent';
+
+  @override
+  String get contestReceivedSerial => 'Serial received';
+
+  @override
+  String get contestSerialHelp => 'Enter a serial from 001 to 999999.';
+
+  @override
+  String get contestSuggestedSerial =>
+      'Saving reserves the serial. If you have sent it, save the record even if the exchange is incomplete.';
+
+  @override
+  String get contestSerialUsed =>
+      'Another contact in this session has already used that serial. Enter the number you actually sent.';
+
+  @override
+  String get contestSerialLimit =>
+      'The session has reached the Cabrillo serial limit.';
+
+  @override
+  String get contestSaveAndNext => 'Save exchange and move to next';
+
+  @override
+  String get contestPause => 'Pause recording';
+
+  @override
+  String get contestDiscardConfirm =>
+      'Discard this unfinished log and its recording? Any allocated serial stays reserved. Keep completed contacts in the log.';
+
+  @override
+  String get contestDuplicate =>
+      'Possible duplicate on this band in this session';
+
+  @override
+  String get contestReview => 'Review contest log';
+
+  @override
+  String get contestFixFields =>
+      'Check the required contest fields before confirming and exporting.';
+
+  @override
+  String get contestTimeIssue => 'Date and time within the contest (UTC)';
+
+  @override
+  String get contestBandIssue => 'WPX frequency and band';
+
+  @override
+  String get contestModeIssue => 'SSB mode (SSB, LSB or USB)';
+
+  @override
+  String get contestReviewRule =>
+      'Review what you logged during the contest. WPX rules prohibit correcting callsigns or exchanges after the contest using recordings, databases or other QSO confirmations.';
+
+  @override
+  String get contestPreview => 'Preview Cabrillo';
+
+  @override
+  String get contestSaveLocal => 'Save Cabrillo locally';
+
+  @override
+  String get contestSaved => 'Cabrillo saved.';
+
+  @override
   String get sortDate => 'Date';
 
   @override

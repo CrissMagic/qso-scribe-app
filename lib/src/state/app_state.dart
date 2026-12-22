@@ -2210,6 +2210,7 @@ class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
     final repository = ref.read(qsoRepositoryProvider);
     final original = await repository.findQso(id);
     if (original == null ||
+        original.contestExchange != null ||
         original.recordingRange != null ||
         original.recordingStatus == RecordingStatus.capturing ||
         original.recordingStatus == RecordingStatus.finishingRealtime ||

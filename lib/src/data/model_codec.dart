@@ -97,5 +97,9 @@ bool decodeBool(Object? value) =>
 
 String newLocalId(String prefix) {
   final now = DateTime.now().toUtc().microsecondsSinceEpoch;
-  return '$prefix-$now';
+  // Multiple operations can read the same clock tick before opening a transaction.
+  _lastLocalId = now > _lastLocalId ? now : _lastLocalId + 1;
+  return '$prefix-$_lastLocalId';
 }
+
+int _lastLocalId = 0;

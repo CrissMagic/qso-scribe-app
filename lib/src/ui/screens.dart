@@ -24,10 +24,12 @@ import '../data/adif_import.dart';
 import '../data/local_backup_service.dart';
 import '../data/qsl_tracking_repository.dart';
 import '../domain/app_models.dart';
+import '../domain/cabrillo.dart';
 import '../domain/cloud_usage.dart';
 import '../domain/filter_helpers.dart';
 import '../domain/provider_catalog.dart';
 import '../domain/qso_activation.dart';
+import '../domain/qso_contest.dart';
 import '../domain/qso_radio.dart';
 import '../domain/qso_geography.dart';
 import '../domain/qso_map.dart';
@@ -68,6 +70,7 @@ part 'quick_recap_screen.dart';
 part 'qso_segment_review_screen.dart';
 part 'station_session_screen.dart';
 part 'field_activity_dialog.dart';
+part 'contest_screen.dart';
 part 'qso_cockpit.dart';
 part 'vrn76_controls.dart';
 part 'vrn76_diagnostics.dart';
@@ -3887,6 +3890,15 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
   LogStatus get status => _baseDraft.status;
   late QsoDraft _baseDraft;
   QsoMapDetails? _editedMapDetails;
+  String? _contestSentInput;
+  String? _contestReceivedInput;
+  bool get _invalidContestSerial =>
+      [_contestSentInput, _contestReceivedInput].any(
+        (value) =>
+            value != null &&
+            value.isNotEmpty &&
+            parseContestSerial(value) == null,
+      );
   String? _fieldReferenceInput;
   String? _fieldReferenceError;
   int _fieldReferenceVersion = 0;
@@ -4023,6 +4035,19 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final l10n = context.l10n;
     final qsoId = _baseDraft.id;
     final current = _buildDraft();
+    final exchange = current.contestExchange;
+    final contest = exchange == null
+        ? null
+        : ref
+              .watch(stationSessionsProvider)
+              .value
+              ?.where((station) => station.id == current.stationSessionId)
+              .firstOrNull
+              ?.parameters
+              .contest;
+    final contestIssues = contest == null
+        ? const <CabrilloIssue>[]
+        : wpxIssues(current, contest);
     final busy = _saving || _retrying;
     final local =
         _baseDraft.vrn76Audio ||
@@ -4034,6 +4059,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         _baseDraft.recordingStatus == RecordingStatus.pending ||
         _baseDraft.recordingStatus == RecordingStatus.failed;
     final canProcessAudio =
+        exchange == null &&
         qsoId != null &&
         _audioPath != null &&
         _baseDraft.recordingRange == null &&
@@ -4044,6 +4070,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final hasUnsavedEdits =
         _editedFields.isNotEmpty ||
         _reviewedFields.isNotEmpty ||
+        _contestSentInput != null ||
+        _contestReceivedInput != null ||
         _editedMapDetails != null ||
         _fieldReferenceError != null;
     final frequencyError = _frequencyErrorText(_frequencyController.text, l10n);
@@ -4054,7 +4082,10 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         frequencyError == null &&
         callsignError == null &&
         _fieldReferenceError == null &&
-        (!current.manualEntry || current.frequency.value.trim().isNotEmpty);
+        !_invalidContestSerial &&
+        (exchange == null
+            ? !current.manualEntry || current.frequency.value.trim().isNotEmpty
+            : contest != null && contestIssues.isEmpty);
     final uploadHasEligibleStatus =
         status == LogStatus.confirmed || status == LogStatus.exported;
     final fmo = _baseDraft.isFmo;
@@ -4082,6 +4113,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 Text(_formatDateTime(time.toLocal())),
               if (_baseDraft.stationLocation?.isNotEmpty == true)
                 Text('${l10n.stationLocation} ${_baseDraft.stationLocation}'),
+              if (contest != null)
+                Text('${contest.year} CQ WPX SSB · ${contest.callsign}'),
               if (_baseDraft.recordingStatus == RecordingStatus.queued ||
                   _baseDraft.recordingStatus == RecordingStatus.processingCloud)
                 Text(l10n.stationQueued),
@@ -4136,7 +4169,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   icon: const Icon(Icons.edit_note),
                   label: Text(l10n.quickRecapFromTranscript),
                 ),
-              if (pending)
+              if (pending && exchange == null)
                 Text(
                   _baseDraft.recordingStatus == RecordingStatus.failed
                       ? local
@@ -4174,7 +4207,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: AppLayout.smallGap),
                   child: Text(
-                    _baseDraft.manualEntry
+                    exchange != null
+                        ? l10n.contestFixFields
+                        : _baseDraft.manualEntry
                         ? l10n.manualRequiredFields
                         : l10n.qsoConfirmRequirements,
                   ),
@@ -4363,6 +4398,17 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 onReviewed: () => _markFieldReviewed(QsoFieldKey.callsign),
                 onChanged: (_) => _markFieldEdited(QsoFieldKey.callsign),
               ),
+              if (exchange != null) ...[
+                _ContestDuplicates(current),
+                _contestExchangeFields(),
+                if (_baseDraft.id == null) Text(l10n.contestSuggestedSerial),
+                if (contestIssues.isNotEmpty)
+                  Text(
+                    contestIssues
+                        .map((issue) => _contestIssueText(l10n, issue))
+                        .join(' · '),
+                  ),
+              ],
               ValueListenableBuilder(
                 valueListenable: _callsignController,
                 builder: (context, value, _) {
@@ -4397,7 +4443,11 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                   onTap: () async {
                     final date = await showDatePicker(
                       context: context,
-                      initialDate: _dateTime ?? DateTime.now(),
+                      initialDate:
+                          (exchange == null
+                              ? _dateTime
+                              : _dateTime?.toLocal()) ??
+                          DateTime.now(),
                       firstDate: DateTime(2000),
                       lastDate: DateTime(2100),
                     );
@@ -4406,7 +4456,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     final time = await showTimePicker(
                       context: context,
                       initialTime: TimeOfDay.fromDateTime(
-                        _dateTime ?? DateTime.now(),
+                        (exchange == null ? _dateTime : _dateTime?.toLocal()) ??
+                            DateTime.now(),
                       ),
                     );
                     if (!mounted || time == null) return;
@@ -4429,7 +4480,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                     child: Text(
                       _dateTime == null
                           ? l10n.reviewChooseDateTime
-                          : _formatDateTime(_dateTime!),
+                          : exchange == null
+                          ? _formatDateTime(_dateTime!)
+                          : '${_formatDateTime(_dateTime!.toLocal())}\n${_formatDateTime(_dateTime!.toUtc())} UTC',
                     ),
                   ),
                 ),
@@ -4801,7 +4854,8 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     bool bandOrFrequencyMissing,
   ) {
     final l10n = context.l10n;
-    final manual = _baseDraft.manualEntry;
+    final contest = _baseDraft.contestExchange != null;
+    final manual = _baseDraft.manualEntry && !contest;
     final band = _FieldReviewFrame(
       needsReview: _needsStringReview(
         QsoFieldKey.band,
@@ -4874,41 +4928,82 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         ),
       ),
       const SizedBox(height: 12),
-      _TwoColumnFields(
-        left: _ReviewField(
-          label: l10n.sentRst,
-          controller: _sentRstController,
-          requiredField: !fmo,
-          needsReview: _needsStringReview(
-            QsoFieldKey.sentRst,
-            _baseDraft.sentRst,
-            requiredMissing: !fmo && _sentRstController.text.trim().isEmpty,
-          ),
-          sourceText: _baseDraft.sentRst.sourceText,
-          onReviewed: () => _markFieldReviewed(QsoFieldKey.sentRst),
-          onChanged: (_) => _markFieldEdited(QsoFieldKey.sentRst),
+      if (!contest)
+        _TwoColumnFields(
+          left: _reviewReport(sent: true, fmo: fmo),
+          right: _reviewReport(sent: false, fmo: fmo),
         ),
-        right: _ReviewField(
-          label: l10n.receivedRst,
-          controller: _receivedRstController,
-          requiredField: !fmo,
-          needsReview: _needsStringReview(
-            QsoFieldKey.receivedRst,
-            _baseDraft.receivedRst,
-            requiredMissing: !fmo && _receivedRstController.text.trim().isEmpty,
-          ),
-          sourceText: _baseDraft.receivedRst.sourceText,
-          onReviewed: () => _markFieldReviewed(QsoFieldKey.receivedRst),
-          onChanged: (_) => _markFieldEdited(QsoFieldKey.receivedRst),
-        ),
-      ),
       if (manual) band,
     ];
+  }
+
+  Widget _reviewReport({required bool sent, bool fmo = false}) {
+    final l10n = context.l10n;
+    final key = sent ? QsoFieldKey.sentRst : QsoFieldKey.receivedRst;
+    final controller = sent ? _sentRstController : _receivedRstController;
+    final field = sent ? _baseDraft.sentRst : _baseDraft.receivedRst;
+    return _ReviewField(
+      label: sent ? l10n.sentRst : l10n.receivedRst,
+      controller: controller,
+      requiredField: !fmo,
+      needsReview: _needsStringReview(
+        key,
+        field,
+        requiredMissing: !fmo && controller.text.trim().isEmpty,
+      ),
+      sourceText: field.sourceText,
+      onReviewed: () => _markFieldReviewed(key),
+      onChanged: (_) => _markFieldEdited(key),
+    );
+  }
+
+  Widget _contestExchangeFields() {
+    final l10n = context.l10n;
+    final initial = _baseDraft.contestExchange!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.contestSent,
+          style: Theme.of(context).textTheme.appCompactTitle,
+        ),
+        _TwoColumnFields(
+          left: _reviewReport(sent: true),
+          right: _ContestSerialInput(
+            sent: true,
+            initial: initial.sent,
+            onChanged: (text) => setState(() => _contestSentInput = text),
+          ),
+        ),
+        const SizedBox(height: AppLayout.groupGap),
+        Text(
+          l10n.contestReceived,
+          style: Theme.of(context).textTheme.appCompactTitle,
+        ),
+        _TwoColumnFields(
+          left: _reviewReport(sent: false),
+          right: _ContestSerialInput(
+            sent: false,
+            initial: initial.received,
+            onChanged: (text) => setState(() => _contestReceivedInput = text),
+          ),
+        ),
+        if (_invalidContestSerial)
+          Text(
+            l10n.contestSerialHelp,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+      ],
+    );
   }
 
   Future<void> _saveReview(LogStatus targetStatus) async {
     if (_saving || _retrying || _fieldReferenceError != null) return;
     final l10n = context.l10n;
+    if (_invalidContestSerial) {
+      setState(() => _saveError = l10n.contestSerialHelp);
+      return;
+    }
     if (!_validateFrequency(l10n)) {
       setState(() => _saveError = l10n.invalidFrequency);
       return;
@@ -4918,7 +5013,9 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         (!updated.hasRequiredFields ||
             updated.hasUnreviewedFields ||
             _manualCallsignError(l10n) != null ||
-            (updated.manualEntry && updated.frequency.value.trim().isEmpty))) {
+            (updated.manualEntry &&
+                updated.contestExchange == null &&
+                updated.frequency.value.trim().isEmpty))) {
       return;
     }
     FocusScope.of(context).unfocus();
@@ -4961,7 +5058,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
         if (!mounted) return;
         _applyLocalResult(latest.value);
       }
-      setState(() => _saveError = l10n.qsoSaveFailed);
+      setState(() => _saveError = _contestError(context, error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -5164,6 +5261,20 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               stationCallsign: adif.stationCallsign,
             ),
       recordingRange: draft.recordingRange,
+      contestExchange: draft.contestExchange == null
+          ? null
+          : ContestExchange(
+              sent: _contestSentInput == null
+                  ? draft.contestExchange!.sent
+                  : parseContestSerial(_contestSentInput!),
+              received: _contestReceivedInput == null
+                  ? draft.contestExchange!.received
+                  : parseContestSerial(_contestReceivedInput!),
+              edited:
+                  draft.contestExchange!.edited ||
+                  _contestSentInput != null ||
+                  _contestReceivedInput != null,
+            ),
     );
   }
 

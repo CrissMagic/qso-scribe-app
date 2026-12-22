@@ -228,7 +228,9 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
         (!widget.stationMode || stations != null);
     final canRecord =
         canAct &&
-        (active != null || widget.stationParameters.activation == null);
+        (active != null ||
+            (widget.stationParameters.activation == null &&
+                widget.stationParameters.contest == null));
     Future<void> recordAction({bool localOnly = false}) async {
       if (stationCapture == null) {
         final start = localOnly ? widget.onLocalStart : widget.onStart;
@@ -383,7 +385,20 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             clock: ref.read(recordingClockProvider),
             compact: radioSelected || showContact,
           );
-          final right = showContact
+          final right =
+              active != null &&
+                  stationCapture != null &&
+                  draft?.contestExchange != null &&
+                  recorder.isRecording
+              ? SingleChildScrollView(
+                  child: _LiveContestButton(
+                    station: active,
+                    draft: draft!,
+                    capture: stationCapture,
+                    enabled: canAct,
+                  ),
+                )
+              : showContact
               ? Card(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(10),
@@ -462,6 +477,20 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                                   : Icons.light_mode_outlined,
                             ),
                           ),
+                          if (active != null)
+                            if (recorder.isRecording &&
+                                active.parameters.contest != null)
+                              IconButton(
+                                tooltip: l10n.contestPause,
+                                onPressed: !canAct
+                                    ? null
+                                    : () => _run(
+                                        () => stationCapture!.finishSegment(
+                                          active,
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.pause),
+                              ),
                           if (active != null)
                             TextButton.icon(
                               onPressed: !canAct
@@ -610,19 +639,26 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                                 onPressed: () =>
                                     Navigator.of(context).push<void>(
                                       MaterialPageRoute(
-                                        builder: (context) => Scaffold(
-                                          appBar: AppBar(
-                                            title: Text(l10n.stationReview),
-                                          ),
-                                          body: ListView(
-                                            children: [
-                                              _StationProgress(
-                                                session: station,
-                                                review: true,
+                                        builder: (context) =>
+                                            station.endedAt != null &&
+                                                station.parameters.contest !=
+                                                    null
+                                            ? _ContestReviewScreen(station)
+                                            : Scaffold(
+                                                appBar: AppBar(
+                                                  title: Text(
+                                                    l10n.stationReview,
+                                                  ),
+                                                ),
+                                                body: ListView(
+                                                  children: [
+                                                    _StationProgress(
+                                                      session: station,
+                                                      review: true,
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
-                                            ],
-                                          ),
-                                        ),
                                       ),
                                     ),
                                 child: Text(
