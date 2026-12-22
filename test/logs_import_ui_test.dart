@@ -107,6 +107,11 @@ void main() {
             expect(paragraph.didExceedMaxLines, isFalse);
           }
           expect(find.text('N0AUDIT/PORTABLE/DEMONSTRATION'), findsOneWidget);
+          final qsl = find.widgetWithText(
+            TextButton,
+            locale == 'en' ? 'QSL status' : 'QSL 收发状态',
+          );
+          expect(tester.getSize(qsl.first).height, greaterThanOrEqualTo(48));
           expect(tester.takeException(), isNull);
         },
       );
@@ -249,8 +254,13 @@ class _LogsRepository extends QsoRepository {
         '20m',
         'SSB',
         LogStatus.needsReview,
-      ),
-      _qso('N0OTHER', '40m', 'FM', LogStatus.confirmed),
+      ).copyWith(id: 'needs-review-fixture'),
+      _qso(
+        'N0OTHER',
+        '40m',
+        'FM',
+        LogStatus.confirmed,
+      ).copyWith(id: 'confirmed-fixture'),
       ?saved,
     ];
   }
