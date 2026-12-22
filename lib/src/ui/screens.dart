@@ -61,6 +61,7 @@ part 'cloud_usage_screen.dart';
 part 'local_backup_screen.dart';
 part 'local_speech_settings_screen.dart';
 part 'model_settings_screens.dart';
+part 'recording_setup_screen.dart';
 part 'quick_recap_screen.dart';
 part 'qso_segment_review_screen.dart';
 part 'station_session_screen.dart';
@@ -121,8 +122,6 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final localeMode = ref.watch(localeModeProvider);
-    final transcriptionMode = ref.watch(transcriptionModeProvider);
-    final failureHandling = ref.watch(failureHandlingProvider);
     final l10n = context.l10n;
 
     return Scaffold(
@@ -137,23 +136,38 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
             ),
             const SizedBox(height: 8),
             Text(l10n.firstRunSubtitle),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppLayout.groupGap),
+            FilledButton(
+              onPressed: () => _completeSetup(),
+              child: Text(l10n.setupGoToRecord),
+            ),
+            const SizedBox(height: AppLayout.smallGap),
             OutlinedButton.icon(
-              onPressed: () => _openManualQso(context),
-              icon: const Icon(Icons.edit_note),
-              label: Text(l10n.manualQso),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => const _RecordingSetupScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.settings_voice_outlined),
+              label: Text(l10n.recordingSetup),
             ),
-            OutlinedButton.icon(
-              onPressed: () => _openPractice(context),
-              icon: const Icon(Icons.school_outlined),
-              label: Text(l10n.stationPractice),
+            const SizedBox(height: AppLayout.smallGap),
+            Wrap(
+              spacing: AppLayout.smallGap,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _openManualQso(context),
+                  icon: const Icon(Icons.edit_note),
+                  label: Text(l10n.manualQso),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openPractice(context),
+                  icon: const Icon(Icons.school_outlined),
+                  label: Text(l10n.stationPractice),
+                ),
+              ],
             ),
-            TextButton(
-              onPressed: () =>
-                  ref.read(setupCompletedProvider.notifier).complete(),
-              child: Text(l10n.skipSetup),
-            ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppLayout.sectionGap),
             _SectionTitle(title: l10n.callsignSetup),
             Text(l10n.callsignSetupDesc),
             const SizedBox(height: 12),
@@ -196,60 +210,8 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
                   ref.read(appSettingsProvider.notifier).setLocaleMode(value),
             ),
             const SizedBox(height: 24),
-            _SectionTitle(title: l10n.transcriptionMode),
-            _ChoiceCard<TranscriptionMode>(
-              value: TranscriptionMode.streaming,
-              groupValue: transcriptionMode,
-              title: l10n.streamingMode,
-              subtitle: l10n.streamingModeDesc,
-              icon: Icons.mic,
-              onSelected: (value) => ref
-                  .read(appSettingsProvider.notifier)
-                  .setTranscriptionMode(value),
-            ),
-            _ChoiceCard<TranscriptionMode>(
-              value: TranscriptionMode.afterQso,
-              groupValue: transcriptionMode,
-              title: l10n.afterQsoMode,
-              subtitle: l10n.afterQsoModeDesc,
-              icon: Icons.upload_file,
-              onSelected: (value) => ref
-                  .read(appSettingsProvider.notifier)
-                  .setTranscriptionMode(value),
-            ),
-            const SizedBox(height: 24),
-            _SectionTitle(title: l10n.failureHandling),
-            _ChoiceCard<FailureHandling>(
-              value: FailureHandling.alert,
-              groupValue: failureHandling,
-              title: l10n.showErrors,
-              subtitle: l10n.showErrorsDesc,
-              icon: Icons.warning_amber,
-              onSelected: (value) => ref
-                  .read(appSettingsProvider.notifier)
-                  .setFailureHandling(value),
-            ),
-            _ChoiceCard<FailureHandling>(
-              value: FailureHandling.silent,
-              groupValue: failureHandling,
-              title: l10n.degradeSilently,
-              subtitle: l10n.degradeSilentlyDesc,
-              icon: Icons.visibility_off,
-              onSelected: (value) => ref
-                  .read(appSettingsProvider.notifier)
-                  .setFailureHandling(value),
-            ),
-            const SizedBox(height: 32),
             FilledButton.icon(
-              onPressed: () async {
-                final callsign = _callsignController.text.trim();
-                if (callsign.isNotEmpty) {
-                  await ref
-                      .read(appSettingsProvider.notifier)
-                      .setCallsign(callsign);
-                }
-                await ref.read(setupCompletedProvider.notifier).complete();
-              },
+              onPressed: () => _completeSetup(),
               icon: const Icon(Icons.check_circle_outline),
               label: Text(l10n.completeSetup),
             ),
@@ -257,6 +219,23 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _completeSetup() async {
+    try {
+      final current = await ref.read(appSettingsProvider.future);
+      final callsign = _callsignController.text.trim();
+      await ref
+          .read(appSettingsProvider.notifier)
+          .updateSettings(
+            callsign.isNotEmpty
+                ? current.copyWith(callsign: callsign)
+                : current,
+          );
+      await ref.read(setupCompletedProvider.notifier).complete();
+    } catch (_) {
+      if (mounted) showTopNotice(context, context.l10n.setupSaveFailed);
+    }
   }
 }
 
@@ -525,12 +504,13 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   late final TabController _tabController;
   late int _activeTabIndex;
   static const _modes = [
+    TranscriptionMode.recordOnly,
+    TranscriptionMode.localAfterQso,
     TranscriptionMode.afterQso,
     TranscriptionMode.streaming,
-    TranscriptionMode.localAfterQso,
   ];
   bool _finalizing = false;
-  bool _localOnly = false;
+  bool _savingMode = false;
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<void>? _interruptions;
 
@@ -596,16 +576,33 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
     // 录音/处理中禁止切换转写模式：否则停止按钮会落到错误的 tab，
     // 导致录音模式与停止处理不匹配（如 afterQso 录音被按流式停止）。
     final session = ref.read(recordingSessionProvider);
-    if (session.isRecording || session.isProcessing || _finalizing) {
+    if (session.isRecording ||
+        session.isProcessing ||
+        _finalizing ||
+        _savingMode) {
       _tabController.index = _activeTabIndex;
       return;
     }
     setState(() => _activeTabIndex = _tabController.index);
     final mode = _modes[_activeTabIndex];
     if (ref.read(transcriptionModeProvider) != mode) {
-      unawaited(
-        ref.read(appSettingsProvider.notifier).setTranscriptionMode(mode),
-      );
+      unawaited(_saveMode(mode));
+    }
+  }
+
+  Future<void> _saveMode(TranscriptionMode mode) async {
+    _savingMode = true;
+    try {
+      await ref.read(appSettingsProvider.notifier).setTranscriptionMode(mode);
+    } catch (_) {
+      if (mounted) {
+        final index = _modes.indexOf(ref.read(transcriptionModeProvider));
+        setState(() => _activeTabIndex = index);
+        _tabController.index = index;
+        showTopNotice(context, context.l10n.setupSaveFailed);
+      }
+    } finally {
+      _savingMode = false;
     }
   }
 
@@ -685,8 +682,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
                   .read(qsoCaptureProvider.notifier)
                   .startRecordingQso(
                     mode: _modes[_activeTabIndex],
-                    localOnly:
-                        radioLocalOnly || (_activeTabIndex == 0 && _localOnly),
+                    localOnly: radioLocalOnly,
                   );
             },
           ),
@@ -696,14 +692,13 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
               context,
               QsoCockpit(
                 mode: _modes[_activeTabIndex],
-                localOnly: _activeTabIndex == 0 && _localOnly,
+                localOnly: _modes[_activeTabIndex].keepsAudioOnDevice,
                 onStart: () async {
-                  await ref
-                      .read(qsoCaptureProvider.notifier)
-                      .startRecordingQso(
-                        mode: _modes[_activeTabIndex],
-                        localOnly: _activeTabIndex == 0 && _localOnly,
-                      );
+                  await _startSelectedRecording(
+                    context,
+                    ref,
+                    _modes[_activeTabIndex],
+                  );
                 },
                 onLocalStart: () async {
                   await ref
@@ -743,10 +738,15 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
           tabs: [
-            Tab(text: l10n.afterTranscribe),
-            Tab(text: l10n.realtimeTranscribe),
-            Tab(text: l10n.localAsrTab),
+            for (final label in [
+              l10n.recordOnly,
+              l10n.recordSetupLocalTab,
+              l10n.cloudTranscriptionTab,
+              l10n.liveCaptions,
+            ])
+              Tab(height: 56, child: Text(label, textAlign: TextAlign.center)),
           ],
         ),
       ),
@@ -756,30 +756,23 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
             ? const NeverScrollableScrollPhysics()
             : null,
         children: [
-          _AfterQsoTab(
-            session: session,
-            capture: capture,
-            onFinalize: _finalize,
-            finalizing: _finalizing,
-            localOnly: _localOnly,
-            onLocalOnly: (value) => setState(() => _localOnly = value),
-          ),
-          _StreamingTab(
-            session: session,
-            transcript: transcript,
-            capture: capture,
-            onFinalize: _finalize,
-            finalizing: _finalizing,
-          ),
-          _AfterQsoTab(
-            session: session,
-            capture: capture,
-            onFinalize: _finalize,
-            finalizing: _finalizing,
-            localOnly: true,
-            onLocalOnly: (_) {},
-            mode: TranscriptionMode.localAfterQso,
-          ),
+          for (final mode in _modes)
+            if (mode == TranscriptionMode.streaming)
+              _StreamingTab(
+                session: session,
+                transcript: transcript,
+                capture: capture,
+                onFinalize: _finalize,
+                finalizing: _finalizing,
+              )
+            else
+              _AfterQsoTab(
+                session: session,
+                capture: capture,
+                onFinalize: _finalize,
+                finalizing: _finalizing,
+                mode: mode,
+              ),
         ],
       ),
     );
@@ -818,17 +811,13 @@ class _AfterQsoTab extends ConsumerWidget {
     required this.capture,
     required this.onFinalize,
     required this.finalizing,
-    required this.localOnly,
-    required this.onLocalOnly,
-    this.mode = TranscriptionMode.afterQso,
+    required this.mode,
   });
 
   final RecordingSessionState session;
   final QsoCaptureState capture;
   final Future<void> Function(Future<QsoDraft?> Function()) onFinalize;
   final bool finalizing;
-  final bool localOnly;
-  final ValueChanged<bool> onLocalOnly;
   final TranscriptionMode mode;
 
   @override
@@ -842,31 +831,8 @@ class _AfterQsoTab extends ConsumerWidget {
           _StatusPanel(session: session, finalizing: finalizing),
           const _Vrn76Readings(),
           if (session.isRecording) const _MicrophoneMeter(),
-          if (mode == TranscriptionMode.localAfterQso)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.localAsrTitle),
-              subtitle: Text(l10n.localAsrRecordHelp),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: session.isRecording || session.isProcessing || finalizing
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const _LocalSpeechSettingsScreen(),
-                      ),
-                    ),
-            )
-          else
-            SwitchListTile(
-              title: Text(l10n.recordLocally),
-              subtitle: Text(l10n.recordLocallyDetail),
-              contentPadding: EdgeInsets.zero,
-              value: localOnly,
-              onChanged:
-                  session.isRecording || session.isProcessing || finalizing
-                  ? null
-                  : onLocalOnly,
-            ),
+          if (!session.isRecording && !session.isProcessing)
+            _RecordSetupSummary(mode: mode),
           if (session.errorMessage != null) ...[
             const SizedBox(height: 8),
             _PlaceholderCard(
@@ -890,7 +856,6 @@ class _AfterQsoTab extends ConsumerWidget {
       bottomNavigationBar: _RecordControls(
         session: session,
         mode: mode,
-        localOnly: localOnly,
         finalizing: finalizing,
         onStopped: () =>
             onFinalize(ref.read(qsoCaptureProvider.notifier).finishRecordedQso),
@@ -940,8 +905,13 @@ class _StreamingTab extends ConsumerWidget {
               icon: Icons.error_outline,
             ),
           ],
+          if (!session.isRecording && !session.isProcessing)
+            const _RecordSetupSummary(mode: TranscriptionMode.streaming),
           if (radio)
-            _Vrn76RealtimeNotice(warning: capture.warningMessage)
+            _Vrn76RealtimeNotice(
+              warning: capture.warningMessage,
+              showReadiness: false,
+            )
           else if (capture.warningMessage != null) ...[
             const SizedBox(height: 8),
             _PlaceholderCard(
@@ -984,7 +954,7 @@ Future<void> _handleCompletedQso(
   String? saveError;
   final local =
       draft.vrn76Audio ||
-      ref.read(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
+      ref.read(transcriptionModeProvider).keepsAudioOnDevice;
   final reviewNow = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -1400,13 +1370,11 @@ class _RecordControls extends ConsumerWidget {
     required this.mode,
     required this.onStopped,
     required this.finalizing,
-    this.localOnly = false,
   });
 
   final RecordingSessionState session;
   final TranscriptionMode mode;
   final bool finalizing;
-  final bool localOnly;
 
   final Future<void> Function() onStopped;
 
@@ -1415,6 +1383,10 @@ class _RecordControls extends ConsumerWidget {
     final l10n = context.l10n;
     final stopping = session.isRecording;
     final colors = Theme.of(context).colorScheme;
+    final setup = stopping ? null : _recordSetupAction(context, ref, mode);
+    final radioAfterRecording =
+        mode == TranscriptionMode.afterQso &&
+        ref.watch(vrn76StatusProvider).value?.selected == true;
     return SafeArea(
       top: false,
       child: Padding(
@@ -1438,13 +1410,25 @@ class _RecordControls extends ConsumerWidget {
                     await onStopped();
                   } else {
                     unawaited(HapticFeedback.selectionClick());
-                    await ref
-                        .read(qsoCaptureProvider.notifier)
-                        .startRecordingQso(mode: mode, localOnly: localOnly);
+                    if (setup == null) {
+                      await _startSelectedRecording(context, ref, mode);
+                    } else {
+                      await setup.onPressed();
+                    }
                   }
                 },
-          icon: Icon(stopping ? Icons.stop : Icons.mic),
-          label: Text(stopping ? l10n.endRecording : l10n.startRecording),
+          icon: Icon(stopping ? Icons.stop : setup?.icon ?? Icons.mic),
+          label: Text(
+            stopping
+                ? l10n.endRecording
+                : setup?.label ??
+                      switch (mode) {
+                        TranscriptionMode.afterQso when !radioAfterRecording =>
+                          l10n.setupRecordCloud,
+                        TranscriptionMode.streaming => l10n.setupRecordLive,
+                        _ => l10n.startRecording,
+                      },
+          ),
         ),
       ),
     );
@@ -2240,22 +2224,12 @@ class SettingsScreen extends ConsumerWidget {
             title: l10n.transcriptionAndStructuring,
             children: [
               _SettingsTile(
-                icon: Icons.phone_android,
-                title: l10n.localAsrTitle,
-                subtitle: l10n.localAsrSettingsHelp,
+                icon: Icons.settings_voice_outlined,
+                title: l10n.recordingSetup,
+                subtitle: l10n.recordingSetupHelp,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const _LocalSpeechSettingsScreen(),
-                  ),
-                ),
-              ),
-              _SettingsTile(
-                icon: Icons.auto_awesome,
-                title: l10n.aiModels,
-                subtitle: l10n.modelSettingsOverviewDesc,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AiModelSettingsScreen(),
+                    builder: (_) => const _RecordingSetupScreen(),
                   ),
                 ),
               ),
@@ -3952,7 +3926,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
     final busy = _saving || _retrying;
     final local =
         _baseDraft.vrn76Audio ||
-        ref.watch(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
+        ref.watch(transcriptionModeProvider).keepsAudioOnDevice;
     final pending =
         _baseDraft.recordingStatus == RecordingStatus.pending ||
         _baseDraft.recordingStatus == RecordingStatus.failed;
@@ -5602,6 +5576,7 @@ class _StatusPanel extends StatelessWidget {
                   TranscriptionMode.streaming => l10n.realtimeTranscribe,
                   TranscriptionMode.afterQso => l10n.afterTranscribe,
                   TranscriptionMode.localAfterQso => l10n.stationLocal,
+                  TranscriptionMode.recordOnly => l10n.recordOnly,
                 },
                 style: theme.textTheme.appSupporting.copyWith(
                   color: foreground,

@@ -292,9 +292,9 @@ void main() {
       providerContainer.read(qsoSessionProvider).single.status,
       LogStatus.failed,
     );
-    expect(find.text('Start recording'), findsOneWidget);
+    expect(find.text('Set up transcription'), findsOneWidget);
 
-    await tester.tap(find.text('Real-time'));
+    await tester.tap(find.text('Live captions'));
     await tester.pumpAndSettle();
     recordingNotifier.setSession(
       RecordingSessionState(

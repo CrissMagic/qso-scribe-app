@@ -342,8 +342,16 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
               value: status.allowRealtime,
               onChanged: _busy || locked ? null : receiver.authorizeRealtime,
             ),
-            if (widget.realtimeRequested && !locked && configured == false)
-              _Vrn76ModelAction(),
+          ],
+          if (widget.realtimeRequested) ...[
+            Text(
+              '${l10n.setupRadioService} · ${configured == null
+                  ? l10n.setupLoading
+                  : configured
+                  ? l10n.setupUnchecked
+                  : l10n.setupNeedsConfig}',
+            ),
+            if (!locked && configured == false) const _Vrn76ModelAction(),
           ],
           if (widget.realtimeRequested && canRecord && !canStartRealtime)
             Text(l10n.vrn76RealtimeBeforeConnect),
@@ -374,7 +382,9 @@ class _Vrn76DialogState extends ConsumerState<_Vrn76Dialog> {
               onSecondary: linked ? disconnect : connectOnly,
               outlineSecondary: !linked,
               primaryLabel: linked
-                  ? l10n.startRecording
+                  ? (widget.realtimeRequested && !canStartRealtime
+                        ? l10n.recordOnly
+                        : l10n.startRecording)
                   : l10n.vrn76ConnectRecord,
               onPrimary: linked
                   ? (_busy
@@ -405,17 +415,17 @@ class _Vrn76ModelAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: () => Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const AiModelSettingsScreen()),
-    ),
+    onPressed: () =>
+        _openCloudTask(context, ModelAssignmentTask.transcriptionStreaming),
     child: Text(context.l10n.vrn76SetRealtimeModel),
   );
 }
 
 class _Vrn76RealtimeNotice extends ConsumerWidget {
-  const _Vrn76RealtimeNotice({this.warning});
+  const _Vrn76RealtimeNotice({this.warning, this.showReadiness = true});
 
   final String? warning;
+  final bool showReadiness;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -424,19 +434,15 @@ class _Vrn76RealtimeNotice extends ConsumerWidget {
     final session = ref.watch(recordingSessionProvider);
     final locked = session.isProcessing || session.isRecording;
     final l = context.l10n;
-    final link =
-        radio!.phase == Vrn76Phase.waiting ||
-        radio.phase == Vrn76Phase.receiving;
-    final config = ref.watch(streamingConfiguredProvider).asData?.value;
     final reason =
         warning ??
-        (locked
+        (!showReadiness || locked
             ? null
-            : !link
+            : !_radioLinked(radio)
             ? 'vrn76_not_connected'
-            : !radio.allowRealtime
+            : !radio!.allowRealtime
             ? 'vrn76_realtime_permission_needed'
-            : config == false
+            : ref.watch(streamingConfiguredProvider).asData?.value == false
             ? 'streaming_not_configured'
             : null);
     if (reason == null) return const SizedBox.shrink();
@@ -454,7 +460,7 @@ class _Vrn76RealtimeNotice extends ConsumerWidget {
           'vrn76_not_connected' => l.vrn76NotConnected,
           _ => _captureWarningLabel(context, reason),
         }),
-        if (needsSetup) const _Vrn76ModelAction(),
+        if (needsSetup && !locked) const _Vrn76ModelAction(),
         if (needsBluetooth && !locked)
           TextButton(
             onPressed: () => showDialog<_Vrn76Start>(

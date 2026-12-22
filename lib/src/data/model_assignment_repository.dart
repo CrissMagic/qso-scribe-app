@@ -15,14 +15,35 @@ class ModelAssignmentRepository {
     return rows.map(_decodeAssignment).toList();
   }
 
-  Future<void> saveAssignment(ModelAssignment assignment) async {
-    final db = await _database.instance;
+  Future<void> saveAssignment(
+    ModelAssignment assignment, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _database.instance;
     await db.insert('model_assignments', {
       'task': encodeModelAssignmentTask(assignment.task),
       'provider_id': assignment.providerId,
       'model_id': assignment.modelId,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> clearAssignment(ModelAssignmentTask task) async {
+    final db = await _database.instance;
+    await db.delete(
+      'model_assignments',
+      where: 'task = ?',
+      whereArgs: [encodeModelAssignmentTask(task)],
+    );
+  }
+
+  Future<void> saveAssignments(Iterable<ModelAssignment> assignments) async {
+    final db = await _database.instance;
+    await db.transaction((txn) async {
+      for (final assignment in assignments) {
+        await saveAssignment(assignment, executor: txn);
+      }
+    });
   }
 
   ModelAssignment _decodeAssignment(Map<String, Object?> row) {

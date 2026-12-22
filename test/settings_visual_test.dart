@@ -26,17 +26,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('端侧转写'));
+    await tester.tap(find.text('录音与转写'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('安装'));
     await tester.pumpAndSettle();
 
+    final advanced = find.text('高级设置');
     final sources = find.text('来源与许可');
     final download = find.widgetWithText(FilledButton, '下载模型');
     final import = find.widgetWithText(OutlinedButton, '导入模型文件');
+    expect(tester.widget<OutlinedButton>(import).onPressed, isNotNull);
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
     expect(find.text('ggml-tiny-q5_1.bin'), findsOneWidget);
-    expect(
-      tester.getTopLeft(import).dy - tester.getBottomLeft(download).dy,
-      greaterThanOrEqualTo(AppLayout.smallGap),
-    );
     await tester.tap(sources);
     await tester.pumpAndSettle();
     expect(find.textContaining('OpenAI Whisper tiny'), findsOneWidget);
@@ -46,19 +48,18 @@ void main() {
     expect(find.text('模型 MIT 许可'), findsOneWidget);
     expect(find.text('引擎源码与 MIT 许可'), findsOneWidget);
 
-    await tester.tap(sources);
+    await tester.tap(advanced);
     await tester.pumpAndSettle();
     await tester.tap(download);
     await tester.pumpAndSettle();
-    final downloadAgain = find.widgetWithText(OutlinedButton, '重新下载模型');
+    final downloadAgain = find.widgetWithText(TextButton, '重新下载模型');
     expect(speech.actions, ['download']);
     expect(download, findsNothing);
-    expect(find.widgetWithText(FilledButton, '校验模型'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(downloadAgain).onPressed, isNotNull);
-    expect(
-      tester.getTopLeft(import).dy - tester.getBottomLeft(downloadAgain).dy,
-      greaterThanOrEqualTo(AppLayout.smallGap),
-    );
+    expect(find.text('使用本机转写'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '校验模型'), findsOneWidget);
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(downloadAgain).onPressed, isNotNull);
     await tester.tap(sources);
     await tester.pumpAndSettle();
     expect(find.text('模型 MIT 许可'), findsOneWidget);
@@ -117,9 +118,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('管理电台、AI 模型和应用偏好'), findsOneWidget);
-    expect(find.text('查看工作流分配、模型能力和服务配置'), findsOneWidget);
-
-    await tester.tap(find.text('查看工作流分配、模型能力和服务配置'));
+    await tester.tap(find.text('录音与转写'));
+    await tester.pumpAndSettle();
+    final providerManagement = find.widgetWithText(TextButton, '供应商管理');
+    await tester.scrollUntilVisible(providerManagement, 300);
+    await tester.tap(providerManagement);
     await tester.pumpAndSettle();
 
     expect(find.byType(AiModelSettingsScreen), findsOneWidget);

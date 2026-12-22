@@ -111,6 +111,21 @@ class ProviderDescriptor {
 
   bool get supportsAsr => asr != null;
 
+  bool supportsTask(ModelAssignmentTask task) => switch (task) {
+    ModelAssignmentTask.transcription => supportsAsr,
+    ModelAssignmentTask.transcriptionStreaming => streamingCapable,
+    ModelAssignmentTask.structuring => structuringModels.isNotEmpty,
+  };
+
+  String? defaultModelFor(ModelAssignmentTask task) => switch (task) {
+    ModelAssignmentTask.transcription => asr?.defaultModel,
+    _ =>
+      presetModels
+          .where((model) => model.capabilities.contains(task.capability))
+          .firstOrNull
+          ?.name,
+  };
+
   /// 该供应商所有预置模型（ASR + 结构化），供表单预填。
   List<PresetModel> get presetModels => [
     ...presetAsrModels,

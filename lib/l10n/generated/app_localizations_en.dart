@@ -989,7 +989,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stationServiceProbeDetail =>
-      'Send a short test prompt to the selected model. The provider may charge for this request.';
+      'Send a short sample prompt and the API key to the selected service. The service may charge for the request.';
 
   @override
   String get stationMode => 'Station sessions';
@@ -3275,4 +3275,225 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fieldExportReviewed => 'Confirmed and exported';
+
+  @override
+  String get recordingSetup => 'Recording setup';
+
+  @override
+  String get recordingSetupHelp =>
+      'Choose how to capture your next contact. You can change this on Record.';
+
+  @override
+  String get recordOnly => 'Record only';
+
+  @override
+  String get deviceTranscription => 'On-device transcription';
+
+  @override
+  String get cloudTranscription => 'Cloud after recording';
+
+  @override
+  String get cloudTranscriptionTab => 'Cloud later';
+
+  @override
+  String get recordSetupLocalTab => 'On device';
+
+  @override
+  String get liveCaptions => 'Live captions';
+
+  @override
+  String get optionalLogAi => 'AI log drafting (optional)';
+
+  @override
+  String get optionalLogAiHelp =>
+      'Sends transcript and station details to the chosen service. Transcription works independently. Charges may apply.';
+
+  @override
+  String get setupLocalAudio => 'Audio stays on this device.';
+
+  @override
+  String get setupDeviceHelp =>
+      'Turn a saved recording into text on this device from Review.';
+
+  @override
+  String get setupCloudAudio =>
+      'Sends phone audio to the selected service when recording ends. Charges may apply.';
+
+  @override
+  String get setupLiveAudio =>
+      'Sends audio to Qwen during recording. Charges may apply.';
+
+  @override
+  String get setupRadioAfter =>
+      'VR-N76 audio stays on this device in this mode. Use on-device transcription from Review.';
+
+  @override
+  String get setupCurrentMode => 'Selected on Record';
+
+  @override
+  String get setupCanUse => 'Available';
+
+  @override
+  String get setupNeedsConfig => 'Needs setup';
+
+  @override
+  String get setupUnchecked => 'Configured · Unverified';
+
+  @override
+  String get setupChecked => 'Connection verified';
+
+  @override
+  String setupSelectedService(String name) {
+    return 'Current service: $name';
+  }
+
+  @override
+  String get setupAvailableActions => 'Set up transcription';
+
+  @override
+  String get setupManageService => 'Change service';
+
+  @override
+  String get setupUseMode => 'Use on Record';
+
+  @override
+  String get setupSavedKey => 'Saved key ••••••••';
+
+  @override
+  String get setupKeyNeeded => 'Enter an API key for this service and address.';
+
+  @override
+  String setupNewService(String name) {
+    return 'Add $name';
+  }
+
+  @override
+  String get setupChooseService => 'Choose a service';
+
+  @override
+  String get setupAdvanced => 'Advanced settings';
+
+  @override
+  String get setupSaveFailed =>
+      'Could not save setup. Check your inputs and try again.';
+
+  @override
+  String get setupLoadFailed => 'Could not read setup. Try again.';
+
+  @override
+  String get setupNoSafeProbe =>
+      'Availability is checked when you use this service.';
+
+  @override
+  String get setupDisableAi => 'Turn off AI log drafting';
+
+  @override
+  String get setupEnableDevice => 'Use on-device transcription';
+
+  @override
+  String get setupDeviceInstalledIdle => 'Installed · inactive';
+
+  @override
+  String get setupDeviceReady => 'Installed · enabled';
+
+  @override
+  String get setupDeviceLoading => 'Reading model status…';
+
+  @override
+  String get setupDeviceVerify => 'Checking the model file…';
+
+  @override
+  String get setupDeviceImport => 'Importing the model…';
+
+  @override
+  String get setupDeviceFailed =>
+      'Download failed. Retry or import a model file.';
+
+  @override
+  String get setupRadioService => 'Live service';
+
+  @override
+  String get setupRadioAuthorized => 'Upload authorized';
+
+  @override
+  String get setupRadioNotAuthorized => 'Upload needs your permission';
+
+  @override
+  String get setupRadioConnect => 'Connect VR-N76';
+
+  @override
+  String get setupRadioAllow => 'Authorize live captions';
+
+  @override
+  String get setupRecordCloud => 'Start cloud recording';
+
+  @override
+  String get setupRecordLive => 'Start live captions';
+
+  @override
+  String get setupModelAdvancedHint =>
+      'Enter a compatible model ID for this task.';
+
+  @override
+  String get setupProviderChanged =>
+      'Enter the API key again when the service address changes.';
+
+  @override
+  String get setupConfigureAi => 'Set up AI drafting';
+
+  @override
+  String get setupManageLocal => 'Manage on-device model';
+
+  @override
+  String get setupGoToRecord => 'Go to Record';
+
+  @override
+  String get setupCurrentShort => 'Selected';
+
+  @override
+  String get setupUseShort => 'Use';
+
+  @override
+  String get setupSetUpShort => 'Set up';
+
+  @override
+  String get setupInstallShort => 'Install';
+
+  @override
+  String get setupManageShort => 'Manage';
+
+  @override
+  String get setupChangeShort => 'Change';
+
+  @override
+  String get setupLoading => 'Checking setup…';
+
+  @override
+  String get setupAiOff => 'Off';
+
+  @override
+  String get setupDeviceAudioShort => 'Transcribes saved audio on this device.';
+
+  @override
+  String get setupCloudAudioShort =>
+      'Uploads after recording. Charges may apply.';
+
+  @override
+  String get setupLiveAudioShort =>
+      'Uploads during recording. Charges may apply.';
+
+  @override
+  String get setupAiAudioShort =>
+      'Sends text and station details. Charges may apply.';
+
+  @override
+  String setupManageTask(String task) {
+    return 'Change service for $task';
+  }
+
+  @override
+  String get setupRadioLinked => 'Bluetooth connected';
+
+  @override
+  String get setupRadioDisconnected => 'Bluetooth disconnected';
 }

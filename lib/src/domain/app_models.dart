@@ -5,7 +5,14 @@ import 'qso_geography.dart';
 
 enum AppLocaleMode { system, zh, en }
 
-enum TranscriptionMode { streaming, afterQso, localAfterQso }
+enum TranscriptionMode {
+  streaming,
+  afterQso,
+  localAfterQso,
+  recordOnly;
+
+  bool get keepsAudioOnDevice => this == localAfterQso || this == recordOnly;
+}
 
 enum FailureHandling { alert, silent }
 
@@ -142,7 +149,17 @@ enum LogbookUploadStatus { pending, succeeded, failed, stale }
 
 enum ModelCapability { speech, streaming, text, structuring }
 
-enum ModelAssignmentTask { transcription, transcriptionStreaming, structuring }
+enum ModelAssignmentTask {
+  transcription,
+  transcriptionStreaming,
+  structuring;
+
+  ModelCapability get capability => switch (this) {
+    transcription => ModelCapability.speech,
+    transcriptionStreaming => ModelCapability.streaming,
+    structuring => ModelCapability.structuring,
+  };
+}
 
 enum TranscriptSpeaker { unknown, other, self }
 

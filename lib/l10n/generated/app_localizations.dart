@@ -1799,7 +1799,7 @@ abstract class AppLocalizations {
   /// No description provided for @stationServiceProbeDetail.
   ///
   /// In en, this message translates to:
-  /// **'Send a short test prompt to the selected model. The provider may charge for this request.'**
+  /// **'Send a short sample prompt and the API key to the selected service. The service may charge for the request.'**
   String get stationServiceProbeDetail;
 
   /// No description provided for @stationMode.
@@ -5867,6 +5867,408 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirmed and exported'**
   String get fieldExportReviewed;
+
+  /// No description provided for @recordingSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording setup'**
+  String get recordingSetup;
+
+  /// No description provided for @recordingSetupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how to capture your next contact. You can change this on Record.'**
+  String get recordingSetupHelp;
+
+  /// No description provided for @recordOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Record only'**
+  String get recordOnly;
+
+  /// No description provided for @deviceTranscription.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription'**
+  String get deviceTranscription;
+
+  /// No description provided for @cloudTranscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud after recording'**
+  String get cloudTranscription;
+
+  /// No description provided for @cloudTranscriptionTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud later'**
+  String get cloudTranscriptionTab;
+
+  /// No description provided for @recordSetupLocalTab.
+  ///
+  /// In en, this message translates to:
+  /// **'On device'**
+  String get recordSetupLocalTab;
+
+  /// No description provided for @liveCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Live captions'**
+  String get liveCaptions;
+
+  /// No description provided for @optionalLogAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI log drafting (optional)'**
+  String get optionalLogAi;
+
+  /// No description provided for @optionalLogAiHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends transcript and station details to the chosen service. Transcription works independently. Charges may apply.'**
+  String get optionalLogAiHelp;
+
+  /// No description provided for @setupLocalAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio stays on this device.'**
+  String get setupLocalAudio;
+
+  /// No description provided for @setupDeviceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn a saved recording into text on this device from Review.'**
+  String get setupDeviceHelp;
+
+  /// No description provided for @setupCloudAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends phone audio to the selected service when recording ends. Charges may apply.'**
+  String get setupCloudAudio;
+
+  /// No description provided for @setupLiveAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends audio to Qwen during recording. Charges may apply.'**
+  String get setupLiveAudio;
+
+  /// No description provided for @setupRadioAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'VR-N76 audio stays on this device in this mode. Use on-device transcription from Review.'**
+  String get setupRadioAfter;
+
+  /// No description provided for @setupCurrentMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected on Record'**
+  String get setupCurrentMode;
+
+  /// No description provided for @setupCanUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get setupCanUse;
+
+  /// No description provided for @setupNeedsConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs setup'**
+  String get setupNeedsConfig;
+
+  /// No description provided for @setupUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured · Unverified'**
+  String get setupUnchecked;
+
+  /// No description provided for @setupChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection verified'**
+  String get setupChecked;
+
+  /// No description provided for @setupSelectedService.
+  ///
+  /// In en, this message translates to:
+  /// **'Current service: {name}'**
+  String setupSelectedService(String name);
+
+  /// No description provided for @setupAvailableActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up transcription'**
+  String get setupAvailableActions;
+
+  /// No description provided for @setupManageService.
+  ///
+  /// In en, this message translates to:
+  /// **'Change service'**
+  String get setupManageService;
+
+  /// No description provided for @setupUseMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Use on Record'**
+  String get setupUseMode;
+
+  /// No description provided for @setupSavedKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved key ••••••••'**
+  String get setupSavedKey;
+
+  /// No description provided for @setupKeyNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an API key for this service and address.'**
+  String get setupKeyNeeded;
+
+  /// No description provided for @setupNewService.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {name}'**
+  String setupNewService(String name);
+
+  /// No description provided for @setupChooseService.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a service'**
+  String get setupChooseService;
+
+  /// No description provided for @setupAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get setupAdvanced;
+
+  /// No description provided for @setupSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save setup. Check your inputs and try again.'**
+  String get setupSaveFailed;
+
+  /// No description provided for @setupLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read setup. Try again.'**
+  String get setupLoadFailed;
+
+  /// No description provided for @setupNoSafeProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'Availability is checked when you use this service.'**
+  String get setupNoSafeProbe;
+
+  /// No description provided for @setupDisableAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off AI log drafting'**
+  String get setupDisableAi;
+
+  /// No description provided for @setupEnableDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use on-device transcription'**
+  String get setupEnableDevice;
+
+  /// No description provided for @setupDeviceInstalledIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed · inactive'**
+  String get setupDeviceInstalledIdle;
+
+  /// No description provided for @setupDeviceReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed · enabled'**
+  String get setupDeviceReady;
+
+  /// No description provided for @setupDeviceLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading model status…'**
+  String get setupDeviceLoading;
+
+  /// No description provided for @setupDeviceVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the model file…'**
+  String get setupDeviceVerify;
+
+  /// No description provided for @setupDeviceImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing the model…'**
+  String get setupDeviceImport;
+
+  /// No description provided for @setupDeviceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Retry or import a model file.'**
+  String get setupDeviceFailed;
+
+  /// No description provided for @setupRadioService.
+  ///
+  /// In en, this message translates to:
+  /// **'Live service'**
+  String get setupRadioService;
+
+  /// No description provided for @setupRadioAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload authorized'**
+  String get setupRadioAuthorized;
+
+  /// No description provided for @setupRadioNotAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload needs your permission'**
+  String get setupRadioNotAuthorized;
+
+  /// No description provided for @setupRadioConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect VR-N76'**
+  String get setupRadioConnect;
+
+  /// No description provided for @setupRadioAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorize live captions'**
+  String get setupRadioAllow;
+
+  /// No description provided for @setupRecordCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Start cloud recording'**
+  String get setupRecordCloud;
+
+  /// No description provided for @setupRecordLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Start live captions'**
+  String get setupRecordLive;
+
+  /// No description provided for @setupModelAdvancedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a compatible model ID for this task.'**
+  String get setupModelAdvancedHint;
+
+  /// No description provided for @setupProviderChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the API key again when the service address changes.'**
+  String get setupProviderChanged;
+
+  /// No description provided for @setupConfigureAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up AI drafting'**
+  String get setupConfigureAi;
+
+  /// No description provided for @setupManageLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage on-device model'**
+  String get setupManageLocal;
+
+  /// No description provided for @setupGoToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Record'**
+  String get setupGoToRecord;
+
+  /// No description provided for @setupCurrentShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get setupCurrentShort;
+
+  /// No description provided for @setupUseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get setupUseShort;
+
+  /// No description provided for @setupSetUpShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get setupSetUpShort;
+
+  /// No description provided for @setupInstallShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get setupInstallShort;
+
+  /// No description provided for @setupManageShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get setupManageShort;
+
+  /// No description provided for @setupChangeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get setupChangeShort;
+
+  /// No description provided for @setupLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking setup…'**
+  String get setupLoading;
+
+  /// No description provided for @setupAiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get setupAiOff;
+
+  /// No description provided for @setupDeviceAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribes saved audio on this device.'**
+  String get setupDeviceAudioShort;
+
+  /// No description provided for @setupCloudAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads after recording. Charges may apply.'**
+  String get setupCloudAudioShort;
+
+  /// No description provided for @setupLiveAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads during recording. Charges may apply.'**
+  String get setupLiveAudioShort;
+
+  /// No description provided for @setupAiAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends text and station details. Charges may apply.'**
+  String get setupAiAudioShort;
+
+  /// No description provided for @setupManageTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Change service for {task}'**
+  String setupManageTask(String task);
+
+  /// No description provided for @setupRadioLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connected'**
+  String get setupRadioLinked;
+
+  /// No description provided for @setupRadioDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth disconnected'**
+  String get setupRadioDisconnected;
 }
 
 class _AppLocalizationsDelegate

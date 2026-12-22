@@ -444,7 +444,7 @@
   "cockpitTime": "Segment time",
   "stationPracticeConfirm": "Confirm example",
   "stationNextParameters": "Parameters for the next contact",
-  "stationServiceProbeDetail": "Send a short test prompt to the selected model. The provider may charge for this request.",
+  "stationServiceProbeDetail": "Send a short sample prompt and the API key to the selected service. The service may charge for the request.",
   "stationMode": "Station sessions",
   "stationStart": "Start station session",
   "stationEnd": "End session",
@@ -1404,5 +1404,93 @@
   },
   "fieldContactChanged": "The current contact has changed. Reopen activity details to edit it.",
   "fieldExportSession": "Export this session",
-  "fieldExportReviewed": "Confirmed and exported"
+  "fieldExportReviewed": "Confirmed and exported",
+  "recordingSetup": "Recording setup",
+  "recordingSetupHelp": "Choose how to capture your next contact. You can change this on Record.",
+  "recordOnly": "Record only",
+  "deviceTranscription": "On-device transcription",
+  "cloudTranscription": "Cloud after recording",
+  "cloudTranscriptionTab": "Cloud later",
+  "recordSetupLocalTab": "On device",
+  "liveCaptions": "Live captions",
+  "optionalLogAi": "AI log drafting (optional)",
+  "optionalLogAiHelp": "Sends transcript and station details to the chosen service. Transcription works independently. Charges may apply.",
+  "setupLocalAudio": "Audio stays on this device.",
+  "setupDeviceHelp": "Turn a saved recording into text on this device from Review.",
+  "setupCloudAudio": "Sends phone audio to the selected service when recording ends. Charges may apply.",
+  "setupLiveAudio": "Sends audio to Qwen during recording. Charges may apply.",
+  "setupRadioAfter": "VR-N76 audio stays on this device in this mode. Use on-device transcription from Review.",
+  "setupCurrentMode": "Selected on Record",
+  "setupCanUse": "Available",
+  "setupNeedsConfig": "Needs setup",
+  "setupUnchecked": "Configured · Unverified",
+  "setupChecked": "Connection verified",
+  "setupSelectedService": "Current service: {name}",
+  "@setupSelectedService": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "setupAvailableActions": "Set up transcription",
+  "setupManageService": "Change service",
+  "setupUseMode": "Use on Record",
+  "setupSavedKey": "Saved key ••••••••",
+  "setupKeyNeeded": "Enter an API key for this service and address.",
+  "setupNewService": "Add {name}",
+  "@setupNewService": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "setupChooseService": "Choose a service",
+  "setupAdvanced": "Advanced settings",
+  "setupSaveFailed": "Could not save setup. Check your inputs and try again.",
+  "setupLoadFailed": "Could not read setup. Try again.",
+  "setupNoSafeProbe": "Availability is checked when you use this service.",
+  "setupDisableAi": "Turn off AI log drafting",
+  "setupEnableDevice": "Use on-device transcription",
+  "setupDeviceInstalledIdle": "Installed · inactive",
+  "setupDeviceReady": "Installed · enabled",
+  "setupDeviceLoading": "Reading model status…",
+  "setupDeviceVerify": "Checking the model file…",
+  "setupDeviceImport": "Importing the model…",
+  "setupDeviceFailed": "Download failed. Retry or import a model file.",
+  "setupRadioService": "Live service",
+  "setupRadioAuthorized": "Upload authorized",
+  "setupRadioNotAuthorized": "Upload needs your permission",
+  "setupRadioConnect": "Connect VR-N76",
+  "setupRadioAllow": "Authorize live captions",
+  "setupRecordCloud": "Start cloud recording",
+  "setupRecordLive": "Start live captions",
+  "setupModelAdvancedHint": "Enter a compatible model ID for this task.",
+  "setupProviderChanged": "Enter the API key again when the service address changes.",
+  "setupConfigureAi": "Set up AI drafting",
+  "setupManageLocal": "Manage on-device model",
+  "setupGoToRecord": "Go to Record",
+  "setupCurrentShort": "Selected",
+  "setupUseShort": "Use",
+  "setupSetUpShort": "Set up",
+  "setupInstallShort": "Install",
+  "setupManageShort": "Manage",
+  "setupChangeShort": "Change",
+  "setupLoading": "Checking setup…",
+  "setupAiOff": "Off",
+  "setupDeviceAudioShort": "Transcribes saved audio on this device.",
+  "setupCloudAudioShort": "Uploads after recording. Charges may apply.",
+  "setupLiveAudioShort": "Uploads during recording. Charges may apply.",
+  "setupAiAudioShort": "Sends text and station details. Charges may apply.",
+  "setupManageTask": "Change service for {task}",
+  "setupRadioLinked": "Bluetooth connected",
+  "setupRadioDisconnected": "Bluetooth disconnected",
+  "@setupManageTask": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  }
 }
