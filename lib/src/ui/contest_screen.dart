@@ -373,6 +373,7 @@ class _LiveContestDialogState extends ConsumerState<_LiveContestDialog> {
               Text(
                 '${l10n.contestSent} · ${widget.station.parameters.contest!.callsign}',
               ),
+              const SizedBox(height: AppLayout.smallGap),
               _TwoColumnFields(
                 left: _report(
                   l10n.sentRst,
@@ -388,6 +389,7 @@ class _LiveContestDialogState extends ConsumerState<_LiveContestDialog> {
               ),
               const SizedBox(height: AppLayout.groupGap),
               Text(l10n.contestReceived),
+              const SizedBox(height: AppLayout.smallGap),
               _TwoColumnFields(
                 left: _report(
                   l10n.receivedRst,

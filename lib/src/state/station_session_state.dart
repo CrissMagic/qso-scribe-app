@@ -191,7 +191,9 @@ class StationCapture extends Notifier<StationSession?> {
               .listen((frame) => _live?.offer(frame));
         }
         await recorder.start(
-          _realtime
+          station.parameters.contest != null
+              ? TranscriptionMode.recordOnly
+              : _realtime
               ? TranscriptionMode.streaming
               : _localAsr || _radioCapture
               ? TranscriptionMode.localAfterQso

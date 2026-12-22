@@ -4967,6 +4967,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           l10n.contestSent,
           style: Theme.of(context).textTheme.appCompactTitle,
         ),
+        const SizedBox(height: AppLayout.smallGap),
         _TwoColumnFields(
           left: _reviewReport(sent: true),
           right: _ContestSerialInput(
@@ -4980,6 +4981,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
           l10n.contestReceived,
           style: Theme.of(context).textTheme.appCompactTitle,
         ),
+        const SizedBox(height: AppLayout.smallGap),
         _TwoColumnFields(
           left: _reviewReport(sent: false),
           right: _ContestSerialInput(
