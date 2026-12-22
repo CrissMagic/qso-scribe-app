@@ -689,6 +689,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickRecapTranscriptHelp => '核对转写文字，可编辑为单条通联摘要。本机提取字段。';
 
   @override
+  String get quickRecapRadioTranscriptHelp => '电台转写供查阅。请填写你自己的通联摘要，应用会在本机提取字段。';
+
+  @override
   String get quickRecapInput => '通联摘要';
 
   @override

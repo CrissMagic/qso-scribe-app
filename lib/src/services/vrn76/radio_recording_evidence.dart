@@ -1,4 +1,5 @@
 import '../../domain/app_models.dart';
+import '../../domain/service_contracts.dart';
 
 enum RadioDirection { unknown, idle, receive, transmit, overlap }
 
@@ -10,6 +11,8 @@ class RadioRecordingEvidence {
   final DateTime startedAt;
   final _markers = <TranscriptSegment>[];
   Duration? _txStart;
+  Duration? _txDeadline;
+  Duration? _txAudioOffset;
   bool _hasPcm = false;
   bool _receiveOnly = true;
 
@@ -18,14 +21,28 @@ class RadioRecordingEvidence {
     _receiveOnly &= received;
   }
 
-  void observeDirection(RadioDirection direction, DateTime now) {
+  void observeDirection(
+    RadioDirection direction,
+    DateTime now, {
+    DateTime? validUntil,
+    Duration? audioOffset,
+  }) {
     final offset = now.difference(startedAt);
-    if (direction == RadioDirection.transmit ||
-        direction == RadioDirection.overlap) {
-      _txStart ??= offset.isNegative ? Duration.zero : offset;
-    } else if (_txStart case final start?) {
-      if (offset > start) _markers.add(_tx(start, offset));
+    final transmitting =
+        direction == RadioDirection.transmit ||
+        direction == RadioDirection.overlap;
+    if (!transmitting || (_txDeadline != null && offset > _txDeadline!)) {
+      if (_openMarker(offset) case final marker?) _markers.add(marker);
       _txStart = null;
+      _txDeadline = null;
+      _txAudioOffset = null;
+    }
+    if (transmitting) {
+      if (_txStart == null) {
+        _txStart = offset.isNegative ? Duration.zero : offset;
+        _txAudioOffset = audioOffset;
+      }
+      _txDeadline = validUntil?.difference(startedAt);
     }
   }
 
@@ -33,7 +50,7 @@ class RadioRecordingEvidence {
     final end = now.difference(startedAt);
     return [
       ..._markers,
-      if (_txStart case final start? when end > start) _tx(start, end),
+      ?_openMarker(end),
       if (includeProof && _hasPcm && _receiveOnly)
         const TranscriptSegment(
           speaker: TranscriptSpeaker.channelReceive,
@@ -43,14 +60,22 @@ class RadioRecordingEvidence {
     ];
   }
 
-  TranscriptSegment _tx(Duration start, Duration end) => TranscriptSegment(
-    speaker: TranscriptSpeaker.localTransmit,
-    text: '',
-    isFinal: true,
-    startOffset: start,
-    endOffset: end,
-    duration: end - start,
-  );
+  TranscriptSegment? _openMarker(Duration end) {
+    final start = _txStart;
+    if (start == null) return null;
+    if (_txDeadline case final deadline? when deadline < end) end = deadline;
+    if (end <= start) return null;
+    return TranscriptSegment(
+      id: 'tx_${startedAt.microsecondsSinceEpoch}_${start.inMicroseconds}',
+      speaker: TranscriptSpeaker.localTransmit,
+      text: '',
+      isFinal: true,
+      startOffset: start,
+      endOffset: end,
+      duration: end - start,
+      recordingAudioOffset: _txAudioOffset,
+    );
+  }
 }
 
 /// Providers can emit a result after the radio changes direction. Attribute
@@ -59,10 +84,23 @@ class RadioRecordingEvidence {
 class RadioSubtitleEvidence {
   bool _hasPcm = false;
   bool _receiveOnly = true;
+  Duration? _nextResultOffset;
+  Duration? _lastOfferedOffset;
 
-  void offer(bool received) {
+  void offer(AudioFrame frame) {
     _hasPcm = true;
-    _receiveOnly &= received;
+    _receiveOnly &= frame.radioReceived;
+    _lastOfferedOffset = frame.recordingAudioOffset;
+    _nextResultOffset ??= _lastOfferedOffset;
+  }
+
+  TranscriptSegment attribute(TranscriptSegment result) {
+    final marked = result.copyWith(
+      speaker: speaker,
+      recordingAudioOffset: _nextResultOffset ?? _lastOfferedOffset,
+    );
+    if (result.isFinal && result.hasText) _nextResultOffset = null;
+    return marked;
   }
 
   bool get hasPcm => _hasPcm;
@@ -77,7 +115,7 @@ List<TranscriptSegment> attributeRecordedRadio(
   List<TranscriptSegment> evidence,
 ) {
   final verified = evidence.any((turn) => turn.isRadioReceptionProof);
-  return [
+  return orderRadioTranscript([
     for (final turn in transcript)
       if (turn.hasText)
         turn.copyWith(
@@ -85,6 +123,35 @@ List<TranscriptSegment> attributeRecordedRadio(
               ? TranscriptSpeaker.channelReceive
               : TranscriptSpeaker.radioUncertain,
         ),
-    ...evidence.where((turn) => turn.isRadioTransmitMarker),
+    ...evidence.where(
+      (turn) => turn.isRadioTransmitMarker || turn.isRadioReceptionProof,
+    ),
+  ]);
+}
+
+/// Compare positions in the WAV, never elapsed TX time against ASR time.
+/// Rows without a comparable position (including v31 TX) retain their slots.
+List<TranscriptSegment> orderRadioTranscript(List<TranscriptSegment> turns) {
+  if (!turns.any((turn) => turn.isRadioTransmitMarker)) return turns;
+  Duration? position(TranscriptSegment turn) => turn.isRadioTransmitMarker
+      ? turn.recordingAudioOffset
+      : turn.startOffset ?? turn.recordingAudioOffset;
+
+  final positioned =
+      [
+        for (final (index, turn) in turns.indexed)
+          if (position(turn) case final offset?) (index, turn, offset),
+      ]..sort((a, b) {
+        final byOffset = a.$3.compareTo(b.$3);
+        if (byOffset != 0) return byOffset;
+        if (a.$2.isRadioTransmitMarker != b.$2.isRadioTransmitMarker) {
+          return a.$2.isRadioTransmitMarker ? -1 : 1;
+        }
+        return a.$1.compareTo(b.$1);
+      });
+  var index = 0;
+  return [
+    for (final turn in turns)
+      if (position(turn) == null) turn else positioned[index++].$2,
   ];
 }

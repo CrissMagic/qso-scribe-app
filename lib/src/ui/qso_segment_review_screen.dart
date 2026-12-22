@@ -110,6 +110,7 @@ class _QsoSegmentReviewScreenState
     final evidence = QsoTranscriptEvidence(
       recordingReviewTurns(active),
       ownCallsign: review.ownCallsign,
+      radioAudio: active.vrn76Audio,
     );
     final fields = {
       for (final key in _reviewEvidenceKeys)

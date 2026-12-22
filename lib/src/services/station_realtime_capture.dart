@@ -83,14 +83,16 @@ class StationRealtimeCapture {
 
   void _onTranscript(TranscriptSegment incoming) {
     if (radioEvidence?.hasPcm == false) return;
-    final segment = incoming.copyWith(
-      clearTiming: _lostTiming,
-      speaker: radioEvidence?.speaker,
-    );
-    if (!segment.hasText) return;
-    if (segment.id != null && _stable.any((item) => item.id == segment.id)) {
+    if (!incoming.hasText) return;
+    if (incoming.id != null && _stable.any((item) => item.id == incoming.id)) {
       return;
     }
+    final timed = incoming.copyWith(clearTiming: _lostTiming);
+    final segment =
+        radioEvidence?.attribute(
+          timed.copyWith(id: timed.id ?? 'radio_result_${_stable.length}'),
+        ) ??
+        timed;
     if (status == LiveRecognitionStatus.unavailable && !segment.isFinal) return;
     onResult?.call(segment.isFinal);
     if (segment.isFinal) {
@@ -120,7 +122,7 @@ class StationRealtimeCapture {
       while (_buffer.isNotEmpty) {
         final frame = _buffer.removeFirst();
         _bytes -= frame.bytes.length;
-        radioEvidence?.offer(frame.radioReceived);
+        radioEvidence?.offer(frame);
         await _provider!.sendAudioFrame(frame);
         onFrameSent?.call();
       }

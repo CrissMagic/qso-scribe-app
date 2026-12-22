@@ -9,6 +9,7 @@ class AudioFrame {
     required this.channels,
     required this.timestamp,
     this.radioReceived = false,
+    this.recordingAudioOffset,
   });
 
   final List<int> bytes;
@@ -16,6 +17,7 @@ class AudioFrame {
   final int channels;
   final DateTime timestamp;
   final bool radioReceived;
+  final Duration? recordingAudioOffset;
 }
 
 abstract interface class AudioCaptureService {

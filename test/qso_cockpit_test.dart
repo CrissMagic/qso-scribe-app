@@ -367,18 +367,21 @@ void main() {
           speaker: TranscriptSpeaker.channelReceive,
           text: 'This is K1ABC',
           isFinal: true,
+          recordingAudioOffset: Duration.zero,
         ),
         TranscriptSegment(
           id: 'station-b',
           speaker: TranscriptSpeaker.channelReceive,
           text: 'K1ABC this is N7NEW',
           isFinal: true,
+          recordingAudioOffset: Duration(seconds: 2),
         ),
         TranscriptSegment(
           id: 'overlap',
           speaker: TranscriptSpeaker.radioUncertain,
           text: 'Overlapping voices',
           isFinal: true,
+          recordingAudioOffset: Duration(seconds: 3),
         ),
         TranscriptSegment(
           id: 'local-tx',
@@ -387,6 +390,7 @@ void main() {
           isFinal: true,
           startOffset: Duration(seconds: 4),
           endOffset: Duration(seconds: 6),
+          recordingAudioOffset: Duration(seconds: 1),
         ),
       ]);
       await tester.pumpAndSettle();
@@ -395,6 +399,12 @@ void main() {
       expect(find.textContaining(l10n.radioUncertainSpeaker), findsOneWidget);
       expect(find.textContaining(l10n.radioLocalTransmit), findsOneWidget);
       expect(find.textContaining(l10n.radioTransmitNoAudio), findsOneWidget);
+      final latest = find.text('Overlapping voices');
+      expect(
+        tester.widget<Text>(latest).style,
+        Theme.of(tester.element(latest)).textTheme.appItemTitle,
+      );
+      expect(latest.hitTestable(), findsOneWidget);
       live.history(3);
       await tester.pumpAndSettle();
       expect(find.text('Stable sentence 3').hitTestable(), findsOneWidget);

@@ -1364,6 +1364,12 @@ abstract class AppLocalizations {
   /// **'Check or shorten the transcript to one contact. The app reads this text on this device.'**
   String get quickRecapTranscriptHelp;
 
+  /// No description provided for @quickRecapRadioTranscriptHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the radio transcript for reference and enter your own contact summary. The app reads your summary on this device.'**
+  String get quickRecapRadioTranscriptHelp;
+
   /// No description provided for @quickRecapInput.
   ///
   /// In en, this message translates to:

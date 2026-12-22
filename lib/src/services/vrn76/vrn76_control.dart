@@ -122,13 +122,16 @@ class Vrn76Control {
   Vrn76Tuning? tuning;
   Vrn76Battery? _battery;
   bool get hasStatus => _status != null;
+  DateTime? get directionValidUntil =>
+      _signalAt?.add(const Duration(seconds: 4));
+
   RadioDirection get direction {
     final status = _status;
-    final at = _signalAt;
+    final until = directionValidUntil;
     if (_closed ||
         status == null ||
-        at == null ||
-        _clock().difference(at) > const Duration(seconds: 4) ||
+        until == null ||
+        !_clock().isBefore(until) ||
         !status.powered ||
         status.broadcast) {
       return RadioDirection.unknown;

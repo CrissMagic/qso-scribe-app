@@ -366,7 +366,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
               draft?.id,
             )),
             segments: capturing
-                ? [
+                ? orderRadioTranscript([
                     ...segments,
                     if (ref.read(audioCaptureServiceProvider)
                         case final RecordAudioCaptureService input
@@ -374,7 +374,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                       ...input.radioEvidence.where(
                         (turn) => turn.isRadioTransmitMarker,
                       ),
-                  ]
+                  ])
                 : const [],
             title: mode == TranscriptionMode.streaming && !local
                 ? l10n.liveTranscript
@@ -1462,7 +1462,9 @@ class _CockpitArchive extends ConsumerWidget {
               ),
             if (current.transcriptSegments.isEmpty)
               Text(current.rawTranscript ?? l10n.noRawTranscript),
-            for (final segment in current.transcriptSegments)
+            for (final segment in orderRadioTranscript(
+              current.transcriptSegments,
+            ))
               if (segment.hasText || segment.isRadioTransmitMarker)
                 _CockpitSentence(
                   segment: segment,

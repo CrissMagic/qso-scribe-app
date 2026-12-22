@@ -225,7 +225,13 @@ class StationCapture extends Notifier<StationSession?> {
           next = await _journal(station, path, startedAt),
       onBoundary: (startedAt) {
         state = station;
-        _bind(next, _segmentNumber + 1);
+        _bind(
+          next.copyWith(
+            recordedAt: startedAt,
+            dateTime: QsoField(value: startedAt, reviewed: true),
+          ),
+          _segmentNumber + 1,
+        );
         ref.read(recordingSessionProvider.notifier).continueAt(startedAt);
       },
     );
@@ -525,7 +531,10 @@ class StationCapture extends Notifier<StationSession?> {
             ? RecordingStatus.queued
             : RecordingStatus.pending,
         recordingInterrupted: interrupted,
-        transcriptSegments: [...draft.transcriptSegments, ...radioEvidence],
+        transcriptSegments: orderRadioTranscript([
+          ...draft.transcriptSegments,
+          ...radioEvidence,
+        ]),
       ),
     );
     if (!saved) throw StateError('recording_changed');
@@ -583,10 +592,10 @@ class StationCapture extends Notifier<StationSession?> {
           return;
         }
         final result = _transcribedDraft(current!, live.stable).copyWith(
-          transcriptSegments: [
+          transcriptSegments: orderRadioTranscript([
             ...live.stable,
             ...current.transcriptSegments.where((turn) => !turn.hasText),
-          ],
+          ]),
           recordingStatus: backfill
               ? RecordingStatus.queued
               : RecordingStatus.pending,

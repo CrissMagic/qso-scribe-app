@@ -714,6 +714,7 @@ class TranscriptSegment {
     this.startOffset,
     this.endOffset,
     this.speechStartOffset,
+    this.recordingAudioOffset,
     this.errorMessage,
   });
 
@@ -726,6 +727,10 @@ class TranscriptSegment {
   final Duration? startOffset;
   final Duration? endOffset;
   final Duration? speechStartOffset;
+
+  /// Position in the WAV when a control event or untimed result was observed.
+  /// For a TX marker, startOffset/endOffset still measure elapsed wall time.
+  final Duration? recordingAudioOffset;
   final String? errorMessage;
 
   bool get hasText => text.trim().isNotEmpty;
@@ -752,6 +757,7 @@ class TranscriptSegment {
     Duration? startOffset,
     Duration? endOffset,
     Duration? speechStartOffset,
+    Duration? recordingAudioOffset,
     String? errorMessage,
     bool clearAudioPath = false,
     bool clearError = false,
@@ -766,6 +772,7 @@ class TranscriptSegment {
       duration: duration ?? this.duration,
       startOffset: clearTiming ? null : startOffset ?? this.startOffset,
       endOffset: clearTiming ? null : endOffset ?? this.endOffset,
+      recordingAudioOffset: recordingAudioOffset ?? this.recordingAudioOffset,
       speechStartOffset: clearTiming
           ? null
           : speechStartOffset ?? this.speechStartOffset,

@@ -138,6 +138,33 @@ void main() {
     expect(result.receivedRst.value, isEmpty);
   });
 
+  test('multiple addressed calls are ambiguous across result boundaries', () {
+    const a = 'K1OWN this is K1ABC';
+    const b = 'K1OWN this is N7NEW';
+    for (final texts in [
+      ['$a. $b.'],
+      [a, b],
+      ['$a or N7NEW.'],
+      ['$a, or N7NEW.'],
+      ['$a $b'],
+      ['$a. This is N7NEW.'],
+      [a, 'This is N7NEW.'],
+    ]) {
+      final turns = [
+        for (final text in texts)
+          _heard(text, speaker: TranscriptSpeaker.channelReceive),
+      ];
+      final result = applyVrn76Counterparty(
+        _draft,
+        turns,
+        ignoredCallsigns: {'K1OWN'},
+      );
+      expect(result.callsign.value, isEmpty, reason: '$texts');
+      expect(result.sentRst.value, isEmpty);
+      expect(result.receivedRst.value, isEmpty);
+    }
+  });
+
   test(
     'only final reception expressly addressed to this station can suggest a contact',
     () {

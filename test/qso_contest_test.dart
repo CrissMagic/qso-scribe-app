@@ -347,7 +347,10 @@ void main() {
         await root.delete(recursive: true);
       });
       final upgradedRepo = QsoRepository(upgraded);
-      expect(await (await upgraded.instance).getVersion(), 17);
+      expect(
+        await (await upgraded.instance).getVersion(),
+        AppDatabase.databaseVersion,
+      );
       final saved = (await upgradedRepo.findQso('satellite'))!;
       expect(saved.contestExchange, isNull);
       await upgradedRepo.saveQso(

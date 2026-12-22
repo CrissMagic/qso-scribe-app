@@ -53,7 +53,7 @@ void main() {
       final logs = QsoRepository(upgraded);
       final statuses = QslTrackingRepository(upgraded);
       final upgradedDb = await upgraded.instance;
-      expect(await upgradedDb.getVersion(), 17);
+      expect(await upgradedDb.getVersion(), AppDatabase.databaseVersion);
       expect(await upgradedDb.query('contest_serials'), isEmpty);
       final original = (await logs.findQso(id))!;
       expect(original.adifDetails!.stationCallsign, 'ZZ1LAB');

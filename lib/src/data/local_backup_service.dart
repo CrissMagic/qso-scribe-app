@@ -189,7 +189,7 @@ class LocalBackupService {
     }
     final manifest = utf8.encode(
       jsonEncode({
-        'version': 4,
+        'version': 5,
         'createdAt': DateTime.now().toUtc().toIso8601String(),
         'missingAudio': missing,
         'rows': rows,
@@ -258,7 +258,7 @@ class LocalBackupService {
       await source.close();
     }
     final version = manifest['version'];
-    if (version is! int || version < 1 || version > 4) {
+    if (version is! int || version < 1 || version > 5) {
       throw const FormatException('backup_version');
     }
     final time = DateTime.parse(manifest['createdAt'] as String);
@@ -309,6 +309,12 @@ class LocalBackupService {
                     'station_session_id': null,
                     'station_location': null,
                     'recorded_at': null,
+                    ...value as Map,
+                  }
+                : version < 5 && table == 'transcript_segments'
+                ? {
+                    'event_id': null,
+                    'recording_audio_offset_ms': null,
                     ...value as Map,
                   }
                 : value,
@@ -449,9 +455,11 @@ class LocalBackupService {
     for (final row in rows['transcript_segments']!) {
       final start = row['start_offset_ms'] as int?;
       final end = row['end_offset_ms'] as int?;
+      final audioOffset = row['recording_audio_offset_ms'] as int?;
       if (!logIds.contains(row['qso_id']) ||
           !TranscriptSpeaker.values.asNameMap().containsKey(row['speaker']) ||
           ![0, 1].contains(row['is_final']) ||
+          (audioOffset != null && audioOffset < 0) ||
           (start == null) != (end == null) ||
           (start != null && (start < 0 || end! < start))) {
         throw const FormatException('backup_transcript');

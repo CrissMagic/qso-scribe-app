@@ -73,6 +73,147 @@ void main() {
     expect(RecordingSegmentReview.audioWindow(untimed[1], 7500), isNull);
   });
 
+  test('radio control evidence leaves the speech cut available', () {
+    final audioTurns = turns.take(2).toList();
+    for (final marker in const [
+      TranscriptSegment(
+        speaker: TranscriptSpeaker.localTransmit,
+        text: '',
+        isFinal: true,
+        startOffset: Duration(seconds: 2),
+        endOffset: Duration(seconds: 3),
+      ),
+      TranscriptSegment(
+        speaker: TranscriptSpeaker.channelReceive,
+        text: '',
+        isFinal: true,
+      ),
+    ]) {
+      final draft = _draft('fixture.wav', audioTurns).copyWith(
+        id: 'radio-segment',
+        vrn76Audio: true,
+        transcriptSegments: [...audioTurns, marker],
+      );
+      final review = RecordingSegmentReview([draft], 7500, own);
+      expect(review.cuts, {1: 1300}, reason: marker.speaker.name);
+      final parts = review.buildSegments({1});
+      expect(
+        parts
+            .expand((part) => part.transcriptSegments)
+            .map((turn) => turn.speaker),
+        contains(marker.speaker),
+      );
+      expect(RecordingSegmentReview.audioWindow(marker, 7500), isNull);
+    }
+  });
+
+  test(
+    'radio WAV ranges, playback order and evidence survive split, backup and merge',
+    () async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      final root = await Directory.systemTemp.createTemp('qso-radio-split-');
+      addTearDown(() => root.delete(recursive: true));
+      final audio = await Directory('${root.path}/audio').create();
+      final wav = File('${audio.path}/radio.wav');
+      final bytes = [
+        ...wavHeader(dataLength: 96000, sampleRate: 16000, channels: 1),
+        ...List.filled(32000, 12),
+        ...List.filled(64000, 79),
+      ];
+      await wav.writeAsBytes(bytes);
+      final database = AppDatabase(databasePath: '${root.path}/radio.sqlite');
+      addTearDown((await database.instance).close);
+      final repository = QsoRepository(database);
+      const rx = TranscriptSpeaker.channelReceive;
+      final speech = [
+        _turn('This is K1ABC', 0).copyWith(id: 'rx-a', speaker: rx),
+        _turn('This is N7NEW', 1000).copyWith(id: 'rx-b', speaker: rx),
+        _turn(
+          'Overlapping channel',
+          2000,
+        ).copyWith(id: 'mixed', speaker: TranscriptSpeaker.radioUncertain),
+      ];
+      const tx = TranscriptSegment(
+        id: 'tx-event',
+        speaker: TranscriptSpeaker.localTransmit,
+        text: '',
+        isFinal: true,
+        startOffset: Duration(seconds: 4),
+        endOffset: Duration(seconds: 9),
+        recordingAudioOffset: Duration(seconds: 1),
+      );
+      const proof = TranscriptSegment(speaker: rx, text: '', isFinal: true);
+      final id = await repository.saveQso(
+        _draft(wav.path, speech).copyWith(
+          vrn76Audio: true,
+          transcriptSegments: [...speech, tx, proof],
+        ),
+      );
+      final saved = (await repository.findQso(id))!;
+      final split = RecordingSegmentReview([saved], 3000, own);
+      expect(split.turns.map((turn) => turn.id), [
+        'rx-a',
+        'tx-event',
+        'rx-b',
+        'mixed',
+      ]);
+      expect(split.cuts[2], 1000);
+      await repository.applyRecordingCuts(split, {2});
+      final parts = await repository.recordingParts(saved);
+      expect(parts.map((part) => part.recordingRange?.startMs), [0, 1000]);
+      expect(
+        parts.first.transcriptSegments
+            .singleWhere((turn) => turn.isRadioTransmitMarker)
+            .endOffset,
+        const Duration(seconds: 9),
+      );
+      expect(
+        parts.last.transcriptSegments.any((turn) => turn.isRadioTransmitMarker),
+        isFalse,
+      );
+      expect(
+        RecordingSegmentReview.audioWindow(
+          parts.last.transcriptSegments.first,
+          3000,
+        ),
+        (const Duration(seconds: 1), const Duration(seconds: 2)),
+      );
+      expect(parts.map((part) => part.callsign.value), everyElement(isEmpty));
+      final archive = File('${root.path}/v5.qsobak');
+      await LocalBackupService(database, () async => root).write(archive);
+      final restored = AppDatabase(
+        databasePath: '${root.path}/restored.sqlite',
+      );
+      addTearDown((await restored.instance).close);
+      final backup = LocalBackupService(restored, () async => root);
+      await backup.restore(
+        await backup.inspect(archive),
+        restoreSettings: false,
+      );
+      final reloaded = QsoRepository(restored);
+      final reloadedParts = await reloaded.recordingParts(
+        (await reloaded.findQso(id))!,
+      );
+      await reloaded.applyRecordingCuts(
+        RecordingSegmentReview(reloadedParts, 3000, own),
+        {},
+      );
+      final joined = (await reloaded.findQso(id))!;
+      expect(
+        joined.transcriptSegments
+            .where((turn) => !turn.isRadioReceptionProof)
+            .map((turn) => turn.id),
+        ['rx-a', 'tx-event', 'rx-b', 'mixed'],
+      );
+      expect(
+        joined.transcriptSegments.where((turn) => turn.isRadioReceptionProof),
+        hasLength(1),
+      );
+      expect(await File(joined.audioPath!).readAsBytes(), bytes);
+    },
+  );
+
   test('split and merge are durable, atomic, and safe to retry', () async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
@@ -233,11 +374,10 @@ void main() {
         expect(part.recordingInterrupted, isTrue);
         expect(part.recordedAt, original.recordedAt);
       }
-      expect(parts.last.receivedRst.sourceText, contains('you are 58'));
-      final history = await repo.callsignHistory(
-        parts.first.callsign.value,
-        excludeId: id,
-      );
+      expect(parts.last.receivedRst.value, isEmpty);
+      expect(parts.last.rawTranscript, contains('you are 58'));
+      expect(parts.map((part) => part.callsign.value), everyElement(isEmpty));
+      final history = await repo.callsignHistory('BV2ABC', excludeId: id);
       expect(history.single.id, historical.id);
       expect(history.single.notes?.value, '旧台备注');
       expect((await repo.findQso(id))!.notes, isNull);
@@ -312,11 +452,23 @@ void main() {
       final merge = RecordingSegmentReview(restoredParts, 7500, own);
       await restored.saveQso(
         left.copyWith(
-          callsign: left.callsign.copyWith(reviewed: true),
+          callsign: const QsoField(
+            value: 'BV2ABC',
+            reviewed: true,
+            userEdited: true,
+          ),
           band: const QsoField(value: '20m', reviewed: true),
           mode: const QsoField(value: 'USB', reviewed: true),
-          sentRst: left.sentRst.copyWith(reviewed: true),
-          receivedRst: left.receivedRst.copyWith(reviewed: true),
+          sentRst: const QsoField(
+            value: '59',
+            reviewed: true,
+            userEdited: true,
+          ),
+          receivedRst: const QsoField(
+            value: '57',
+            reviewed: true,
+            userEdited: true,
+          ),
           qth: left.qth?.copyWith(reviewed: true),
           rig: left.rig?.copyWith(reviewed: true),
           status: LogStatus.confirmed,

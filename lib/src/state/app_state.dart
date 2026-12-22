@@ -1196,7 +1196,10 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         recordingStatus: RecordingStatus.pending,
         clearRecordingStatus: succeeded || !playable,
         recordingInterrupted: draft.recordingInterrupted,
-        transcriptSegments: [...streamed.transcriptSegments, ...radioEvidence],
+        transcriptSegments: orderRadioTranscript([
+          ...streamed.transcriptSegments,
+          ...radioEvidence,
+        ]),
       );
     } else {
       await _stopStreaming();
@@ -1300,7 +1303,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     _segmentSampleRate = frame.sampleRate;
     _segmentChannels = frame.channels;
     _segmentAudio.add(frame.bytes);
-    if (_radioCapture) _radioSubtitleEvidence.offer(frame.radioReceived);
+    if (_radioCapture) _radioSubtitleEvidence.offer(frame);
     unawaited(_sendStreamingAudioFrame(frame, provider));
   }
 
@@ -1341,14 +1344,16 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
 
   void _onTranscript(TranscriptSegment incoming) {
     if (_radioCapture && !_radioSubtitleEvidence.hasPcm) return;
-    final segment = _radioCapture
-        ? incoming.copyWith(speaker: _radioSubtitleEvidence.speaker)
-        : incoming;
-    if (_radioCapture && _streamingFailure != null && !segment.isFinal) return;
-    if (segment.id != null &&
-        _finalSegments.any((saved) => saved.id == segment.id)) {
+    if (_radioCapture && _streamingFailure != null && !incoming.isFinal) return;
+    if (incoming.id != null &&
+        _finalSegments.any((saved) => saved.id == incoming.id)) {
       return;
     }
+    final segment = _radioCapture
+        ? _radioSubtitleEvidence.attribute(
+            incoming.copyWith(id: incoming.id ?? 'stream_$_segmentSeq'),
+          )
+        : incoming;
     if (segment.hasText) {
       if (_radioCapture) {
         ref
@@ -1536,7 +1541,8 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   // is approximated from PCM bytes sent since the previous final event.
   TranscriptSegment _finalizeTranscriptSegment(TranscriptSegment segment) {
     final audio = _takeSegmentAudio();
-    final id = segment.id ?? 'stream_${_segmentSeq++}';
+    final id = segment.id ?? 'stream_$_segmentSeq';
+    _segmentSeq++;
     final duration = audio.duration;
     final startOffset = duration == null ? null : _segmentTimelineOffset;
     final endOffset = duration == null

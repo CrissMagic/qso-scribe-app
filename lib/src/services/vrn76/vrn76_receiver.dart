@@ -70,19 +70,23 @@ class Vrn76Receiver {
     MethodChannel methods = const MethodChannel('qso_scribe/vrn76'),
     Stream<Object?>? events,
     bool? supported,
+    DateTime Function()? clock,
   }) : _methods = methods,
        _events = events,
+       _clock = clock ?? DateTime.now,
        supported =
            supported ??
            (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
 
   final MethodChannel _methods;
   final Stream<Object?>? _events;
+  final DateTime Function() _clock;
   final bool supported;
   final _changes = StreamController<Vrn76Status>.broadcast();
   final _pcm = StreamController<Uint8List>.broadcast(sync: true);
   final _directions = StreamController<RadioDirection>.broadcast(sync: true);
-  RadioDirection _lastDirection = RadioDirection.unknown;
+  (RadioDirection, DateTime?) _lastDirection = (RadioDirection.unknown, null);
+  Timer? _directionDeadline;
   final _interruptions = StreamController<void>.broadcast(sync: true);
   StreamSubscription<Object?>? _subscription;
   Vrn76Phase _phase = Vrn76Phase.idle;
@@ -121,6 +125,10 @@ class Vrn76Receiver {
       connected && _controlStage != Vrn76ControlStage.failed
       ? _control?.direction ?? RadioDirection.unknown
       : RadioDirection.unknown;
+  DateTime? get directionValidUntil =>
+      connected && _controlStage != Vrn76ControlStage.failed
+      ? _control?.directionValidUntil
+      : null;
   Stream<void> get interruptions => _interruptions.stream;
   bool get isRadio => _selected;
   bool get connected =>
@@ -460,6 +468,7 @@ class Vrn76Receiver {
     bool current() =>
         session == _session && attempt == _controlAttempt && !_disposed;
     final control = _control = Vrn76Control(
+      clock: _clock,
       query: (operation, channel) => _methods.invokeMethod<void>('query', {
         'session': session,
         'attempt': attempt,
@@ -584,8 +593,13 @@ class Vrn76Receiver {
   void _publish() {
     if (_disposed) return;
     final latest = direction;
-    if (_lastDirection != latest) {
-      _lastDirection = latest;
+    final until = latest == RadioDirection.unknown ? null : directionValidUntil;
+    if (_lastDirection != (latest, until)) {
+      _lastDirection = (latest, until);
+      _directionDeadline?.cancel();
+      if (until != null) {
+        _directionDeadline = Timer(until.difference(_clock()), _publish);
+      }
       _directions.add(latest);
     }
     _changes.add(status);
@@ -594,6 +608,7 @@ class Vrn76Receiver {
   void dispose() {
     _disposed = true;
     _controlRetry?.cancel();
+    _directionDeadline?.cancel();
     _silence?.cancel();
     _control?.close();
     _completeConnection(false);

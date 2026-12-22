@@ -9,7 +9,9 @@ class QsoTranscriptEvidence {
   QsoTranscriptEvidence(
     List<TranscriptSegment> turns, {
     String ownCallsign = '',
+    bool radioAudio = false,
   }) {
+    if (radioAudio) return;
     String? current;
     var closed = false;
     for (final (index, turn) in turns.indexed) {

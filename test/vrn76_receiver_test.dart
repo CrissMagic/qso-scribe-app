@@ -14,6 +14,7 @@ import 'package:qso_scribe_app/src/domain/service_contracts.dart';
 import 'package:qso_scribe_app/src/services/local_speech_service.dart';
 import 'package:qso_scribe_app/src/services/qwen_realtime_speech_provider.dart';
 import 'package:qso_scribe_app/src/services/record_audio_capture_service.dart';
+import 'package:qso_scribe_app/src/services/vrn76/radio_recording_evidence.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_audio.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/services/wav_audio.dart';
@@ -34,6 +35,104 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+
+  test(
+    'TX status expires across refresh, actual file swap and stop without PCM',
+    () async {
+      final base = DateTime.utc(2026);
+      var now = base;
+      final events = StreamController<Object?>.broadcast(sync: true);
+      addTearDown(events.close);
+      var session = 0;
+      void event(String lane, String kind, [Uint8List? bytes]) => events.add({
+        'session': session,
+        'lane': lane,
+        'event': kind,
+        'attempt': 1,
+        'bytes': ?bytes,
+      });
+      messenger.setMockMethodCallHandler(_radio, (call) async {
+        if (call.method == 'decodeName') return 'Fixture';
+        if (call.method == 'connect') {
+          session = (call.arguments as Map)['session'] as int;
+          event('audio', 'connected');
+          event('control', 'connecting');
+          event('control', 'connected');
+        } else if (call.method == 'query') {
+          final operation = (call.arguments as Map)['operation'];
+          if (vrn76QuietReplies[operation] case final wire?) {
+            await Future<void>.value();
+            final reply = operation == 'status'
+                ? wire.replaceFirst('00 80 30', '00 c0 30')
+                : wire;
+            event('control', 'bytes', vrn76Wire(reply));
+          }
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_radio, null));
+      final receiver = Vrn76Receiver(
+        methods: _radio,
+        events: events.stream,
+        supported: true,
+        clock: () => now,
+      );
+      addTearDown(receiver.dispose);
+      final ready = receiver.directions.firstWhere(
+        (direction) => direction == RadioDirection.transmit,
+      );
+      expect(await receiver.connect(0), isTrue);
+      await ready.timeout(const Duration(seconds: 3));
+      expect(receiver.direction, RadioDirection.transmit);
+      final directory = await Directory.systemTemp.createTemp(
+        'qso-radio-expiry-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final capture = RecordAudioCaptureService(
+        radio: receiver,
+        clock: () => now,
+        applicationDirectory: () async => directory,
+      );
+      addTearDown(capture.dispose);
+      await capture.startCapture();
+      final frames = <AudioFrame>[];
+      final subscription = capture.frames.listen(frames.add);
+      addTearDown(subscription.cancel);
+      void reportTx() => event(
+        'control',
+        'bytes',
+        vrn76Wire('ff 01 00 05 00 02 00 09 01 c0 30 00 44'),
+      );
+      now = base.add(const Duration(seconds: 2));
+      reportTx();
+      now = base.add(const Duration(seconds: 7));
+      expect(receiver.direction, RadioDirection.unknown);
+      reportTx();
+      now = base.add(const Duration(seconds: 10));
+      DateTime? switched;
+      final cut = await capture.rotate((_, _) async {
+        now = base.add(const Duration(seconds: 12));
+      }, onBoundary: (value) => switched = value);
+      expect(switched, now);
+      expect(cut.startedAt, now);
+      expect(cut.playable, isFalse);
+      expect(
+        cut.radioEvidence.map(
+          (turn) => (turn.startOffset!.inSeconds, turn.endOffset!.inSeconds),
+        ),
+        [(0, 6), (7, 11)],
+      );
+      reportTx();
+      now = base.add(const Duration(seconds: 18));
+      expect(await capture.stop(), isNull);
+      expect(
+        capture.radioEvidence.single.endOffset,
+        const Duration(seconds: 4),
+      );
+      expect(capture.radioEvidence.single.startOffset, Duration.zero);
+      expect(frames, isEmpty);
+    },
+  );
 
   test(
     'radio speech reaches loopback realtime only for a requested and authorized recording',

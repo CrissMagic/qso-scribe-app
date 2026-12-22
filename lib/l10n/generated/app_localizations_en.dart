@@ -753,6 +753,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check or shorten the transcript to one contact. The app reads this text on this device.';
 
   @override
+  String get quickRecapRadioTranscriptHelp =>
+      'Use the radio transcript for reference and enter your own contact summary. The app reads your summary on this device.';
+
+  @override
   String get quickRecapInput => 'Contact recap';
 
   @override

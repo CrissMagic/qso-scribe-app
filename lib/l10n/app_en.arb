@@ -370,6 +370,7 @@
   "quickRecapFromTranscript": "Use transcript for recap",
   "quickRecapHelp": "Enter a contact in one sentence. The app reads it on this device. The time defaults to now and can be changed in review.",
   "quickRecapTranscriptHelp": "Check or shorten the transcript to one contact. The app reads this text on this device.",
+  "quickRecapRadioTranscriptHelp": "Use the radio transcript for reference and enter your own contact summary. The app reads your summary on this device.",
   "quickRecapInput": "Contact recap",
   "quickRecapExample": "Example: Worked BG4ABC, 14.270 MHz, USB, sent 59, received 57.",
   "quickRecapNoContact": "No clear contact found. Add the other station’s call sign or specify the frequency and a sent or received report.",

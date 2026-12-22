@@ -210,6 +210,7 @@
   "quickRecapFromTranscript": "用转写补记",
   "quickRecapHelp": "输入一句通联摘要，由本机提取字段。通联时间默认为当前时间，可在复核时修改。",
   "quickRecapTranscriptHelp": "核对转写文字，可编辑为单条通联摘要。本机提取字段。",
+  "quickRecapRadioTranscriptHelp": "电台转写供查阅。请填写你自己的通联摘要，应用会在本机提取字段。",
   "quickRecapInput": "通联摘要",
   "quickRecapExample": "例如：刚才和 BG4ABC，14.270 MHz，USB，我给五九，收五七。",
   "quickRecapNoContact": "未识别到明确的通联。请补上对方呼号，或写明频率和一项发送或接收报告。",

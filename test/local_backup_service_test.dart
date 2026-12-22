@@ -235,46 +235,86 @@ void main() {
     },
   );
 
-  for (final version in [1, 3]) {
-    test('opens a version $version backup without contest serials', () async {
-      await source.saveQso(
-        qso('legacy', 'K1LEG').copyWith(audioPath: audio.path),
-      );
-      await export.write(archive);
-      final bytes = await archive.readAsBytes();
-      final length = ByteData.sublistView(bytes, 8, 12).getUint32(0);
-      final manifest =
-          jsonDecode(utf8.decode(bytes.sublist(44, 44 + length))) as Map;
-      final rows = manifest['rows'] as Map;
-      rows.remove('contest_serials');
-      if (version == 1) {
-        rows.remove('station_sessions');
-        rows.remove('qsl_tracking');
-        final row = (rows['qso_logs'] as List).single as Map;
-        row.remove('station_session_id');
-        row.remove('station_location');
-        row.remove('recorded_at');
-      }
-      manifest['version'] = version;
-      final legacy = utf8.encode(jsonEncode(manifest));
-      final legacyLength = ByteData(4)..setUint32(0, legacy.length);
-      await archive.writeAsBytes([
-        ...bytes.sublist(0, 8),
-        ...legacyLength.buffer.asUint8List(),
-        ...sha256.convert(legacy).bytes,
-        ...legacy,
-        ...bytes.sublist(44 + length),
-      ]);
-      final preview = await restore.inspect(archive);
-      expect((await restore.restore(preview, restoreSettings: true)).added, 1);
-      final saved = (await destination.findQso('legacy'))!;
-      expect(saved.stationSessionId, isNull);
-      expect(saved.callsign.value, 'K1LEG');
-      expect(
-        await File(saved.audioPath!).readAsBytes(),
-        await audio.readAsBytes(),
-      );
-    });
+  for (final version in [1, 3, 4]) {
+    test(
+      'opens a version $version backup without the v5 timeline columns',
+      () async {
+        await source.saveQso(
+          qso('legacy', 'K1LEG').copyWith(
+            audioPath: audio.path,
+            transcriptSegments: const [
+              TranscriptSegment(
+                speaker: TranscriptSpeaker.other,
+                text: 'Legacy voice',
+                isFinal: true,
+              ),
+              TranscriptSegment(
+                speaker: TranscriptSpeaker.channelReceive,
+                text: 'Received',
+                isFinal: true,
+              ),
+              TranscriptSegment(
+                speaker: TranscriptSpeaker.localTransmit,
+                text: '',
+                isFinal: true,
+              ),
+              TranscriptSegment(
+                speaker: TranscriptSpeaker.radioUncertain,
+                text: 'Uncertain',
+                isFinal: true,
+              ),
+            ],
+          ),
+        );
+        await export.write(archive);
+        final bytes = await archive.readAsBytes();
+        final length = ByteData.sublistView(bytes, 8, 12).getUint32(0);
+        final manifest =
+            jsonDecode(utf8.decode(bytes.sublist(44, 44 + length))) as Map;
+        final rows = manifest['rows'] as Map;
+        if (version < 4) rows.remove('contest_serials');
+        for (final row in (rows['transcript_segments'] as List).cast<Map>()) {
+          row.remove('event_id');
+          row.remove('recording_audio_offset_ms');
+        }
+        if (version == 1) {
+          rows.remove('station_sessions');
+          rows.remove('qsl_tracking');
+          final row = (rows['qso_logs'] as List).single as Map;
+          row.remove('station_session_id');
+          row.remove('station_location');
+          row.remove('recorded_at');
+        }
+        manifest['version'] = version;
+        final legacy = utf8.encode(jsonEncode(manifest));
+        final legacyLength = ByteData(4)..setUint32(0, legacy.length);
+        await archive.writeAsBytes([
+          ...bytes.sublist(0, 8),
+          ...legacyLength.buffer.asUint8List(),
+          ...sha256.convert(legacy).bytes,
+          ...legacy,
+          ...bytes.sublist(44 + length),
+        ]);
+        final preview = await restore.inspect(archive);
+        expect(
+          (await restore.restore(preview, restoreSettings: true)).added,
+          1,
+        );
+        final saved = (await destination.findQso('legacy'))!;
+        expect(saved.stationSessionId, isNull);
+        expect(saved.callsign.value, 'K1LEG');
+        expect(saved.transcriptSegments.map((turn) => turn.speaker), [
+          TranscriptSpeaker.other,
+          TranscriptSpeaker.channelReceive,
+          TranscriptSpeaker.localTransmit,
+          TranscriptSpeaker.radioUncertain,
+        ]);
+        expect(
+          await File(saved.audioPath!).readAsBytes(),
+          await audio.readAsBytes(),
+        );
+      },
+    );
   }
 
   test(

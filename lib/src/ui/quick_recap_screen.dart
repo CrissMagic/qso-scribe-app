@@ -26,8 +26,15 @@ class _QuickRecapScreen extends ConsumerStatefulWidget {
 }
 
 class _QuickRecapScreenState extends ConsumerState<_QuickRecapScreen> {
+  bool get _radioTranscript =>
+      widget.existingDraft?.vrn76Audio == true ||
+      widget.existingDraft?.transcriptSegments.any(
+            (turn) => turn.isRadioLane,
+          ) ==
+          true;
+
   late final _text = TextEditingController(
-    text: widget.existingDraft?.rawTranscript,
+    text: _radioTranscript ? null : widget.existingDraft?.rawTranscript,
   );
   late final DateTime _defaultTime;
   bool _noContact = false;
@@ -83,7 +90,9 @@ class _QuickRecapScreenState extends ConsumerState<_QuickRecapScreen> {
           padding: const EdgeInsets.all(AppLayout.gutter),
           children: [
             Text(
-              fromTranscript
+              _radioTranscript
+                  ? l10n.quickRecapRadioTranscriptHelp
+                  : fromTranscript
                   ? l10n.quickRecapTranscriptHelp
                   : l10n.quickRecapHelp,
             ),
@@ -102,6 +111,10 @@ class _QuickRecapScreenState extends ConsumerState<_QuickRecapScreen> {
               onChanged: (_) => setState(() => _noContact = false),
             ),
             if (!fromTranscript) Text(l10n.quickRecapExample),
+            if (_radioTranscript) ...[
+              Text(l10n.rawTranscript),
+              Text(widget.existingDraft!.rawTranscript ?? ''),
+            ],
             if (_noContact)
               Semantics(
                 liveRegion: true,
