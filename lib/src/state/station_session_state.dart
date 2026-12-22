@@ -136,6 +136,7 @@ class StationCapture extends Notifier<StationSession?> {
   bool _realtime = false;
   bool _localAsr = false;
   bool _radioCapture = false;
+  String? _radioWarning;
   String? _liveSessionId;
   bool _busy = false;
   bool _interrupted = false;
@@ -165,14 +166,23 @@ class StationCapture extends Notifier<StationSession?> {
         final radio = ref.read(vrn76ReceiverProvider);
         _radioCapture = radio.isRadio;
         _localAsr =
+            station.parameters.contest == null &&
             (await ref.read(appSettingsProvider.future)).transcriptionMode ==
-            TranscriptionMode.localAfterQso;
+                TranscriptionMode.localAfterQso;
         state = station;
+        final requested = realtime ?? usesRealtime(station.id);
         _realtime =
-            (realtime ?? usesRealtime(station.id)) &&
+            requested &&
             station.allowCloud &&
             !_localAsr &&
             (!_radioCapture || (radio.connected && radio.allowRealtime));
+        _radioWarning = requested && !_realtime
+            ? !station.allowCloud
+                  ? 'vrn76_station_cloud_disabled'
+                  : _localAsr
+                  ? 'vrn76_local_mode_selected'
+                  : 'vrn76_realtime_permission_needed'
+            : null;
         _liveSessionId = station.id;
         if (_realtime) {
           _frames = ref
@@ -181,7 +191,9 @@ class StationCapture extends Notifier<StationSession?> {
               .listen((frame) => _live?.offer(frame));
         }
         await recorder.start(
-          _realtime
+          station.parameters.contest != null
+              ? TranscriptionMode.recordOnly
+              : _realtime
               ? TranscriptionMode.streaming
               : _localAsr || _radioCapture
               ? TranscriptionMode.localAfterQso
@@ -261,6 +273,31 @@ class StationCapture extends Notifier<StationSession?> {
     return applied;
   }
 
+  Future<void> updateContestExchange(QsoDraft edited) async {
+    var saved = false;
+    await _run(() async {
+      final current = _current;
+      final repository = ref.read(qsoRepositoryProvider);
+      if (current == null ||
+          current.id != edited.id ||
+          current.contestExchange == null) {
+        return;
+      }
+      saved = await repository.replaceRecording(current, edited);
+      if (!saved) return;
+      final refreshed = (await repository.findQso(current.id!))!;
+      _current = refreshed;
+      final live = ref.read(stationLiveProvider);
+      if (live != null) {
+        ref.read(stationLiveProvider.notifier).publish((
+          segmentNumber: live.segmentNumber,
+          capture: live.capture.copyWith(currentDraft: refreshed),
+        ));
+      }
+    });
+    if (!saved) throw StateError('recording_changed');
+  }
+
   void _bind(QsoDraft draft, int number) {
     _current = draft;
     _segmentNumber = number;
@@ -268,13 +305,35 @@ class StationCapture extends Notifier<StationSession?> {
     void publish(QsoCaptureState capture) =>
         publisher.publish((segmentNumber: number, capture: capture));
     if (!_realtime) {
-      publish(QsoCaptureState(currentDraft: draft));
+      publish(
+        QsoCaptureState(
+          currentDraft: draft,
+          recognitionStatus: _radioCapture ? LiveRecognitionStatus.local : null,
+          warningMessage: _radioWarning,
+        ),
+      );
       return;
     }
     final repository = ref.read(qsoRepositoryProvider);
     late final StationRealtimeCapture live;
+    final radio = _radioCapture ? ref.read(vrn76ReceiverProvider) : null;
+    String? liveWarning;
     live = StationRealtimeCapture(
-      resolve: ref.read(streamingSpeechResolverProvider),
+      resolve: () async {
+        if (radio != null && (!radio.connected || !radio.allowRealtime)) {
+          liveWarning = 'vrn76_realtime_permission_needed';
+          return null;
+        }
+        final provider = await ref.read(streamingSpeechResolverProvider)();
+        if (provider == null) {
+          liveWarning = 'streaming_not_configured';
+        }
+        return provider;
+      },
+      onFrameSent: radio?.countAsrFrame,
+      onResult: radio == null
+          ? null
+          : (isFinal) => radio.countAsrResult(isFinal: isFinal),
       onChange: () {
         if (!ref.mounted || !identical(_live, live)) return;
         publish(
@@ -282,6 +341,9 @@ class StationCapture extends Notifier<StationSession?> {
             currentDraft: _transcribedDraft(_current!, live.stable),
             transcriptSegments: live.visible,
             recognitionStatus: live.status,
+            warningMessage: live.status == LiveRecognitionStatus.unavailable
+                ? liveWarning ?? 'streaming_connection_failed'
+                : null,
           ),
         );
       },
@@ -447,6 +509,19 @@ class StationCapture extends Notifier<StationSession?> {
       );
     } else if (continuedOnline) {
       _drainQueue();
+    } else if (_localAsr && playable && !interrupted) {
+      unawaited(
+        ref
+            .read(qsoLogProvider.notifier)
+            .transcribeSavedRecordingOnDevice(before.id!)
+            .whenComplete(() {
+              if (ref.mounted) {
+                ref.invalidate(
+                  stationRecordsProvider(before.stationSessionId!),
+                );
+              }
+            }),
+      );
     }
   }
 
@@ -474,7 +549,13 @@ class StationCapture extends Notifier<StationSession?> {
           clearRecordingStatus:
               !backfill && live.stable.any((segment) => segment.hasText),
         );
-        if (await repository.replaceRecording(current, result)) return;
+        if (await repository.replaceRecording(current, result)) {
+          if (ref.mounted) {
+            ref.invalidate(stationRecordsProvider(current.stationSessionId!));
+            unawaited(ref.read(qsoLogProvider.notifier).refresh());
+          }
+          return;
+        }
       }
     } finally {
       if (ref.mounted && backfill) _drainQueue();

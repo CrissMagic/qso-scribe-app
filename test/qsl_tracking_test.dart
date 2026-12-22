@@ -45,6 +45,7 @@ void main() {
       };
       await v15.insert('logbook_uploads', {...originalUpload, 'qso_id': id});
       await v15.execute('DROP TABLE qsl_tracking');
+      await v15.execute('DROP TABLE contest_serials');
       await v15.setVersion(15);
       await v15.close();
 
@@ -52,7 +53,8 @@ void main() {
       final logs = QsoRepository(upgraded);
       final statuses = QslTrackingRepository(upgraded);
       final upgradedDb = await upgraded.instance;
-      expect(await upgradedDb.getVersion(), 16);
+      expect(await upgradedDb.getVersion(), 17);
+      expect(await upgradedDb.query('contest_serials'), isEmpty);
       final original = (await logs.findQso(id))!;
       expect(original.adifDetails!.stationCallsign, 'ZZ1LAB');
       final row = (await upgradedDb.query('qso_logs')).single;

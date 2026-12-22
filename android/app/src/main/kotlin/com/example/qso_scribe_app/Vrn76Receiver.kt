@@ -38,6 +38,7 @@ internal class Vrn76Receiver(
     private var nextDeviceId = 0
     private var audio: Lane? = null
     private var control: Lane? = null
+    private var controlTarget: Lane? = null
     private var player: AudioTrack? = null
 
     init {
@@ -46,17 +47,25 @@ internal class Vrn76Receiver(
             try {
                 when (call.method) {
                     "paired" -> listPaired(result)
+                    "inspect" -> result.success(inspect(call.argument<Int>("device")))
                     "connect" -> connect(call.argument<Int>("device"), call.argument<Int>("session"), result)
                     "disconnect" -> {
                         disconnect()
                         result.success(null)
                     }
+                    "retryControl" -> retryControl(
+                        call.argument<Int>("session"), call.argument<Int>("attempt"), result,
+                    )
                     "closeControl" -> {
-                        control?.let { end(it, "control_timeout") }
+                        control?.takeIf {
+                            it.session == call.argument<Int>("session") &&
+                                it.attempt == call.argument<Int>("attempt")
+                        }?.let { end(it, "control_closed") }
                         result.success(null)
                     }
                     "query" -> query(
                         call.argument<Int>("session"),
+                        call.argument<Int>("attempt"),
                         call.argument<String>("operation"),
                         call.argument<Int>("channel"),
                         result,
@@ -99,6 +108,28 @@ internal class Vrn76Receiver(
     private fun hasPermission() = Build.VERSION.SDK_INT < 31 ||
         ActivityCompat.checkSelfPermission(activity, Manifest.permission.BLUETOOTH_CONNECT) ==
         PackageManager.PERMISSION_GRANTED
+
+    @Suppress("DEPRECATION")
+    private fun inspect(deviceId: Int?): Map<String, Any?> {
+        val bluetooth = adapter
+        val allowed = hasPermission()
+        val enabled = if (allowed) bluetooth?.isEnabled else null
+        val version = activity.packageManager.getPackageInfo(activity.packageName, 0)
+        return mapOf(
+            "appVersion" to version.versionName,
+            "appBuild" to if (Build.VERSION.SDK_INT >= 28) version.longVersionCode else version.versionCode,
+            "androidVersion" to Build.VERSION.RELEASE,
+            "androidSdk" to Build.VERSION.SDK_INT,
+            "permission" to allowed,
+            "hasBluetooth" to (bluetooth != null),
+            "enabled" to enabled,
+            "pairedCount" to if (enabled == true) bluetooth?.bondedDevices
+                ?.count { it.type != BluetoothDevice.DEVICE_TYPE_LE } else null,
+            "selectedPaired" to if (enabled == true && deviceId != null) {
+                paired[deviceId]?.bondState == BluetoothDevice.BOND_BONDED
+            } else null,
+        )
+    }
 
     private fun listPaired(result: MethodChannel.Result) {
         if (adapter == null) {
@@ -151,8 +182,12 @@ internal class Vrn76Receiver(
                 disconnect()
                 val audioLane = Lane(session, "audio", device, AUDIO)
                 audio = audioLane
-                control = Lane(session, "control", device, SPP)
-                audioLane.start()
+                val controlLane = Lane(session, "control", device, SPP)
+                controlTarget = controlLane
+                control = controlLane
+                // Resolve SPP first, as in HTCommander. Start AOC once SPP's
+                // socket attempt resolves, regardless of its result.
+                controlLane.start()
                 result.success(null)
             }
         }
@@ -160,21 +195,52 @@ internal class Vrn76Receiver(
 
     // The platform bridge cannot send raw RFCOMM bytes. Only these fixed GAIA
     // reads and the link-scoped status subscription have an output path.
-    private fun query(session: Int?, operation: String?, channel: Int?, result: MethodChannel.Result) {
+    private fun retryControl(session: Int?, attempt: Int?, result: MethodChannel.Result) {
+        val target = controlTarget
+        when {
+            !hasPermission() -> result.error("permission_denied", null, null)
+            adapter?.isEnabled != true -> result.error("bluetooth_off", null, null)
+            target == null || target.session != session || attempt == null ||
+                attempt <= target.attempt || !target.bonded ->
+                result.error("control_unavailable", null, null)
+            else -> {
+                control?.close()
+                val next = target.controlRetry(attempt)
+                controlTarget = next
+                control = next
+                // Serialize socket opening with any initial audio attempt.
+                if (audio?.opening != true) next.start()
+                result.success(null)
+            }
+        }
+    }
+
+    private fun query(session: Int?, attempt: Int?, operation: String?, channel: Int?, result: MethodChannel.Result) {
+        if (!hasPermission()) {
+            result.error("permission_denied", null, null)
+            return
+        }
         val lane = control
         val request = when (operation) {
             "info" -> frame(4, 3)
             "batteryPercent" -> frame(5, 0, 4)
             "batteryLevel" -> frame(5, 0, 1)
-            "subscribe" -> frame(6, 1, 5, 6, 14)
+            "subscribe" -> channel?.takeIf { it in listOf(1, 5, 6, 14) }?.let { frame(6, it) }
             "settings" -> frame(10)
             "channel" -> channel?.takeIf { it in 0..253 }?.let { frame(13, it) }
             "status" -> frame(20)
             "vfo" -> frame(36)
             else -> null
         }
-        if (lane == null || lane.session != session || request == null || !lane.connected) {
+        if (lane == null || lane.session != session || lane.attempt != attempt ||
+            request == null || !lane.connected
+        ) {
             result.error("control_unavailable", null, null)
+            return
+        }
+        if (!lane.bonded) {
+            end(lane, "device_not_paired")
+            result.error("device_not_paired", null, null)
             return
         }
         workers.execute {
@@ -185,6 +251,11 @@ internal class Vrn76Receiver(
                 main.post {
                     end(lane, "control_lost")
                     result.error("control_lost", null, null)
+                }
+            } catch (_: SecurityException) {
+                main.post {
+                    end(lane, "permission_denied")
+                    result.error("permission_denied", null, null)
                 }
             }
         }
@@ -199,6 +270,7 @@ internal class Vrn76Receiver(
         control?.close()
         audio = null
         control = null
+        controlTarget = null
         setListening(false)
     }
 
@@ -243,7 +315,9 @@ internal class Vrn76Receiver(
 
     private fun publish(lane: Lane, event: String, extra: Map<String, Any> = emptyMap()) {
         if (isCurrent(lane)) {
-            sink?.success(mapOf("session" to lane.session, "lane" to lane.name, "event" to event) + extra)
+            sink?.success(mapOf(
+                "session" to lane.session, "lane" to lane.name, "attempt" to lane.attempt, "event" to event,
+            ) + extra)
         }
     }
 
@@ -253,16 +327,16 @@ internal class Vrn76Receiver(
         if (lane === audio) {
             setListening(false)
             audio = null
-            // A discovery/occupancy failure on either lane can be independent.
-            startControl()
+            startIfPending(control)
         } else {
             control = null
+            startIfPending(audio)
         }
         lane.close()
     }
 
-    private fun startControl() {
-        control?.let { if (!it.started) it.start() }
+    private fun startIfPending(lane: Lane?) {
+        if (lane != null && !lane.started) lane.start()
     }
 
     private inner class Lane(
@@ -270,6 +344,7 @@ internal class Vrn76Receiver(
         val name: String,
         private val device: BluetoothDevice,
         private val uuid: UUID,
+        val attempt: Int = 1,
     ) {
         private val lock = Any()
         private val deliverySlots = Semaphore(32)
@@ -279,7 +354,11 @@ internal class Vrn76Receiver(
             private set
         @Volatile var connected = false
             private set
+        val opening get() = started && !connected
+        val bonded get() = device.bondState == BluetoothDevice.BOND_BONDED
         private val deadline = Runnable { end(this, "sdp_timeout") }
+
+        fun controlRetry(attempt: Int) = Lane(session, name, device, uuid, attempt)
 
         fun start() {
             started = true
@@ -294,6 +373,10 @@ internal class Vrn76Receiver(
                 // Only the selected, still-bonded device is eligible above.
                 val link = synchronized(lock) {
                     if (closed) return
+                    if (!bonded) {
+                        main.post { end(this, "device_not_paired") }
+                        return
+                    }
                     device.createInsecureRfcommSocketToServiceRecord(uuid).also { socket = it }
                 }
                 link.connect()
@@ -302,7 +385,7 @@ internal class Vrn76Receiver(
                     main.removeCallbacks(deadline)
                     if (isCurrent(this)) {
                         publish(this, "connected")
-                        if (this === audio) startControl()
+                        startIfPending(if (this === audio) control else audio)
                     }
                 }
                 val input = link.inputStream

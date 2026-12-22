@@ -21,6 +21,13 @@ QrzUploadBlock? qrzFieldBlock(QsoDraft qso) {
     return QrzUploadBlock.needsConfirmation;
   }
   if (!qso.hasRequiredFields) return QrzUploadBlock.missingFields;
+  if (qso.satellite case final satellite?) {
+    if (satellite.name.isEmpty ||
+        qso.mode.value.isEmpty ||
+        (qso.band.value.isEmpty && qso.frequency.value.isEmpty)) {
+      return QrzUploadBlock.missingFields;
+    }
+  }
   if (qso.hasUnreviewedFields) return QrzUploadBlock.unreviewedFields;
   if (qso.manualEntry && !isValidManualCallsign(qso.callsign.value)) {
     return QrzUploadBlock.invalidCallsign;

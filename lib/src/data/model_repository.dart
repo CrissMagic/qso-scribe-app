@@ -21,8 +21,11 @@ ORDER BY p.name ASC, m.name ASC
     return rows.map(_decodeModel).toList();
   }
 
-  Future<List<AiModelOption>> listModelsForProvider(String providerId) async {
-    final db = await _database.instance;
+  Future<List<AiModelOption>> listModelsForProvider(
+    String providerId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _database.instance;
     final rows = await db.rawQuery(
       '''
 SELECT m.id, m.provider_id, m.name, m.capabilities, m.enabled, p.name AS provider_name
@@ -40,8 +43,9 @@ ORDER BY m.name ASC
     required String providerId,
     required String name,
     required Set<ModelCapability> capabilities,
+    DatabaseExecutor? executor,
   }) async {
-    final db = await _database.instance;
+    final db = executor ?? await _database.instance;
     final now = DateTime.now().toUtc().toIso8601String();
     final id = '$providerId:${name.trim()}';
     await db.insert('ai_model_options', {
@@ -59,8 +63,8 @@ ORDER BY m.name ASC
     required String providerId,
     required Iterable<({String name, Set<ModelCapability> capabilities})>
     models,
+    DatabaseExecutor? executor,
   }) async {
-    final db = await _database.instance;
     final now = DateTime.now().toUtc().toIso8601String();
     final normalized = [
       for (final model in models)
@@ -72,7 +76,7 @@ ORDER BY m.name ASC
           ),
     ];
 
-    await db.transaction((txn) async {
+    Future<void> replace(DatabaseExecutor txn) async {
       if (normalized.isEmpty) {
         await txn.delete(
           'model_assignments',
@@ -113,7 +117,13 @@ ORDER BY m.name ASC
           'updated_at': now,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
-    });
+    }
+
+    if (executor != null) {
+      await replace(executor);
+    } else {
+      await (await _database.instance).transaction(replace);
+    }
   }
 
   AiModelOption _decodeModel(Map<String, Object?> row) {

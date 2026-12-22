@@ -38,13 +38,13 @@ class StationSessionRepository {
       id: newLocalId('station'),
       startedAt: time,
       parameters: parameters,
-      allowCloud: allowCloud,
+      allowCloud: allowCloud && parameters.contest == null,
     );
     await db.insert('station_sessions', {
       'id': session.id,
       'started_at': time.toIso8601String(),
       'parameters': jsonEncode(parameters),
-      'allow_cloud': allowCloud ? 1 : 0,
+      'allow_cloud': session.allowCloud ? 1 : 0,
     });
     return session;
   }

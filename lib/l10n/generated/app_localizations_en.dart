@@ -392,7 +392,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vrn76LiveHelp =>
-      'When enabled, starting recording can send received audio to your configured real-time provider.';
+      'Starting a recording in real-time mode sends received audio to the configured provider. Authorize each connection separately.';
+
+  @override
+  String get vrn76RealtimeBeforeConnect =>
+      'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.';
+
+  @override
+  String get vrn76RealtimePermissionNeeded =>
+      'Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.';
+
+  @override
+  String get vrn76RealtimeModelNeeded =>
+      'A real-time model or its credentials are missing. Finish setup in AI models.';
+
+  @override
+  String get vrn76RealtimeFailed =>
+      'Real-time transcription stopped. Audio is still saved locally. Retry before the next recording.';
+
+  @override
+  String get vrn76SetRealtimeModel => 'Set up real-time transcription';
+
+  @override
+  String get vrn76StationCloudDisabled =>
+      'This station session is local. To transcribe in real time, allow cloud processing when starting a new session.';
+
+  @override
+  String get vrn76LocalModeSelected =>
+      'On-device transcription runs after recording. Change the processing mode before the next segment.';
+
+  @override
+  String get vrn76DiagAsr => 'Real-time transcription';
+
+  @override
+  String get vrn76DiagAsrConfigured => 'Real-time transcription setup';
+
+  @override
+  String get vrn76DiagAsrAuthorized => 'Authorized for this connection';
+
+  @override
+  String get vrn76DiagAsrFrames => 'PCM batches passed to the live service';
+
+  @override
+  String get vrn76DiagAsrResults => 'Partial / final subtitle events';
 
   @override
   String get vrn76CaptureLocal => 'Record locally · transcribe after recording';
@@ -524,13 +566,140 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vrn76Updated => 'Last tuning update';
 
   @override
-  String get vrn76NoReading => 'Unavailable';
+  String get vrn76NoReading => '—';
 
   @override
-  String get vrn76ControlWaiting => 'Waiting for tuning data';
+  String get vrn76ControlWaiting => 'Reading radio…';
 
   @override
-  String get vrn76ControlUnavailable => 'Radio readings unavailable';
+  String get vrn76ControlUnavailable => 'Radio readings disconnected.';
+
+  @override
+  String get vrn76ControlPartial =>
+      'Some readings are missing. Retry in the Bluetooth panel.';
+
+  @override
+  String get vrn76ControlFailed =>
+      'Radio readings could not connect. If HT is connected, disconnect it and retry.';
+
+  @override
+  String get vrn76ControlUnrecognized =>
+      'Radio not recognized. Check the paired device in the Bluetooth panel.';
+
+  @override
+  String get vrn76ControlReady => 'Radio readings connected';
+
+  @override
+  String get vrn76RetryControl => 'Retry readings';
+
+  @override
+  String get vrn76DiagnosticTitle => 'Bluetooth connection diagnostics';
+
+  @override
+  String get vrn76DiagRefresh => 'Refresh checks';
+
+  @override
+  String get vrn76DiagSystem => 'System Bluetooth';
+
+  @override
+  String get vrn76DiagPermission => 'Nearby devices permission';
+
+  @override
+  String get vrn76DiagBluetooth => 'Bluetooth adapter';
+
+  @override
+  String get vrn76DiagAllowed => 'Allowed';
+
+  @override
+  String get vrn76DiagDenied => 'Denied';
+
+  @override
+  String get vrn76DiagOn => 'On';
+
+  @override
+  String get vrn76DiagOff => 'Off';
+
+  @override
+  String get vrn76DiagUnknown => 'Unknown';
+
+  @override
+  String get vrn76DiagNotConnected => 'Disconnected';
+
+  @override
+  String vrn76DiagPaired(int count) {
+    return '$count paired';
+  }
+
+  @override
+  String get vrn76DiagSelectedPaired => 'Selected device is still paired';
+
+  @override
+  String get vrn76DiagOpeningControl => 'Opening the readings connection…';
+
+  @override
+  String get vrn76DiagIdentifying =>
+      'Readings connection open. Identifying the radio…';
+
+  @override
+  String get vrn76DiagPartial => 'Radio identified. Some readings are missing.';
+
+  @override
+  String get vrn76DiagCheckFailed =>
+      'Couldn\'t check system Bluetooth. Refresh to try again.';
+
+  @override
+  String get vrn76DiagChooseDevice =>
+      'Return to the Bluetooth panel, select your paired radio, and connect.';
+
+  @override
+  String get vrn76DiagRetryHelp =>
+      'Retry readings independently to keep any recording running.';
+
+  @override
+  String get vrn76DiagControl => 'Readings connection and handshake';
+
+  @override
+  String get vrn76DiagFirmware => 'Radio firmware (protocol value)';
+
+  @override
+  String get vrn76DiagIdentity => 'Device info reply';
+
+  @override
+  String get vrn76DiagReplyFormat => 'Device info format';
+
+  @override
+  String get vrn76DiagStatus => 'Radio status reply';
+
+  @override
+  String get vrn76DiagAudio => 'Bluetooth audio';
+
+  @override
+  String get vrn76DiagAudioLink => 'Audio connection';
+
+  @override
+  String get vrn76DiagFrames => 'Valid / rejected frames';
+
+  @override
+  String get vrn76DiagLastAudio => 'Last valid audio';
+
+  @override
+  String get vrn76DiagNoReply => 'No valid data yet';
+
+  @override
+  String vrn76DiagAge(int seconds) {
+    return 'Valid data received ${seconds}s ago';
+  }
+
+  @override
+  String vrn76DiagTimeouts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count timeouts',
+      one: '1 timeout',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get vrn76Vfo => 'VFO';
@@ -691,7 +860,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stationServiceProbeDetail =>
-      'Send a short test prompt to the selected model. The provider may charge for this request.';
+      'Send a short sample prompt and the API key to the selected service. The service may charge for the request.';
 
   @override
   String get stationMode => 'Station sessions';
@@ -1565,6 +1734,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterSummary => 'Filters';
 
   @override
+  String get reviewUnsavedTitle => 'Save your edits before leaving?';
+
+  @override
+  String get recordingOpenAppPermissions => 'Open app permissions';
+
+  @override
+  String get cockpitCounterpartyPower => 'TX power';
+
+  @override
+  String get reviewKeepEditing => 'Keep editing';
+
+  @override
+  String get reviewDiscardEdits => 'Discard edits';
+
+  @override
+  String get reviewChooseDateTime => 'Choose date and time';
+
+  @override
+  String get reviewFillField => 'Enter a value to review this field';
+
+  @override
+  String get exportConfirmedPending => 'Confirmed, awaiting export';
+
+  @override
+  String get exportHistoryLoadFailed => 'Could not load export history.';
+
+  @override
+  String get exportWriteFailed => 'Could not save the export. Try again.';
+
+  @override
+  String get exportFileNameUnavailable => 'Earlier export';
+
+  @override
+  String get exportOpenFile => 'Open exported file';
+
+  @override
+  String get exportOpenFailed => 'The exported file could not be opened.';
+
+  @override
+  String get exportPreviewTruncated =>
+      'This preview shows the beginning of the file.';
+
+  @override
+  String exportHistoryWriteFailed(String fileName) {
+    return 'Saved $fileName. The export history could not be updated.';
+  }
+
+  @override
+  String get exportBandFromFrequency => 'Band derived from frequency';
+
+  @override
   String get generatedLog => 'Generated QSO';
 
   @override
@@ -1834,6 +2054,133 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get save => 'Save';
+
+  @override
+  String get contestSetup => 'Contest template';
+
+  @override
+  String get contestStart => 'Start contest session';
+
+  @override
+  String get contestClear => 'Clear contest template';
+
+  @override
+  String get contestSingle => 'Single operator · One station';
+
+  @override
+  String get contestEdition => 'Contest dates (UTC)';
+
+  @override
+  String get contestProvisionalRules =>
+      '2027 dates are published. This template uses the 2026 rules. Check the 2027 rules before operating.';
+
+  @override
+  String get contestOwnCall => 'Callsign used on air';
+
+  @override
+  String get contestCallIssue => 'Enter the complete callsign used on air';
+
+  @override
+  String get contestLocation => 'Station location code';
+
+  @override
+  String get contestLocationHelp =>
+      'Use the official US or Canadian location code, or enter DX for other stations.';
+
+  @override
+  String get contestPower => 'Power category';
+
+  @override
+  String get contestAssistance => 'QSO alerting assistance';
+
+  @override
+  String get contestAssisted => 'Assisted';
+
+  @override
+  String get contestUnassisted => 'Unassisted';
+
+  @override
+  String get contestCategoryBand => 'Entry band category';
+
+  @override
+  String get contestSelectCategory =>
+      'Select the category you are operating in';
+
+  @override
+  String get contestExchange => 'Contest exchange';
+
+  @override
+  String get contestEditExchange => 'Enter exchange';
+
+  @override
+  String get contestSent => 'Sent by this station';
+
+  @override
+  String get contestReceived => 'Received by this station';
+
+  @override
+  String get contestSentSerial => 'Serial sent';
+
+  @override
+  String get contestReceivedSerial => 'Serial received';
+
+  @override
+  String get contestSerialHelp => 'Enter a serial from 001 to 999999.';
+
+  @override
+  String get contestSuggestedSerial =>
+      'Saving reserves the serial. If you have sent it, save the record even if the exchange is incomplete.';
+
+  @override
+  String get contestSerialUsed =>
+      'Another contact in this session has already used that serial. Enter the number you actually sent.';
+
+  @override
+  String get contestSerialLimit =>
+      'The session has reached the Cabrillo serial limit.';
+
+  @override
+  String get contestSaveAndNext => 'Save exchange and move to next';
+
+  @override
+  String get contestPause => 'Pause recording';
+
+  @override
+  String get contestDiscardConfirm =>
+      'Discard this unfinished log and its recording? Any allocated serial stays reserved. Keep completed contacts in the log.';
+
+  @override
+  String get contestDuplicate =>
+      'Possible duplicate on this band in this session';
+
+  @override
+  String get contestReview => 'Review contest log';
+
+  @override
+  String get contestFixFields =>
+      'Check the required contest fields before confirming and exporting.';
+
+  @override
+  String get contestTimeIssue => 'Date and time within the contest (UTC)';
+
+  @override
+  String get contestBandIssue => 'WPX frequency and band';
+
+  @override
+  String get contestModeIssue => 'SSB mode (SSB, LSB or USB)';
+
+  @override
+  String get contestReviewRule =>
+      'Review what you logged during the contest. WPX rules prohibit correcting callsigns or exchanges after the contest using recordings, databases or other QSO confirmations.';
+
+  @override
+  String get contestPreview => 'Preview Cabrillo';
+
+  @override
+  String get contestSaveLocal => 'Save Cabrillo locally';
+
+  @override
+  String get contestSaved => 'Cabrillo saved.';
 
   @override
   String get sortDate => 'Date';
@@ -2718,7 +3065,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localAsrRecordHelp =>
-      'Open a saved recording and choose Transcribe on device. This mode works after recording.';
+      'With the model installed, recordings are transcribed on this device after saving. Open the saved recording to retry.';
 
   @override
   String localAsrRequirements(String bytes) {
@@ -2820,6 +3167,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get localAsrDownloadFailed =>
       'Model download failed. Check the connection or import the model file.';
+
+  @override
+  String get localAsrDownloadTimeout =>
+      'The model connection or transfer timed out. Retry, or save the file from a computer and import it.';
+
+  @override
+  String get localAsrDownloadDns =>
+      'The model host could not be resolved. Check your network or import the downloaded file.';
+
+  @override
+  String get localAsrDownloadTls =>
+      'A secure connection to the model host failed. You can import a verified model file.';
+
+  @override
+  String get localAsrDownloadSource =>
+      'The model host could not serve the file. Retry or import the downloaded file.';
+
+  @override
+  String get localAsrCopyDiagnostics => 'Copy model diagnostics';
+
+  @override
+  String get localAsrImportHelp =>
+      'If the phone cannot download the file, save the same file to Downloads from a computer and choose Import model file. The app verifies the file.';
 
   @override
   String get localAsrStorage =>
@@ -2957,4 +3327,262 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fieldExportReviewed => 'Confirmed and exported';
+
+  @override
+  String get recordingSetup => 'Recording setup';
+
+  @override
+  String get recordingSetupHelp =>
+      'Choose how to capture your next contact. You can change this on Record.';
+
+  @override
+  String get recordOnly => 'Record only';
+
+  @override
+  String get deviceTranscription => 'On-device transcription';
+
+  @override
+  String get cloudTranscription => 'Cloud after recording';
+
+  @override
+  String get cloudTranscriptionTab => 'Cloud later';
+
+  @override
+  String get recordSetupLocalTab => 'On device';
+
+  @override
+  String get liveCaptions => 'Live captions';
+
+  @override
+  String get optionalLogAi => 'AI log drafting (optional)';
+
+  @override
+  String get optionalLogAiHelp =>
+      'Sends transcript and station details to the chosen service. Transcription works independently. Charges may apply.';
+
+  @override
+  String get setupLocalAudio => 'Audio stays on this device.';
+
+  @override
+  String get setupDeviceHelp =>
+      'Transcribe recordings on this device after saving. Retry from Review.';
+
+  @override
+  String get setupCloudAudio =>
+      'Sends phone audio to the selected service when recording ends. Charges may apply.';
+
+  @override
+  String get setupLiveAudio =>
+      'Sends audio to Qwen during recording. Charges may apply.';
+
+  @override
+  String get setupRadioAfter =>
+      'VR-N76 audio stays on this device in this mode. Use on-device transcription from Review.';
+
+  @override
+  String get setupCurrentMode => 'Selected on Record';
+
+  @override
+  String get setupCanUse => 'Available';
+
+  @override
+  String get setupNeedsConfig => 'Needs setup';
+
+  @override
+  String get setupUnchecked => 'Configured · Unverified';
+
+  @override
+  String get setupChecked => 'Connection verified';
+
+  @override
+  String setupSelectedService(String name) {
+    return 'Current service: $name';
+  }
+
+  @override
+  String get setupAvailableActions => 'Set up transcription';
+
+  @override
+  String get setupManageService => 'Change service';
+
+  @override
+  String get setupUseMode => 'Use on Record';
+
+  @override
+  String get setupSavedKey => 'Saved key ••••••••';
+
+  @override
+  String get setupKeyNeeded => 'Enter an API key for this service and address.';
+
+  @override
+  String setupNewService(String name) {
+    return 'Add $name';
+  }
+
+  @override
+  String get setupChooseService => 'Choose a service';
+
+  @override
+  String get setupAdvanced => 'Advanced settings';
+
+  @override
+  String get setupSaveFailed =>
+      'Could not save setup. Check your inputs and try again.';
+
+  @override
+  String get setupLoadFailed => 'Could not read setup. Try again.';
+
+  @override
+  String get setupNoSafeProbe =>
+      'Availability is checked when you use this service.';
+
+  @override
+  String get setupDisableAi => 'Turn off AI log drafting';
+
+  @override
+  String get setupEnableDevice => 'Use on-device transcription';
+
+  @override
+  String get setupDeviceInstalledIdle => 'Installed · inactive';
+
+  @override
+  String get setupDeviceReady => 'Installed · enabled';
+
+  @override
+  String get setupDeviceLoading => 'Reading model status…';
+
+  @override
+  String get setupDeviceVerify => 'Checking the model file…';
+
+  @override
+  String get setupDeviceImport => 'Importing the model…';
+
+  @override
+  String get setupDeviceFailed =>
+      'Download failed. Retry or import a model file.';
+
+  @override
+  String get setupRadioService => 'Live service';
+
+  @override
+  String get setupRadioAuthorized => 'Upload authorized';
+
+  @override
+  String get setupRadioNotAuthorized => 'Upload needs your permission';
+
+  @override
+  String get setupRadioConnect => 'Connect VR-N76';
+
+  @override
+  String get setupRadioAllow => 'Authorize live captions';
+
+  @override
+  String get setupRecordCloud => 'Start cloud recording';
+
+  @override
+  String get setupRecordLive => 'Start live captions';
+
+  @override
+  String get setupModelAdvancedHint =>
+      'Enter a compatible model ID for this task.';
+
+  @override
+  String get setupProviderChanged =>
+      'Enter the API key again when the service address changes.';
+
+  @override
+  String get setupConfigureAi => 'Set up AI drafting';
+
+  @override
+  String get setupManageLocal => 'Manage on-device model';
+
+  @override
+  String get setupGoToRecord => 'Go to Record';
+
+  @override
+  String get setupCurrentShort => 'Selected';
+
+  @override
+  String get setupUseShort => 'Use';
+
+  @override
+  String get setupSetUpShort => 'Set up';
+
+  @override
+  String get setupInstallShort => 'Install';
+
+  @override
+  String get setupManageShort => 'Manage';
+
+  @override
+  String get setupChangeShort => 'Change';
+
+  @override
+  String get setupLoading => 'Checking setup…';
+
+  @override
+  String get setupAiOff => 'Off';
+
+  @override
+  String get setupDeviceAudioShort => 'Transcribes saved audio on this device.';
+
+  @override
+  String get setupCloudAudioShort =>
+      'Uploads after recording. Charges may apply.';
+
+  @override
+  String get setupLiveAudioShort =>
+      'Uploads during recording. Charges may apply.';
+
+  @override
+  String get setupAiAudioShort =>
+      'Sends text and station details. Charges may apply.';
+
+  @override
+  String setupManageTask(String task) {
+    return 'Change service for $task';
+  }
+
+  @override
+  String get setupRadioLinked => 'Bluetooth connected';
+
+  @override
+  String get setupRadioDisconnected => 'Bluetooth disconnected';
+
+  @override
+  String get satelliteQso => 'Satellite QSO';
+
+  @override
+  String get satelliteStartSession => 'Start satellite session';
+
+  @override
+  String get satelliteCardTx => 'Uplink TX';
+
+  @override
+  String get satelliteName => 'Satellite name';
+
+  @override
+  String get satelliteUplink => 'Uplink (local TX)';
+
+  @override
+  String get satelliteDownlink => 'Downlink (local RX)';
+
+  @override
+  String get satelliteUnknown => 'Unknown';
+
+  @override
+  String get satelliteOptional => 'Leave unknown values blank.';
+
+  @override
+  String get satelliteInvalidName =>
+      'Use ASCII characters in the ADIF satellite name.';
+
+  @override
+  String get satelliteRequirements =>
+      'Enter the callsign, time, and both signal reports to confirm.';
+
+  @override
+  String satelliteDirectionValue(String direction, String value) {
+    return '$direction · $value';
+  }
 }

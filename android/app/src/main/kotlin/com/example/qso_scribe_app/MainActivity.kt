@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.provider.OpenableColumns
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
@@ -18,6 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -28,6 +30,7 @@ class MainActivity : FlutterActivity() {
         val exporting: Boolean,
         val limit: Long,
         val result: MethodChannel.Result,
+        val describeExport: Boolean = false,
     )
 
     private val backupRequest = 2042
@@ -72,6 +75,15 @@ class MainActivity : FlutterActivity() {
                         setCockpitDisplay(call.arguments == true)
                         result.success(null)
                     }
+                    "openAppSettings" -> {
+                        result.success(runCatching {
+                            startActivity(Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", packageName, null),
+                            ))
+                            true
+                        }.getOrDefault(false))
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -103,7 +115,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/local_backup")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "save", "saveReport", "open" -> {
+                    "save", "saveReport", "open", "saveLogExport" -> {
                         val path = call.argument<String>("path")
                         val limit = call.argument<Number>("limit")?.toLong()
                         val file = path?.let { File(it).canonicalFile }
@@ -117,20 +129,52 @@ class MainActivity : FlutterActivity() {
                         val exporting = call.method != "open"
                         val intent = Intent(if (exporting) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                            if (call.method != "saveLogExport") putExtra(Intent.EXTRA_LOCAL_ONLY, true)
                             type = when (call.method) {
                                 "saveReport" -> "text/plain"
+                                "saveLogExport" -> call.argument<String>("mime") ?: "text/plain"
                                 "save" -> "application/octet-stream"
                                 else -> "*/*"
                             }
                             if (exporting) putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
                         }
-                        backupTransfer = BackupTransfer(file, exporting, limit, result)
+                        backupTransfer = BackupTransfer(
+                            file, exporting, limit, result, call.method == "saveLogExport"
+                        )
                         try {
                             startActivityForResult(intent, backupRequest)
                         } catch (_: ActivityNotFoundException) {
                             backupTransfer = null
                             result.error("backup_picker", null, null)
+                        }
+                    }
+                    "canOpenLogExport", "openLogExport", "previewLogExport" -> {
+                        val uri = (call.arguments as? String)?.let(Uri::parse)
+                        val granted = uri?.scheme == "content" &&
+                            contentResolver.persistedUriPermissions.any {
+                                it.uri == uri && it.isReadPermission
+                            }
+                        val type = if (granted && uri != null) {
+                            runCatching {
+                                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
+                                    null, null, null)?.use { it.moveToFirst() } == true
+                            }.getOrDefault(false)
+                        } else false
+                        if (call.method == "previewLogExport") {
+                            if (!type || uri == null) result.success(null)
+                            else previewLogExport(uri, result)
+                        } else if (call.method == "canOpenLogExport" || !type || uri == null) {
+                            result.success(type)
+                        } else {
+                            result.success(runCatching {
+                                startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
+                                    if (contentResolver.getType(uri) == "application/x-adif") {
+                                        setDataAndType(uri, "text/plain")
+                                    }
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                })
+                                true
+                            }.getOrDefault(false))
                         }
                     }
                     else -> result.notImplemented()
@@ -167,6 +211,25 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun previewLogExport(uri: Uri, result: MethodChannel.Result) {
+        Thread {
+            val preview = runCatching {
+                val limit = 64 * 1024
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (output.size() < limit) {
+                        val count = input.read(buffer, 0, minOf(buffer.size, limit - output.size()))
+                        if (count <= 0) break
+                        output.write(buffer, 0, count)
+                    }
+                    mapOf("bytes" to output.toByteArray(), "truncated" to (input.read() != -1))
+                }
+            }.getOrNull()
+            runOnUiThread { result.success(preview) }
+        }.start()
     }
 
     private fun setCockpitDisplay(enabled: Boolean) {
@@ -215,7 +278,7 @@ class MainActivity : FlutterActivity() {
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) {
             backupTransfer = null
-            transfer.result.success(false)
+            transfer.result.success(if (transfer.describeExport) null else false)
             return
         }
         Thread {
@@ -241,9 +304,19 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {
                 false
             }
+            val exportedFile = if (completed && transfer.describeExport) {
+                val name = runCatching {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
+                        null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                }.getOrNull()
+                val retained = runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.isSuccess
+                mapOf("name" to name, "uri" to if (retained) uri.toString() else null)
+            } else null
             runOnUiThread {
                 backupTransfer = null
-                if (completed) transfer.result.success(true)
+                if (completed) transfer.result.success(exportedFile ?: true)
                 else transfer.result.error("backup_transfer", null, null)
             }
         }.start()

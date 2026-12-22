@@ -725,8 +725,80 @@ abstract class AppLocalizations {
   /// No description provided for @vrn76LiveHelp.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, starting recording can send received audio to your configured real-time provider.'**
+  /// **'Starting a recording in real-time mode sends received audio to the configured provider. Authorize each connection separately.'**
   String get vrn76LiveHelp;
+
+  /// No description provided for @vrn76RealtimeBeforeConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.'**
+  String get vrn76RealtimeBeforeConnect;
+
+  /// No description provided for @vrn76RealtimePermissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.'**
+  String get vrn76RealtimePermissionNeeded;
+
+  /// No description provided for @vrn76RealtimeModelNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'A real-time model or its credentials are missing. Finish setup in AI models.'**
+  String get vrn76RealtimeModelNeeded;
+
+  /// No description provided for @vrn76RealtimeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription stopped. Audio is still saved locally. Retry before the next recording.'**
+  String get vrn76RealtimeFailed;
+
+  /// No description provided for @vrn76SetRealtimeModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up real-time transcription'**
+  String get vrn76SetRealtimeModel;
+
+  /// No description provided for @vrn76StationCloudDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This station session is local. To transcribe in real time, allow cloud processing when starting a new session.'**
+  String get vrn76StationCloudDisabled;
+
+  /// No description provided for @vrn76LocalModeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription runs after recording. Change the processing mode before the next segment.'**
+  String get vrn76LocalModeSelected;
+
+  /// No description provided for @vrn76DiagAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription'**
+  String get vrn76DiagAsr;
+
+  /// No description provided for @vrn76DiagAsrConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time transcription setup'**
+  String get vrn76DiagAsrConfigured;
+
+  /// No description provided for @vrn76DiagAsrAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorized for this connection'**
+  String get vrn76DiagAsrAuthorized;
+
+  /// No description provided for @vrn76DiagAsrFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'PCM batches passed to the live service'**
+  String get vrn76DiagAsrFrames;
+
+  /// No description provided for @vrn76DiagAsrResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial / final subtitle events'**
+  String get vrn76DiagAsrResults;
 
   /// No description provided for @vrn76CaptureLocal.
   ///
@@ -965,20 +1037,236 @@ abstract class AppLocalizations {
   /// No description provided for @vrn76NoReading.
   ///
   /// In en, this message translates to:
-  /// **'Unavailable'**
+  /// **'—'**
   String get vrn76NoReading;
 
   /// No description provided for @vrn76ControlWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for tuning data'**
+  /// **'Reading radio…'**
   String get vrn76ControlWaiting;
 
   /// No description provided for @vrn76ControlUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Radio readings unavailable'**
+  /// **'Radio readings disconnected.'**
   String get vrn76ControlUnavailable;
+
+  /// No description provided for @vrn76ControlPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some readings are missing. Retry in the Bluetooth panel.'**
+  String get vrn76ControlPartial;
+
+  /// No description provided for @vrn76ControlFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings could not connect. If HT is connected, disconnect it and retry.'**
+  String get vrn76ControlFailed;
+
+  /// No description provided for @vrn76ControlUnrecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio not recognized. Check the paired device in the Bluetooth panel.'**
+  String get vrn76ControlUnrecognized;
+
+  /// No description provided for @vrn76ControlReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio readings connected'**
+  String get vrn76ControlReady;
+
+  /// No description provided for @vrn76RetryControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry readings'**
+  String get vrn76RetryControl;
+
+  /// No description provided for @vrn76DiagnosticTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connection diagnostics'**
+  String get vrn76DiagnosticTitle;
+
+  /// No description provided for @vrn76DiagRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh checks'**
+  String get vrn76DiagRefresh;
+
+  /// No description provided for @vrn76DiagSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System Bluetooth'**
+  String get vrn76DiagSystem;
+
+  /// No description provided for @vrn76DiagPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby devices permission'**
+  String get vrn76DiagPermission;
+
+  /// No description provided for @vrn76DiagBluetooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth adapter'**
+  String get vrn76DiagBluetooth;
+
+  /// No description provided for @vrn76DiagAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get vrn76DiagAllowed;
+
+  /// No description provided for @vrn76DiagDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get vrn76DiagDenied;
+
+  /// No description provided for @vrn76DiagOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get vrn76DiagOn;
+
+  /// No description provided for @vrn76DiagOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get vrn76DiagOff;
+
+  /// No description provided for @vrn76DiagUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get vrn76DiagUnknown;
+
+  /// No description provided for @vrn76DiagNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get vrn76DiagNotConnected;
+
+  /// No description provided for @vrn76DiagPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} paired'**
+  String vrn76DiagPaired(int count);
+
+  /// No description provided for @vrn76DiagSelectedPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected device is still paired'**
+  String get vrn76DiagSelectedPaired;
+
+  /// No description provided for @vrn76DiagOpeningControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the readings connection…'**
+  String get vrn76DiagOpeningControl;
+
+  /// No description provided for @vrn76DiagIdentifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings connection open. Identifying the radio…'**
+  String get vrn76DiagIdentifying;
+
+  /// No description provided for @vrn76DiagPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio identified. Some readings are missing.'**
+  String get vrn76DiagPartial;
+
+  /// No description provided for @vrn76DiagCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check system Bluetooth. Refresh to try again.'**
+  String get vrn76DiagCheckFailed;
+
+  /// No description provided for @vrn76DiagChooseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the Bluetooth panel, select your paired radio, and connect.'**
+  String get vrn76DiagChooseDevice;
+
+  /// No description provided for @vrn76DiagRetryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry readings independently to keep any recording running.'**
+  String get vrn76DiagRetryHelp;
+
+  /// No description provided for @vrn76DiagControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings connection and handshake'**
+  String get vrn76DiagControl;
+
+  /// No description provided for @vrn76DiagFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio firmware (protocol value)'**
+  String get vrn76DiagFirmware;
+
+  /// No description provided for @vrn76DiagIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info reply'**
+  String get vrn76DiagIdentity;
+
+  /// No description provided for @vrn76DiagReplyFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info format'**
+  String get vrn76DiagReplyFormat;
+
+  /// No description provided for @vrn76DiagStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio status reply'**
+  String get vrn76DiagStatus;
+
+  /// No description provided for @vrn76DiagAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth audio'**
+  String get vrn76DiagAudio;
+
+  /// No description provided for @vrn76DiagAudioLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio connection'**
+  String get vrn76DiagAudioLink;
+
+  /// No description provided for @vrn76DiagFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid / rejected frames'**
+  String get vrn76DiagFrames;
+
+  /// No description provided for @vrn76DiagLastAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Last valid audio'**
+  String get vrn76DiagLastAudio;
+
+  /// No description provided for @vrn76DiagNoReply.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid data yet'**
+  String get vrn76DiagNoReply;
+
+  /// No description provided for @vrn76DiagAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid data received {seconds}s ago'**
+  String vrn76DiagAge(int seconds);
+
+  /// No description provided for @vrn76DiagTimeouts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 timeout} other{{count} timeouts}}'**
+  String vrn76DiagTimeouts(int count);
 
   /// No description provided for @vrn76Vfo.
   ///
@@ -1271,7 +1559,7 @@ abstract class AppLocalizations {
   /// No description provided for @stationServiceProbeDetail.
   ///
   /// In en, this message translates to:
-  /// **'Send a short test prompt to the selected model. The provider may charge for this request.'**
+  /// **'Send a short sample prompt and the API key to the selected service. The service may charge for the request.'**
   String get stationServiceProbeDetail;
 
   /// No description provided for @stationMode.
@@ -2852,6 +3140,102 @@ abstract class AppLocalizations {
   /// **'Filters'**
   String get filterSummary;
 
+  /// No description provided for @reviewUnsavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your edits before leaving?'**
+  String get reviewUnsavedTitle;
+
+  /// No description provided for @recordingOpenAppPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app permissions'**
+  String get recordingOpenAppPermissions;
+
+  /// No description provided for @cockpitCounterpartyPower.
+  ///
+  /// In en, this message translates to:
+  /// **'TX power'**
+  String get cockpitCounterpartyPower;
+
+  /// No description provided for @reviewKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get reviewKeepEditing;
+
+  /// No description provided for @reviewDiscardEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard edits'**
+  String get reviewDiscardEdits;
+
+  /// No description provided for @reviewChooseDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date and time'**
+  String get reviewChooseDateTime;
+
+  /// No description provided for @reviewFillField.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a value to review this field'**
+  String get reviewFillField;
+
+  /// No description provided for @exportConfirmedPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed, awaiting export'**
+  String get exportConfirmedPending;
+
+  /// No description provided for @exportHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load export history.'**
+  String get exportHistoryLoadFailed;
+
+  /// No description provided for @exportWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the export. Try again.'**
+  String get exportWriteFailed;
+
+  /// No description provided for @exportFileNameUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier export'**
+  String get exportFileNameUnavailable;
+
+  /// No description provided for @exportOpenFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open exported file'**
+  String get exportOpenFile;
+
+  /// No description provided for @exportOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The exported file could not be opened.'**
+  String get exportOpenFailed;
+
+  /// No description provided for @exportPreviewTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'This preview shows the beginning of the file.'**
+  String get exportPreviewTruncated;
+
+  /// No description provided for @exportHistoryWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {fileName}. The export history could not be updated.'**
+  String exportHistoryWriteFailed(String fileName);
+
+  /// No description provided for @exportBandFromFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Band derived from frequency'**
+  String get exportBandFromFrequency;
+
   /// No description provided for @generatedLog.
   ///
   /// In en, this message translates to:
@@ -3373,6 +3757,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
+
+  /// No description provided for @contestSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Contest template'**
+  String get contestSetup;
+
+  /// No description provided for @contestStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start contest session'**
+  String get contestStart;
+
+  /// No description provided for @contestClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear contest template'**
+  String get contestClear;
+
+  /// No description provided for @contestSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Single operator · One station'**
+  String get contestSingle;
+
+  /// No description provided for @contestEdition.
+  ///
+  /// In en, this message translates to:
+  /// **'Contest dates (UTC)'**
+  String get contestEdition;
+
+  /// No description provided for @contestProvisionalRules.
+  ///
+  /// In en, this message translates to:
+  /// **'2027 dates are published. This template uses the 2026 rules. Check the 2027 rules before operating.'**
+  String get contestProvisionalRules;
+
+  /// No description provided for @contestOwnCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Callsign used on air'**
+  String get contestOwnCall;
+
+  /// No description provided for @contestCallIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the complete callsign used on air'**
+  String get contestCallIssue;
+
+  /// No description provided for @contestLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Station location code'**
+  String get contestLocation;
+
+  /// No description provided for @contestLocationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the official US or Canadian location code, or enter DX for other stations.'**
+  String get contestLocationHelp;
+
+  /// No description provided for @contestPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power category'**
+  String get contestPower;
+
+  /// No description provided for @contestAssistance.
+  ///
+  /// In en, this message translates to:
+  /// **'QSO alerting assistance'**
+  String get contestAssistance;
+
+  /// No description provided for @contestAssisted.
+  ///
+  /// In en, this message translates to:
+  /// **'Assisted'**
+  String get contestAssisted;
+
+  /// No description provided for @contestUnassisted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassisted'**
+  String get contestUnassisted;
+
+  /// No description provided for @contestCategoryBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry band category'**
+  String get contestCategoryBand;
+
+  /// No description provided for @contestSelectCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the category you are operating in'**
+  String get contestSelectCategory;
+
+  /// No description provided for @contestExchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Contest exchange'**
+  String get contestExchange;
+
+  /// No description provided for @contestEditExchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter exchange'**
+  String get contestEditExchange;
+
+  /// No description provided for @contestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by this station'**
+  String get contestSent;
+
+  /// No description provided for @contestReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received by this station'**
+  String get contestReceived;
+
+  /// No description provided for @contestSentSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Serial sent'**
+  String get contestSentSerial;
+
+  /// No description provided for @contestReceivedSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Serial received'**
+  String get contestReceivedSerial;
+
+  /// No description provided for @contestSerialHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a serial from 001 to 999999.'**
+  String get contestSerialHelp;
+
+  /// No description provided for @contestSuggestedSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving reserves the serial. If you have sent it, save the record even if the exchange is incomplete.'**
+  String get contestSuggestedSerial;
+
+  /// No description provided for @contestSerialUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Another contact in this session has already used that serial. Enter the number you actually sent.'**
+  String get contestSerialUsed;
+
+  /// No description provided for @contestSerialLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The session has reached the Cabrillo serial limit.'**
+  String get contestSerialLimit;
+
+  /// No description provided for @contestSaveAndNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Save exchange and move to next'**
+  String get contestSaveAndNext;
+
+  /// No description provided for @contestPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause recording'**
+  String get contestPause;
+
+  /// No description provided for @contestDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this unfinished log and its recording? Any allocated serial stays reserved. Keep completed contacts in the log.'**
+  String get contestDiscardConfirm;
+
+  /// No description provided for @contestDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible duplicate on this band in this session'**
+  String get contestDuplicate;
+
+  /// No description provided for @contestReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review contest log'**
+  String get contestReview;
+
+  /// No description provided for @contestFixFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the required contest fields before confirming and exporting.'**
+  String get contestFixFields;
+
+  /// No description provided for @contestTimeIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time within the contest (UTC)'**
+  String get contestTimeIssue;
+
+  /// No description provided for @contestBandIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'WPX frequency and band'**
+  String get contestBandIssue;
+
+  /// No description provided for @contestModeIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'SSB mode (SSB, LSB or USB)'**
+  String get contestModeIssue;
+
+  /// No description provided for @contestReviewRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Review what you logged during the contest. WPX rules prohibit correcting callsigns or exchanges after the contest using recordings, databases or other QSO confirmations.'**
+  String get contestReviewRule;
+
+  /// No description provided for @contestPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview Cabrillo'**
+  String get contestPreview;
+
+  /// No description provided for @contestSaveLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Cabrillo locally'**
+  String get contestSaveLocal;
+
+  /// No description provided for @contestSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Cabrillo saved.'**
+  String get contestSaved;
 
   /// No description provided for @sortDate.
   ///
@@ -4911,7 +5529,7 @@ abstract class AppLocalizations {
   /// No description provided for @localAsrRecordHelp.
   ///
   /// In en, this message translates to:
-  /// **'Open a saved recording and choose Transcribe on device. This mode works after recording.'**
+  /// **'With the model installed, recordings are transcribed on this device after saving. Open the saved recording to retry.'**
   String get localAsrRecordHelp;
 
   /// No description provided for @localAsrRequirements.
@@ -5081,6 +5699,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model download failed. Check the connection or import the model file.'**
   String get localAsrDownloadFailed;
+
+  /// No description provided for @localAsrDownloadTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The model connection or transfer timed out. Retry, or save the file from a computer and import it.'**
+  String get localAsrDownloadTimeout;
+
+  /// No description provided for @localAsrDownloadDns.
+  ///
+  /// In en, this message translates to:
+  /// **'The model host could not be resolved. Check your network or import the downloaded file.'**
+  String get localAsrDownloadDns;
+
+  /// No description provided for @localAsrDownloadTls.
+  ///
+  /// In en, this message translates to:
+  /// **'A secure connection to the model host failed. You can import a verified model file.'**
+  String get localAsrDownloadTls;
+
+  /// No description provided for @localAsrDownloadSource.
+  ///
+  /// In en, this message translates to:
+  /// **'The model host could not serve the file. Retry or import the downloaded file.'**
+  String get localAsrDownloadSource;
+
+  /// No description provided for @localAsrCopyDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy model diagnostics'**
+  String get localAsrCopyDiagnostics;
+
+  /// No description provided for @localAsrImportHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'If the phone cannot download the file, save the same file to Downloads from a computer and choose Import model file. The app verifies the file.'**
+  String get localAsrImportHelp;
 
   /// No description provided for @localAsrStorage.
   ///
@@ -5309,6 +5963,474 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirmed and exported'**
   String get fieldExportReviewed;
+
+  /// No description provided for @recordingSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording setup'**
+  String get recordingSetup;
+
+  /// No description provided for @recordingSetupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how to capture your next contact. You can change this on Record.'**
+  String get recordingSetupHelp;
+
+  /// No description provided for @recordOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Record only'**
+  String get recordOnly;
+
+  /// No description provided for @deviceTranscription.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription'**
+  String get deviceTranscription;
+
+  /// No description provided for @cloudTranscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud after recording'**
+  String get cloudTranscription;
+
+  /// No description provided for @cloudTranscriptionTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud later'**
+  String get cloudTranscriptionTab;
+
+  /// No description provided for @recordSetupLocalTab.
+  ///
+  /// In en, this message translates to:
+  /// **'On device'**
+  String get recordSetupLocalTab;
+
+  /// No description provided for @liveCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Live captions'**
+  String get liveCaptions;
+
+  /// No description provided for @optionalLogAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI log drafting (optional)'**
+  String get optionalLogAi;
+
+  /// No description provided for @optionalLogAiHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends transcript and station details to the chosen service. Transcription works independently. Charges may apply.'**
+  String get optionalLogAiHelp;
+
+  /// No description provided for @setupLocalAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio stays on this device.'**
+  String get setupLocalAudio;
+
+  /// No description provided for @setupDeviceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe recordings on this device after saving. Retry from Review.'**
+  String get setupDeviceHelp;
+
+  /// No description provided for @setupCloudAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends phone audio to the selected service when recording ends. Charges may apply.'**
+  String get setupCloudAudio;
+
+  /// No description provided for @setupLiveAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends audio to Qwen during recording. Charges may apply.'**
+  String get setupLiveAudio;
+
+  /// No description provided for @setupRadioAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'VR-N76 audio stays on this device in this mode. Use on-device transcription from Review.'**
+  String get setupRadioAfter;
+
+  /// No description provided for @setupCurrentMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected on Record'**
+  String get setupCurrentMode;
+
+  /// No description provided for @setupCanUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get setupCanUse;
+
+  /// No description provided for @setupNeedsConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs setup'**
+  String get setupNeedsConfig;
+
+  /// No description provided for @setupUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured · Unverified'**
+  String get setupUnchecked;
+
+  /// No description provided for @setupChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection verified'**
+  String get setupChecked;
+
+  /// No description provided for @setupSelectedService.
+  ///
+  /// In en, this message translates to:
+  /// **'Current service: {name}'**
+  String setupSelectedService(String name);
+
+  /// No description provided for @setupAvailableActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up transcription'**
+  String get setupAvailableActions;
+
+  /// No description provided for @setupManageService.
+  ///
+  /// In en, this message translates to:
+  /// **'Change service'**
+  String get setupManageService;
+
+  /// No description provided for @setupUseMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Use on Record'**
+  String get setupUseMode;
+
+  /// No description provided for @setupSavedKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved key ••••••••'**
+  String get setupSavedKey;
+
+  /// No description provided for @setupKeyNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an API key for this service and address.'**
+  String get setupKeyNeeded;
+
+  /// No description provided for @setupNewService.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {name}'**
+  String setupNewService(String name);
+
+  /// No description provided for @setupChooseService.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a service'**
+  String get setupChooseService;
+
+  /// No description provided for @setupAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get setupAdvanced;
+
+  /// No description provided for @setupSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save setup. Check your inputs and try again.'**
+  String get setupSaveFailed;
+
+  /// No description provided for @setupLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read setup. Try again.'**
+  String get setupLoadFailed;
+
+  /// No description provided for @setupNoSafeProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'Availability is checked when you use this service.'**
+  String get setupNoSafeProbe;
+
+  /// No description provided for @setupDisableAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off AI log drafting'**
+  String get setupDisableAi;
+
+  /// No description provided for @setupEnableDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use on-device transcription'**
+  String get setupEnableDevice;
+
+  /// No description provided for @setupDeviceInstalledIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed · inactive'**
+  String get setupDeviceInstalledIdle;
+
+  /// No description provided for @setupDeviceReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed · enabled'**
+  String get setupDeviceReady;
+
+  /// No description provided for @setupDeviceLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading model status…'**
+  String get setupDeviceLoading;
+
+  /// No description provided for @setupDeviceVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the model file…'**
+  String get setupDeviceVerify;
+
+  /// No description provided for @setupDeviceImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing the model…'**
+  String get setupDeviceImport;
+
+  /// No description provided for @setupDeviceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Retry or import a model file.'**
+  String get setupDeviceFailed;
+
+  /// No description provided for @setupRadioService.
+  ///
+  /// In en, this message translates to:
+  /// **'Live service'**
+  String get setupRadioService;
+
+  /// No description provided for @setupRadioAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload authorized'**
+  String get setupRadioAuthorized;
+
+  /// No description provided for @setupRadioNotAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload needs your permission'**
+  String get setupRadioNotAuthorized;
+
+  /// No description provided for @setupRadioConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect VR-N76'**
+  String get setupRadioConnect;
+
+  /// No description provided for @setupRadioAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorize live captions'**
+  String get setupRadioAllow;
+
+  /// No description provided for @setupRecordCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Start cloud recording'**
+  String get setupRecordCloud;
+
+  /// No description provided for @setupRecordLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Start live captions'**
+  String get setupRecordLive;
+
+  /// No description provided for @setupModelAdvancedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a compatible model ID for this task.'**
+  String get setupModelAdvancedHint;
+
+  /// No description provided for @setupProviderChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the API key again when the service address changes.'**
+  String get setupProviderChanged;
+
+  /// No description provided for @setupConfigureAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up AI drafting'**
+  String get setupConfigureAi;
+
+  /// No description provided for @setupManageLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage on-device model'**
+  String get setupManageLocal;
+
+  /// No description provided for @setupGoToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Record'**
+  String get setupGoToRecord;
+
+  /// No description provided for @setupCurrentShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get setupCurrentShort;
+
+  /// No description provided for @setupUseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get setupUseShort;
+
+  /// No description provided for @setupSetUpShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get setupSetUpShort;
+
+  /// No description provided for @setupInstallShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get setupInstallShort;
+
+  /// No description provided for @setupManageShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get setupManageShort;
+
+  /// No description provided for @setupChangeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get setupChangeShort;
+
+  /// No description provided for @setupLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking setup…'**
+  String get setupLoading;
+
+  /// No description provided for @setupAiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get setupAiOff;
+
+  /// No description provided for @setupDeviceAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribes saved audio on this device.'**
+  String get setupDeviceAudioShort;
+
+  /// No description provided for @setupCloudAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads after recording. Charges may apply.'**
+  String get setupCloudAudioShort;
+
+  /// No description provided for @setupLiveAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads during recording. Charges may apply.'**
+  String get setupLiveAudioShort;
+
+  /// No description provided for @setupAiAudioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends text and station details. Charges may apply.'**
+  String get setupAiAudioShort;
+
+  /// No description provided for @setupManageTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Change service for {task}'**
+  String setupManageTask(String task);
+
+  /// No description provided for @setupRadioLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connected'**
+  String get setupRadioLinked;
+
+  /// No description provided for @setupRadioDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth disconnected'**
+  String get setupRadioDisconnected;
+
+  /// No description provided for @satelliteQso.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellite QSO'**
+  String get satelliteQso;
+
+  /// No description provided for @satelliteStartSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Start satellite session'**
+  String get satelliteStartSession;
+
+  /// No description provided for @satelliteCardTx.
+  ///
+  /// In en, this message translates to:
+  /// **'Uplink TX'**
+  String get satelliteCardTx;
+
+  /// No description provided for @satelliteName.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellite name'**
+  String get satelliteName;
+
+  /// No description provided for @satelliteUplink.
+  ///
+  /// In en, this message translates to:
+  /// **'Uplink (local TX)'**
+  String get satelliteUplink;
+
+  /// No description provided for @satelliteDownlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Downlink (local RX)'**
+  String get satelliteDownlink;
+
+  /// No description provided for @satelliteUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get satelliteUnknown;
+
+  /// No description provided for @satelliteOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave unknown values blank.'**
+  String get satelliteOptional;
+
+  /// No description provided for @satelliteInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Use ASCII characters in the ADIF satellite name.'**
+  String get satelliteInvalidName;
+
+  /// No description provided for @satelliteRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the callsign, time, and both signal reports to confirm.'**
+  String get satelliteRequirements;
+
+  /// No description provided for @satelliteDirectionValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{direction} · {value}'**
+  String satelliteDirectionValue(String direction, String value);
 }
 
 class _AppLocalizationsDelegate

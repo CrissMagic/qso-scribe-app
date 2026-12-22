@@ -103,10 +103,17 @@ String _contactTime(BuildContext context, QsoDraft qso) {
 
 String _contactSummary(BuildContext context, QsoDraft qso) => [
   _contactTime(context, qso),
-  if (effectiveAdifBand(qso).isNotEmpty) effectiveAdifBand(qso),
-  if (qso.frequency.value.isNotEmpty) '${qso.frequency.value} MHz',
-  if (qso.mode.value.isNotEmpty) qso.mode.value,
-  ?qso.adifDetails?.submode,
+  if (qso.satellite case final satellite?) ...[
+    ..._satelliteLabels(context.l10n, satellite),
+  ] else ...[
+    if (effectiveAdifBand(qso) case final band when band.isNotEmpty)
+      qso.band.value.trim().isEmpty
+          ? '$band (${context.l10n.exportBandFromFrequency})'
+          : band,
+    if (qso.frequency.value.isNotEmpty) '${qso.frequency.value} MHz',
+    if (qso.mode.value.isNotEmpty) qso.mode.value,
+    ?qso.adifDetails?.submode,
+  ],
   ?qso.fmoRelayName,
 ].join(' · ');
 

@@ -61,8 +61,15 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     setState(() => _busy = true);
     try {
       await operation();
-    } catch (_) {
-      if (mounted) showTopNotice(context, context.l10n.recordingStorageError);
+    } catch (error) {
+      if (mounted) {
+        final message =
+            error is StateError &&
+                error.message.toString().startsWith('contest_')
+            ? _contestError(context, error)
+            : context.l10n.recordingStorageError;
+        showTopNotice(context, message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -81,8 +88,16 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
         ref.watch(transcriptionModeProvider) == TranscriptionMode.localAfterQso;
     final disabled = _busy || recorder.isProcessing;
     final parameters = active?.parameters ?? _parameters;
+    final contest = parameters.contest;
+    final staged = parameters.hasTemplate;
     final l10n = context.l10n;
     final capture = ref.read(stationCaptureProvider.notifier);
+    final live = ref.watch(stationLiveProvider)?.capture;
+    final radio = ref.watch(vrn76StatusProvider).value?.selected == true;
+    final realtimeRequested =
+        contest == null &&
+        !localAsr &&
+        (_realtime ?? capture.usesRealtime(active?.id));
     return LayoutBuilder(
       builder: (context, constraints) => Column(
         children: [
@@ -101,7 +116,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   onPressed:
                       disabled ||
                           !sessions.hasValue ||
-                          (active == null && parameters.activation != null)
+                          (active == null && staged)
                       ? null
                       : () async {
                           await _openCockpit(
@@ -110,12 +125,13 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                               stationMode: true,
                               stationParameters: parameters,
                               allowCloud:
-                                  !localAsr && (active?.allowCloud ?? _cloud),
+                                  contest == null &&
+                                  !localAsr &&
+                                  (active?.allowCloud ?? _cloud),
                               realtime: localAsr ? false : _realtime,
                             ),
                           );
-                          if (mounted &&
-                              active?.parameters.activation != null) {
+                          if (mounted && active != null && staged) {
                             final sessions = await ref.read(
                               stationSessionsProvider.future,
                             );
@@ -124,9 +140,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                                   (session) => session.endedAt != null,
                                 )) {
                               setState(
-                                () => _parameters = parameters.withActivation(
-                                  null,
-                                ),
+                                () => _parameters = parameters.withScenario(),
                               );
                             }
                           }
@@ -134,15 +148,35 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   icon: const Icon(Icons.fullscreen),
                   label: Text(l10n.cockpitTitle),
                 ),
-                _StatusPanel(session: recorder, finalizing: false),
-                const _Vrn76Action(),
+                _StatusPanel(
+                  session: recorder,
+                  finalizing: false,
+                  localFallback:
+                      radio &&
+                      live?.recognitionStatus ==
+                          LiveRecognitionStatus.unavailable,
+                ),
+                _Vrn76Action(realtimeRequested: realtimeRequested),
                 const _Vrn76Readings(),
-                if (recording && !ref.watch(vrn76ReceiverProvider).isRadio) ...[
+                if (radio &&
+                    (realtimeRequested || live?.warningMessage != null))
+                  _Vrn76RealtimeNotice(warning: live?.warningMessage),
+                if (recording && !radio) ...[
                   const SizedBox(height: AppLayout.groupGap),
                   const _MicrophoneMeter(),
                 ],
                 if (recorder.errorMessage case final error?)
                   Text(_errorLabel(context, error)),
+                if (live != null &&
+                    (realtimeRequested || live.transcriptSegments.isNotEmpty))
+                  _TranscriptCard(
+                    segments: live.transcriptSegments,
+                    otherCallsign: live.currentDraft.callsign.value,
+                    status: live.recognitionStatus,
+                    warning: radio ? null : live.warningMessage,
+                    recording: recording,
+                    microphoneDenied: _microphoneDenied(recorder),
+                  ),
                 const SizedBox(height: AppLayout.groupGap),
                 Text(
                   recording ? l10n.stationCurrent : l10n.stationParameters,
@@ -151,6 +185,19 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                 _StationParametersSummary(
                   parameters: current?.parameters ?? parameters,
                 ),
+                if (contest != null)
+                  Text(
+                    '${contest.year} CQ WPX SSB · ${contest.callsign} · ${l10n.contestSingle}',
+                  ),
+                if (recording &&
+                    contest != null &&
+                    live?.currentDraft.contestExchange != null)
+                  _LiveContestButton(
+                    station: active!,
+                    draft: live!.currentDraft,
+                    capture: capture,
+                    enabled: !disabled,
+                  ),
                 if (parameters.activation case final activation?)
                   Text(
                     [
@@ -195,12 +242,13 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                           : () => _changeParameters(active, pick: false),
                       child: Text(l10n.editField),
                     ),
-                    OutlinedButton(
-                      onPressed: disabled
-                          ? null
-                          : () => _changeParameters(active, pick: true),
-                      child: Text(l10n.stationPick),
-                    ),
+                    if (parameters.satellite == null)
+                      OutlinedButton(
+                        onPressed: disabled
+                            ? null
+                            : () => _changeParameters(active, pick: true),
+                        child: Text(l10n.stationPick),
+                      ),
                     if (active == null)
                       OutlinedButton(
                         onPressed: disabled || !sessions.hasValue
@@ -208,10 +256,36 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                             : _selectActivity,
                         child: Text(l10n.fieldTemplate),
                       ),
+                    if (contest == null &&
+                        parameters.activation == null &&
+                        (active == null || parameters.satellite != null))
+                      OutlinedButton.icon(
+                        onPressed: disabled || !sessions.hasValue
+                            ? null
+                            : () => _selectSatellite(active),
+                        icon: const Icon(Icons.satellite_alt_outlined),
+                        label: Text(l10n.satelliteQso),
+                      ),
+                    if (active == null)
+                      OutlinedButton(
+                        onPressed: disabled || !sessions.hasValue
+                            ? null
+                            : _selectContest,
+                        child: Text(l10n.contestSetup),
+                      ),
+                    if (active == null && contest != null)
+                      TextButton(
+                        onPressed: disabled
+                            ? null
+                            : () => setState(
+                                () => _parameters = _parameters.withScenario(),
+                              ),
+                        child: Text(l10n.contestClear),
+                      ),
                   ],
                 ),
-                if (localAsr) Text(l10n.localAsrRecordHelp),
-                if (active == null && !localAsr)
+                if (localAsr && contest == null) Text(l10n.localAsrRecordHelp),
+                if (active == null && !localAsr && contest == null)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.stationCloud),
@@ -235,7 +309,10 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                       label: Text(l10n.stationEnd),
                     ),
                 ],
-                if (!localAsr && !recording && (active?.allowCloud ?? _cloud))
+                if (contest == null &&
+                    !localAsr &&
+                    !recording &&
+                    (active?.allowCloud ?? _cloud))
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.cockpitStationLive),
@@ -272,12 +349,23 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!recording && active?.parameters.activation != null)
+                if (!recording && active != null && staged)
                   OutlinedButton.icon(
-                    onPressed: disabled ? null : () => _enterManual(active!),
+                    onPressed: disabled
+                        ? null
+                        : () => _run(() => _enterManual(active)),
                     icon: const Icon(Icons.edit_outlined),
                     label: Text(l10n.manualQso),
                   ),
+                if (recording && active != null)
+                  if (contest != null)
+                    OutlinedButton.icon(
+                      onPressed: disabled
+                          ? null
+                          : () => _run(() => capture.finishSegment(active)),
+                      icon: const Icon(Icons.pause),
+                      label: Text(l10n.contestPause),
+                    ),
                 if (recording && active != null)
                   OutlinedButton.icon(
                     onPressed: disabled ? null : () => _end(active),
@@ -293,12 +381,13 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   onPressed: disabled || !sessions.hasValue
                       ? null
                       : () => _run(() async {
-                          if (active == null && parameters.activation != null) {
+                          if (active == null && staged) {
                             await ref
                                 .read(stationRepositoryProvider)
                                 .start(
                                   parameters,
-                                  allowCloud: !localAsr && _cloud,
+                                  allowCloud:
+                                      contest == null && !localAsr && _cloud,
                                 );
                             ref.invalidate(stationSessionsProvider);
                           } else if (active != null && recording) {
@@ -320,7 +409,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                   icon: Icon(
                     recording
                         ? Icons.skip_next
-                        : active == null && parameters.activation != null
+                        : active == null && staged
                         ? Icons.flag_outlined
                         : Icons.mic,
                   ),
@@ -328,7 +417,11 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                     recording
                         ? l10n.stationNext
                         : active == null
-                        ? parameters.activation != null
+                        ? contest != null
+                              ? l10n.contestStart
+                              : parameters.satellite != null
+                              ? l10n.satelliteStartSession
+                              : staged
                               ? l10n.fieldStartSession
                               : l10n.stationStart
                         : l10n.stationResume,
@@ -346,20 +439,24 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     if (!await _confirmStationEnd(context) || !mounted) return;
     await ref.read(stationCaptureProvider.notifier).end(station);
     if (!mounted) return;
-    setState(() => _parameters = station.parameters.withActivation(null));
+    setState(() => _parameters = station.parameters.withScenario());
     await _review(station);
   });
 
   Future<void> _review(StationSession station) =>
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (context) => Scaffold(
-            appBar: AppBar(title: Text(context.l10n.stationReview)),
-            body: ListView(
-              padding: const EdgeInsets.all(AppLayout.gutter),
-              children: [_StationProgress(session: station, review: true)],
-            ),
-          ),
+          builder: (context) => station.parameters.contest != null
+              ? _ContestReviewScreen(station)
+              : Scaffold(
+                  appBar: AppBar(title: Text(context.l10n.stationReview)),
+                  body: ListView(
+                    padding: const EdgeInsets.all(AppLayout.gutter),
+                    children: [
+                      _StationProgress(session: station, review: true),
+                    ],
+                  ),
+                ),
         ),
       );
 
@@ -375,11 +472,55 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     setState(() => _parameters = _parameters.withActivation(result.activation));
   }
 
+  Future<void> _selectSatellite(StationSession? session) async {
+    final current = session?.parameters ?? _parameters;
+    final result = await showDialog<({SatelliteContact? satellite})>(
+      context: context,
+      builder: (_) => _SatelliteDialog(
+        initial: current.satellite,
+        station: true,
+        allowOrdinary: session == null,
+      ),
+    );
+    if (!mounted || result == null) return;
+    final updated = current.withScenario(satellite: result.satellite);
+    if (session == null) {
+      setState(() => _parameters = updated);
+    } else {
+      await _run(() async {
+        await ref
+            .read(stationRepositoryProvider)
+            .updateParameters(session.id, updated);
+        ref.invalidate(stationSessionsProvider);
+      });
+    }
+  }
+
+  Future<void> _selectContest() async {
+    final contest = await Navigator.of(context).push<WpxContest>(
+      MaterialPageRoute(
+        builder: (_) => _ContestSetupScreen(
+          initial: _parameters.contest,
+          callsign: ref.read(callsignProvider),
+        ),
+      ),
+    );
+    if (!mounted || contest == null) return;
+    setState(() => _parameters = _parameters.withScenario(contest: contest));
+  }
+
   Future<void> _enterManual(StationSession station) async {
-    final draft = station.newContact(
+    var draft = station.newContact(
       ref.read(recordingClockProvider)(),
       manual: true,
     );
+    if (draft.contestExchange != null) {
+      final serial = await ref
+          .read(qsoRepositoryProvider)
+          .nextContestSerial(station.id);
+      if (!mounted) return;
+      draft = draft.copyWith(contestExchange: ContestExchange(sent: serial));
+    }
     final band = effectiveAdifBand(draft);
     await Navigator.of(context).push<LogStatus>(
       MaterialPageRoute(
@@ -411,7 +552,11 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     if (!mounted || value == null) return;
     final updated = pick
         ? current.apply(value)
-        : value.withActivation(current.activation);
+        : value.withScenario(
+            activation: current.activation,
+            contest: current.contest,
+            satellite: current.satellite,
+          );
     if (session == null) {
       setState(() => _parameters = updated);
     } else {
@@ -434,6 +579,7 @@ class _StationParametersSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final frequency = parameters.frequency;
+    final mode = parameters.contactMode;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppLayout.smallGap),
       child: Wrap(
@@ -441,12 +587,14 @@ class _StationParametersSummary extends StatelessWidget {
         runSpacing: AppLayout.smallGap,
         children: [
           if (parameters.name.isNotEmpty) Text(parameters.name),
-          Text(
-            '${l10n.frequency} ${frequency.isEmpty ? '—' : '$frequency MHz'}',
-          ),
-          Text(
-            '${l10n.mode} ${parameters.mode.isEmpty ? '—' : parameters.mode}',
-          ),
+          if (parameters.satellite case final satellite?)
+            for (final line in _satelliteLabels(l10n, satellite)) Text(line)
+          else ...[
+            Text(
+              '${l10n.frequency} ${frequency.isEmpty ? '—' : '$frequency MHz'}',
+            ),
+            Text('${l10n.mode} ${mode.isEmpty ? '—' : mode}'),
+          ],
           Text(
             '${l10n.power} ${parameters.power.isEmpty ? '—' : parameters.power}',
           ),
@@ -485,9 +633,7 @@ class _StationProgress extends ConsumerWidget {
               const SizedBox(height: AppLayout.groupGap),
               Text('${l10n.stationCompleted} ${drafts.length}'),
               if (drafts.isEmpty) Text(l10n.stationNothing),
-              if (review &&
-                  session.parameters.activation != null &&
-                  drafts.isNotEmpty)
+              if (review && session.parameters.hasTemplate && drafts.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
@@ -507,9 +653,13 @@ class _StationProgress extends ConsumerWidget {
                     [
                       if (draft.recordedAt case final time?)
                         _formatDateTime(time.toLocal()),
-                      if (draft.frequency.value.isNotEmpty)
-                        '${draft.frequency.value} MHz',
-                      if (draft.mode.value.isNotEmpty) draft.mode.value,
+                      if (draft.satellite case final satellite?)
+                        ..._satelliteLabels(l10n, satellite)
+                      else ...[
+                        if (draft.frequency.value.isNotEmpty)
+                          '${draft.frequency.value} MHz',
+                        if (draft.mode.value.isNotEmpty) draft.mode.value,
+                      ],
                       if (draft.stationLocation?.isNotEmpty == true)
                         draft.stationLocation!,
                       if (_fieldActivitySummary(l10n, draft.mapDetails)
@@ -574,9 +724,7 @@ class _StationProgress extends ConsumerWidget {
                           tooltip: l10n.stationCorrect,
                           itemBuilder: (_) => [
                             if (index > 0 &&
-                                drafts[index - 1].canJoinStationAudio &&
-                                draft.canJoinStationAudio &&
-                                !draft.hasOperatorEdits)
+                                drafts[index - 1].canJoinFollowing(draft))
                               PopupMenuItem(
                                 value: true,
                                 child: Text(l10n.stationJoin),
@@ -600,7 +748,7 @@ class _StationProgress extends ConsumerWidget {
         );
   }
 
-  Future<void> _correct(
+  static Future<void> _correct(
     BuildContext context,
     WidgetRef ref,
     QsoDraft draft,
@@ -609,7 +757,9 @@ class _StationProgress extends ConsumerWidget {
     final l10n = context.l10n;
     final title = first == null ? l10n.stationDiscard : l10n.stationJoin;
     final message = first == null
-        ? l10n.stationDiscardConfirm
+        ? draft.contestExchange == null
+              ? l10n.stationDiscardConfirm
+              : l10n.contestDiscardConfirm
         : l10n.stationJoinConfirm;
     final consent = await showDialog<bool>(
       context: context,
@@ -821,26 +971,30 @@ class _StationProfileFormState extends State<_StationProfileForm> {
               ),
               const SizedBox(height: AppLayout.groupGap),
             ],
-            TextFormField(
-              controller: _frequency,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+            if (widget.initial.satellite == null) ...[
+              TextFormField(
+                controller: _frequency,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: '${l10n.frequency} (MHz)',
+                ),
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty && _kind == StationProfileKind.preset) {
+                    return null;
+                  }
+                  final rate = double.tryParse(text);
+                  return rate != null && rate >= 0.1 && rate <= 30000
+                      ? null
+                      : l10n.invalidFrequency;
+                },
               ),
-              decoration: InputDecoration(labelText: '${l10n.frequency} (MHz)'),
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty && _kind == StationProfileKind.preset) {
-                  return null;
-                }
-                final rate = double.tryParse(text);
-                return rate != null && rate >= 0.1 && rate <= 30000
-                    ? null
-                    : l10n.invalidFrequency;
-              },
-            ),
-            const SizedBox(height: AppLayout.groupGap),
-            _ModeDropdown(value: _mode, onChanged: (value) => _mode = value),
-            const SizedBox(height: AppLayout.groupGap),
+              const SizedBox(height: AppLayout.groupGap),
+              _ModeDropdown(value: _mode, onChanged: (value) => _mode = value),
+              const SizedBox(height: AppLayout.groupGap),
+            ],
             if (_kind == StationProfileKind.preset) ...[
               TextFormField(
                 controller: _power,

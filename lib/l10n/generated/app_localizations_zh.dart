@@ -358,7 +358,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vrn76AllowLive => '允许本次连接使用云端实时转写';
 
   @override
-  String get vrn76LiveHelp => '开启后，开始记录时可将接收音频发送给已配置的实时转写服务。';
+  String get vrn76LiveHelp => '选择实时转写并开始记录后，接收音频将发送给已配置的实时转写服务。每次连接都要重新授权。';
+
+  @override
+  String get vrn76RealtimeBeforeConnect =>
+      '当前开始只会本地录音。要实时转写，请先仅连接、允许本次连接并配置模型。';
+
+  @override
+  String get vrn76RealtimePermissionNeeded =>
+      '本次连接尚未授权实时转写。要实时转写，请在下一次开始记录前打开蓝牙面板授权。';
+
+  @override
+  String get vrn76RealtimeModelNeeded => '未配置可用的实时转写模型或凭据。请在 AI 模型设置中完成配置。';
+
+  @override
+  String get vrn76RealtimeFailed => '实时转写中断，录音仍在本地保存。请在下一段开始前重试。';
+
+  @override
+  String get vrn76SetRealtimeModel => '设置实时转写模型';
+
+  @override
+  String get vrn76StationCloudDisabled => '本场已选择本地录音。要实时转写，请在新场次中明确允许云端处理。';
+
+  @override
+  String get vrn76LocalModeSelected => '端侧录后模式在录音结束后转写。请在下一段开始前切换处理模式。';
+
+  @override
+  String get vrn76DiagAsr => '实时转写';
+
+  @override
+  String get vrn76DiagAsrConfigured => '实时转写配置';
+
+  @override
+  String get vrn76DiagAsrAuthorized => '本次连接已授权';
+
+  @override
+  String get vrn76DiagAsrFrames => '交给实时服务的 PCM 批次';
+
+  @override
+  String get vrn76DiagAsrResults => '临时 / 最终字幕事件';
 
   @override
   String get vrn76CaptureLocal => '本地录音 · 录后转写';
@@ -480,13 +518,127 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vrn76Updated => '调谐读数更新时间';
 
   @override
-  String get vrn76NoReading => '不可用';
+  String get vrn76NoReading => '—';
 
   @override
-  String get vrn76ControlWaiting => '等待手台调谐读数';
+  String get vrn76ControlWaiting => '正在读取手台…';
 
   @override
-  String get vrn76ControlUnavailable => '手台读数不可用';
+  String get vrn76ControlUnavailable => '手台读数未连接。';
+
+  @override
+  String get vrn76ControlPartial => '部分读数未收到。可在蓝牙面板重试读取。';
+
+  @override
+  String get vrn76ControlFailed => '手台读数连接失败。若 HT 已连接手台，请断开 HT 后重试读取。';
+
+  @override
+  String get vrn76ControlUnrecognized => '未识别到兼容的手台。请在蓝牙面板核对已配对设备。';
+
+  @override
+  String get vrn76ControlReady => '手台读数已连接';
+
+  @override
+  String get vrn76RetryControl => '重试读取';
+
+  @override
+  String get vrn76DiagnosticTitle => '蓝牙连接诊断';
+
+  @override
+  String get vrn76DiagRefresh => '刷新检查';
+
+  @override
+  String get vrn76DiagSystem => '系统蓝牙';
+
+  @override
+  String get vrn76DiagPermission => '附近设备权限';
+
+  @override
+  String get vrn76DiagBluetooth => '蓝牙开关';
+
+  @override
+  String get vrn76DiagAllowed => '已允许';
+
+  @override
+  String get vrn76DiagDenied => '未允许';
+
+  @override
+  String get vrn76DiagOn => '已开启';
+
+  @override
+  String get vrn76DiagOff => '已关闭';
+
+  @override
+  String get vrn76DiagUnknown => '未知';
+
+  @override
+  String get vrn76DiagNotConnected => '未连接';
+
+  @override
+  String vrn76DiagPaired(int count) {
+    return '已配对 $count 台';
+  }
+
+  @override
+  String get vrn76DiagSelectedPaired => '已选设备仍已配对';
+
+  @override
+  String get vrn76DiagOpeningControl => '正在打开读数通道…';
+
+  @override
+  String get vrn76DiagIdentifying => '读数通道已打开，正在识别手台…';
+
+  @override
+  String get vrn76DiagPartial => '已识别手台，部分读数未收到。';
+
+  @override
+  String get vrn76DiagCheckFailed => '无法读取系统蓝牙状态。可刷新检查。';
+
+  @override
+  String get vrn76DiagChooseDevice => '返回蓝牙面板，选择已配对的手台并连接。';
+
+  @override
+  String get vrn76DiagRetryHelp => '可单独重试读数，当前录音会继续。';
+
+  @override
+  String get vrn76DiagControl => '读数通道与握手';
+
+  @override
+  String get vrn76DiagFirmware => '手台固件版本（协议值）';
+
+  @override
+  String get vrn76DiagIdentity => '设备信息回包';
+
+  @override
+  String get vrn76DiagReplyFormat => '设备信息格式';
+
+  @override
+  String get vrn76DiagStatus => '手台状态回包';
+
+  @override
+  String get vrn76DiagAudio => '蓝牙音频';
+
+  @override
+  String get vrn76DiagAudioLink => '音频通道';
+
+  @override
+  String get vrn76DiagFrames => '有效帧数 / 无效帧数';
+
+  @override
+  String get vrn76DiagLastAudio => '最近有效音频';
+
+  @override
+  String get vrn76DiagNoReply => '尚无有效数据';
+
+  @override
+  String vrn76DiagAge(int seconds) {
+    return '$seconds 秒前收到有效数据';
+  }
+
+  @override
+  String vrn76DiagTimeouts(int count) {
+    return '超时 $count 次';
+  }
 
   @override
   String get vrn76Vfo => '频率模式';
@@ -637,7 +789,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stationNextParameters => '下一台使用的参数';
 
   @override
-  String get stationServiceProbeDetail => '向所选模型发送一条简短的测试提示。供应商可能对此请求计费。';
+  String get stationServiceProbeDetail => '将简短测试文本和 API 密钥发送给所选服务，可能产生费用。';
 
   @override
   String get stationMode => '架台会话';
@@ -1450,6 +1602,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filterSummary => '筛选条件';
 
   @override
+  String get reviewUnsavedTitle => '离开前保存本次编辑？';
+
+  @override
+  String get recordingOpenAppPermissions => '打开应用权限';
+
+  @override
+  String get cockpitCounterpartyPower => '发射功率';
+
+  @override
+  String get reviewKeepEditing => '继续填写';
+
+  @override
+  String get reviewDiscardEdits => '放弃编辑';
+
+  @override
+  String get reviewChooseDateTime => '选择日期和时间';
+
+  @override
+  String get reviewFillField => '请补填这个字段';
+
+  @override
+  String get exportConfirmedPending => '已确认、待导出';
+
+  @override
+  String get exportHistoryLoadFailed => '无法加载导出历史。';
+
+  @override
+  String get exportWriteFailed => '无法保存导出文件，请重试。';
+
+  @override
+  String get exportFileNameUnavailable => '早期导出文件';
+
+  @override
+  String get exportOpenFile => '打开导出文件';
+
+  @override
+  String get exportOpenFailed => '无法打开导出文件。';
+
+  @override
+  String get exportPreviewTruncated => '预览仅显示文件开头。';
+
+  @override
+  String exportHistoryWriteFailed(String fileName) {
+    return '已保存 $fileName，导出历史未能更新。';
+  }
+
+  @override
+  String get exportBandFromFrequency => '波段由频率推算';
+
+  @override
   String get generatedLog => '关联 QSO';
 
   @override
@@ -1712,6 +1914,126 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get save => '保存';
+
+  @override
+  String get contestSetup => '比赛模板';
+
+  @override
+  String get contestStart => '开始比赛场次';
+
+  @override
+  String get contestClear => '清除比赛模板';
+
+  @override
+  String get contestSingle => '单台 · 单操作员';
+
+  @override
+  String get contestEdition => '比赛日期（UTC）';
+
+  @override
+  String get contestProvisionalRules =>
+      '2027 年赛期已公布。本模板按 2026 年规则运行，参赛前请核对 2027 年规则。';
+
+  @override
+  String get contestOwnCall => '本台实际发送的呼号';
+
+  @override
+  String get contestCallIssue => '请输入实际发送的完整呼号';
+
+  @override
+  String get contestLocation => '台站位置代码';
+
+  @override
+  String get contestLocationHelp => '美国、加拿大台站请填写官方位置代码，其他台站填写 DX。';
+
+  @override
+  String get contestPower => '功率组别';
+
+  @override
+  String get contestAssistance => '通联提示辅助';
+
+  @override
+  String get contestAssisted => '使用辅助';
+
+  @override
+  String get contestUnassisted => '不使用辅助';
+
+  @override
+  String get contestCategoryBand => '参赛波段组别';
+
+  @override
+  String get contestSelectCategory => '请选择实际参赛组别';
+
+  @override
+  String get contestExchange => '比赛交换';
+
+  @override
+  String get contestEditExchange => '记录交换';
+
+  @override
+  String get contestSent => '本台发送';
+
+  @override
+  String get contestReceived => '本台接收';
+
+  @override
+  String get contestSentSerial => '本台发送的流水号';
+
+  @override
+  String get contestReceivedSerial => '本台收到的流水号';
+
+  @override
+  String get contestSerialHelp => '请输入 001 至 999999 的流水号。';
+
+  @override
+  String get contestSuggestedSerial => '保存时保留本台流水号。号码已发出时，请保存这条记录，即使交换还未填齐。';
+
+  @override
+  String get contestSerialUsed => '该流水号已由本场其他通联使用。请输入实际发送的号码。';
+
+  @override
+  String get contestSerialLimit => '本场已达到 Cabrillo 流水号上限。';
+
+  @override
+  String get contestSaveAndNext => '保存交换并切台';
+
+  @override
+  String get contestPause => '暂停录音';
+
+  @override
+  String get contestDiscardConfirm =>
+      '丢弃这段未完成的记录及录音？已经分配的本台流水号会保留。实际完成的通联应留在日志里。';
+
+  @override
+  String get contestDuplicate => '同场同波段可能重复';
+
+  @override
+  String get contestReview => '复核比赛日志';
+
+  @override
+  String get contestFixFields => '请先核对比赛必填项，再确认和导出。';
+
+  @override
+  String get contestTimeIssue => '赛期内的日期和时间（UTC）';
+
+  @override
+  String get contestBandIssue => 'WPX 频率和波段';
+
+  @override
+  String get contestModeIssue => 'SSB 模式（SSB、LSB 或 USB）';
+
+  @override
+  String get contestReviewRule =>
+      '复核比赛期间录下的日志。WPX 规则禁止赛后利用录音、数据库或其他通联确认方式更正呼号和交换信息。';
+
+  @override
+  String get contestPreview => '预览 Cabrillo';
+
+  @override
+  String get contestSaveLocal => '保存 Cabrillo 到本机';
+
+  @override
+  String get contestSaved => 'Cabrillo 已保存。';
 
   @override
   String get sortDate => '日期';
@@ -2541,7 +2863,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localAsrSettingsHelp => '在本机转写已保存的中英文录音，无需云端密钥。录音和转写文本留在本机。';
 
   @override
-  String get localAsrRecordHelp => '录音结束后打开已保存的条目，选择「在本机转写」。';
+  String get localAsrRecordHelp => '模型已安装时，录音保存后会自动在本机转写。需要重试时可打开已保存的录音。';
 
   @override
   String localAsrRequirements(String bytes) {
@@ -2636,6 +2958,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localAsrDownloadFailed => '模型下载失败。请检查网络或导入模型文件。';
+
+  @override
+  String get localAsrDownloadTimeout => '连接模型站点或传输超时。可重试，或从电脑保存模型文件后导入。';
+
+  @override
+  String get localAsrDownloadDns => '无法解析模型站点。请检查网络，或导入已下载的模型文件。';
+
+  @override
+  String get localAsrDownloadTls => '模型站点的安全连接失败。可导入已下载并校验的模型文件。';
+
+  @override
+  String get localAsrDownloadSource => '模型站点暂时无法提供文件。可重试，或导入已下载的模型文件。';
+
+  @override
+  String get localAsrCopyDiagnostics => '复制模型诊断';
+
+  @override
+  String get localAsrImportHelp =>
+      '手机无法下载时，可从电脑保存同名文件到手机的「下载」，再选择「导入模型文件」。应用会校验文件。';
 
   @override
   String get localAsrStorage => '无法打开或保存模型文件。请检查存储后重试。';
@@ -2760,4 +3101,246 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fieldExportReviewed => '已确认和已导出';
+
+  @override
+  String get recordingSetup => '录音与转写';
+
+  @override
+  String get recordingSetupHelp => '选择下次通联的记录方式，可在记录页随时切换。';
+
+  @override
+  String get recordOnly => '只录音';
+
+  @override
+  String get deviceTranscription => '本机录后转写';
+
+  @override
+  String get cloudTranscription => '云端录后转写';
+
+  @override
+  String get cloudTranscriptionTab => '云端录后';
+
+  @override
+  String get recordSetupLocalTab => '本机录后';
+
+  @override
+  String get liveCaptions => '实时字幕';
+
+  @override
+  String get optionalLogAi => 'AI 整理日志（可选）';
+
+  @override
+  String get optionalLogAiHelp => '将转写文字和电台资料发送给所选服务，可能产生费用。可单独使用转写。';
+
+  @override
+  String get setupLocalAudio => '音频留在本机。';
+
+  @override
+  String get setupDeviceHelp => '录音保存后在本机转写，可从复核页重试。';
+
+  @override
+  String get setupCloudAudio => '录音结束时将手机音频发往所选服务，可能产生费用。';
+
+  @override
+  String get setupLiveAudio => '录音时将音频发往通义，可能产生费用。';
+
+  @override
+  String get setupRadioAfter => '此模式下 VR-N76 的音频留在本机，可在复核页使用本机转写。';
+
+  @override
+  String get setupCurrentMode => '记录页已选';
+
+  @override
+  String get setupCanUse => '可用';
+
+  @override
+  String get setupNeedsConfig => '待配置';
+
+  @override
+  String get setupUnchecked => '已配置 · 未验证';
+
+  @override
+  String get setupChecked => '已验证连接';
+
+  @override
+  String setupSelectedService(String name) {
+    return '当前服务：$name';
+  }
+
+  @override
+  String get setupAvailableActions => '配置转写';
+
+  @override
+  String get setupManageService => '更改服务';
+
+  @override
+  String get setupUseMode => '用于记录';
+
+  @override
+  String get setupSavedKey => '已保存密钥 ••••••••';
+
+  @override
+  String get setupKeyNeeded => '填写此服务和地址对应的 API 密钥。';
+
+  @override
+  String setupNewService(String name) {
+    return '添加 $name';
+  }
+
+  @override
+  String get setupChooseService => '选择服务';
+
+  @override
+  String get setupAdvanced => '高级设置';
+
+  @override
+  String get setupSaveFailed => '配置保存失败。检查输入后可在此重试。';
+
+  @override
+  String get setupLoadFailed => '无法读取配置，请重试。';
+
+  @override
+  String get setupNoSafeProbe => '实际连通性将在使用此服务时检验。';
+
+  @override
+  String get setupDisableAi => '停用 AI 整理';
+
+  @override
+  String get setupEnableDevice => '使用本机转写';
+
+  @override
+  String get setupDeviceInstalledIdle => '已安装 · 未启用';
+
+  @override
+  String get setupDeviceReady => '已安装 · 已启用';
+
+  @override
+  String get setupDeviceLoading => '正在读取模型状态…';
+
+  @override
+  String get setupDeviceVerify => '正在校验模型文件…';
+
+  @override
+  String get setupDeviceImport => '正在导入模型…';
+
+  @override
+  String get setupDeviceFailed => '下载失败。可重试或导入模型文件。';
+
+  @override
+  String get setupRadioService => '实时服务';
+
+  @override
+  String get setupRadioAuthorized => '已授权发送';
+
+  @override
+  String get setupRadioNotAuthorized => '待授权发送';
+
+  @override
+  String get setupRadioConnect => '连接 VR-N76';
+
+  @override
+  String get setupRadioAllow => '授权实时字幕';
+
+  @override
+  String get setupRecordCloud => '开始记录并用云端转写';
+
+  @override
+  String get setupRecordLive => '开始记录并显示实时字幕';
+
+  @override
+  String get setupModelAdvancedHint => '填写此用途兼容的模型标识。';
+
+  @override
+  String get setupProviderChanged => '更改服务地址后，请重新填写 API 密钥。';
+
+  @override
+  String get setupConfigureAi => '配置 AI 整理';
+
+  @override
+  String get setupManageLocal => '管理本机模型';
+
+  @override
+  String get setupGoToRecord => '进入记录';
+
+  @override
+  String get setupCurrentShort => '当前';
+
+  @override
+  String get setupUseShort => '使用';
+
+  @override
+  String get setupSetUpShort => '配置';
+
+  @override
+  String get setupInstallShort => '安装';
+
+  @override
+  String get setupManageShort => '管理';
+
+  @override
+  String get setupChangeShort => '更改';
+
+  @override
+  String get setupLoading => '正在读取配置…';
+
+  @override
+  String get setupAiOff => '未启用';
+
+  @override
+  String get setupDeviceAudioShort => '录音在本机转写。';
+
+  @override
+  String get setupCloudAudioShort => '录完上传音频，可能计费。';
+
+  @override
+  String get setupLiveAudioShort => '录音时上传音频，可能计费。';
+
+  @override
+  String get setupAiAudioShort => '发送文字和电台资料，可能计费。';
+
+  @override
+  String setupManageTask(String task) {
+    return '更改$task的服务';
+  }
+
+  @override
+  String get setupRadioLinked => '蓝牙已连接';
+
+  @override
+  String get setupRadioDisconnected => '蓝牙未连接';
+
+  @override
+  String get satelliteQso => '卫星通联';
+
+  @override
+  String get satelliteStartSession => '开始卫星场次';
+
+  @override
+  String get satelliteCardTx => '上行发射';
+
+  @override
+  String get satelliteName => '卫星名称';
+
+  @override
+  String get satelliteUplink => '上行（本台发射）';
+
+  @override
+  String get satelliteDownlink => '下行（本台接收）';
+
+  @override
+  String get satelliteUnknown => '未知';
+
+  @override
+  String get satelliteOptional => '未知信息可以留空。';
+
+  @override
+  String get satelliteInvalidName => 'ADIF 卫星名称请使用 ASCII 字符。';
+
+  @override
+  String get satelliteRequirements => '填写呼号、时间和双方信号报告后即可确认。';
+
+  @override
+  String satelliteDirectionValue(String direction, String value) {
+    return '$direction · $value';
+  }
 }

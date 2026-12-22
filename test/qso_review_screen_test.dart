@@ -7,11 +7,107 @@ import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/qso_activation.dart';
+import 'package:qso_scribe_app/src/domain/qso_satellite.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets(
+    'satellite review edits RX separately and retries a failed save',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 720);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _CapturingQsoRepository()..failNextSave = true;
+      final time = DateTime.utc(2026, 12, 18, 12);
+      final station = StationSession(
+        id: 'satellite-session',
+        startedAt: time,
+        allowCloud: false,
+        parameters: const StationParameters(
+          satellite: SatelliteContact(
+            name: 'TEST-SAT',
+            uplink: SatelliteLink(frequency: '435.25', mode: 'LSB'),
+            downlink: SatelliteLink(frequency: '145.95', mode: 'USB'),
+          ),
+        ),
+      );
+      final draft = station
+          .newContact(time, manual: true)
+          .copyWith(
+            callsign: const QsoField(value: 'N1TEST', reviewed: true),
+            sentRst: const QsoField(value: '59', reviewed: true),
+            receivedRst: const QsoField(value: '57', reviewed: true),
+          );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appSettingsProvider.overrideWith(_TestAppSettingsNotifier.new),
+            stationEquipmentProvider.overrideWith(
+              _EmptyStationEquipmentNotifier.new,
+            ),
+            qsoRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            theme: buildAppTheme(Brightness.dark),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: QsoReviewScreen(draft: draft),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final satelliteButton = find.widgetWithText(
+        OutlinedButton,
+        'Satellite QSO',
+      );
+      await tester.drag(find.byType(ListView), const Offset(0, -275));
+      await tester.pumpAndSettle();
+      await tester.tap(satelliteButton);
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(AlertDialog)),
+      );
+      final downlink = find.widgetWithText(TextFormField, l10n.frequency).last;
+      await tester.ensureVisible(downlink);
+      await tester.enterText(downlink, '-1');
+      await tester.pumpAndSettle();
+      final dialogSave = find.widgetWithText(FilledButton, l10n.save);
+      await tester.ensureVisible(dialogSave);
+      await tester.tap(dialogSave);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.adifInvalidFrequency), findsOneWidget);
+      await tester.ensureVisible(downlink);
+      await tester.enterText(downlink, '');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(dialogSave);
+      await tester.tap(dialogSave);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      final confirm = find.widgetWithText(FilledButton, 'Confirm and save');
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(repository.saved, isNull);
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(repository.saved?.frequency.value, '435.25');
+      expect(repository.saved?.satellite?.downlink.frequency, isEmpty);
+      expect(repository.saved?.satellite?.downlink.mode, 'USB');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('field references validate and cancel independently at 320 dp', (
     tester,
   ) async {
@@ -163,6 +259,12 @@ void main() {
       expect(find.text('Confirm and save'), findsNothing);
       await tester.enterText(callsign, 'K1ABC/P');
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save your edits before leaving?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('K1ABC/P'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Keep pending review'));
       await tester.pumpAndSettle();
@@ -172,6 +274,16 @@ void main() {
       expect(saved.dateTime.value!.isBefore(before), isFalse);
       expect(saved.status, LogStatus.needsReview);
       expect(find.byType(FirstRunSetupScreen), findsOneWidget);
+      await tester.tap(find.text('Enter QSO manually'));
+      await tester.pumpAndSettle();
+      await tester.enterText(callsign, 'W1AW');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+      expect(repository.saved?.status, LogStatus.draft);
+      expect(repository.saved?.callsign.value, 'W1AW');
     },
   );
 

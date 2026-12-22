@@ -8,6 +8,8 @@ import 'package:qso_scribe_app/l10n/generated/app_localizations.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/settings_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/domain/service_contracts.dart';
+import 'package:qso_scribe_app/src/services/station_realtime_capture.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
@@ -16,6 +18,209 @@ import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  testWidgets(
+    'Chinese cockpit updates its equipment rows from subtitle events',
+    (tester) async {
+      _viewport(tester, const Size(844, 360));
+      final started = DateTime.utc(2026);
+      final recorder = RecordingSessionNotifier();
+      final source = _CockpitSpeech();
+      final live = _TestCapture(
+        _draft(started).copyWith(
+          sentRst: const QsoField(value: '57'),
+          receivedRst: const QsoField(value: ''),
+        ),
+      );
+      final scope = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(_DisplaySettings()),
+          recordingSessionProvider.overrideWith(() => recorder),
+          qsoCaptureProvider.overrideWith(() => live),
+        ],
+      );
+      addTearDown(scope.dispose);
+      recorder.buildForTest(scope, started);
+      await tester.pumpWidget(
+        _fixture(
+          scope,
+          const QsoCockpit(mode: TranscriptionMode.streaming),
+          locale: const Locale('zh'),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      late final StationRealtimeCapture transport;
+      transport = StationRealtimeCapture(
+        resolve: () async => source,
+        onChange: () => live.showLive(transport.visible),
+        onStable: (_) {},
+      );
+      await tester.pump();
+      source.sentence('我在深圳南山，用 FT-65', id: '1');
+      await tester.pump();
+      final rig = find.text('FT-65').hitTestable();
+      expect(rig, findsOneWidget);
+      final rigPosition = tester.getTopLeft(rig);
+      expect(rigPosition.dx, greaterThan(550));
+      expect(find.text('深圳南山'), findsOneWidget);
+
+      source.sentence('天线是原装短天线，发射功率五瓦，给你五九', id: '2', isFinal: false);
+      await tester.pump();
+      expect(find.text('原装短天线').hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(rig), rigPosition);
+      expect(find.text('59').hitTestable(), findsOneWidget);
+      expect(find.text('5 W').hitTestable(), findsOneWidget);
+      expect(transport.stable, hasLength(1));
+
+      source.sentence('天线是原装短天线，发射功率五瓦，给你五九', id: '2');
+      source.sentence('更正，我用八重洲 FT-七零D', id: '3');
+      source.sentence('现在改成两瓦了', id: 'power');
+      source.sentence('同频插话，这里是 K1NEW，我用 IC-7300', id: '4');
+      await tester.pump();
+      expect(find.text('八重洲 FT-70D').hitTestable(), findsOneWidget);
+      expect(find.text('IC-7300'), findsNothing);
+      expect(find.text('59').hitTestable(), findsOneWidget);
+      expect(find.text('2 W').hitTestable(), findsOneWidget);
+      await tester.runAsync(transport.finish);
+      live.freshSegment();
+      await tester.pump();
+      expect(find.text('八重洲 FT-70D'), findsNothing);
+      expect(find.text('原装短天线'), findsNothing);
+      expect(find.text('2 W'), findsNothing);
+    },
+  );
+
+  testWidgets('radio cockpit shows the reason for a local realtime fallback', (
+    tester,
+  ) async {
+    _viewport(tester, const Size(844, 360));
+    final recorder = RecordingSessionNotifier();
+    final live = _TestCapture(_draft(DateTime.utc(2026)));
+    final radio = Vrn76Receiver(supported: true);
+    addTearDown(radio.dispose);
+    final scope = ProviderContainer(
+      overrides: [
+        settingsRepositoryProvider.overrideWithValue(_DisplaySettings()),
+        recordingSessionProvider.overrideWith(() => recorder),
+        qsoCaptureProvider.overrideWith(() => live),
+        streamingConfiguredProvider.overrideWith((_) async => true),
+        vrn76ReceiverProvider.overrideWithValue(radio),
+        vrn76StatusProvider.overrideWith(
+          (_) => Stream.value((
+            selected: true,
+            listening: false,
+            allowRealtime: false,
+            phase: Vrn76Phase.waiting,
+            audioCode: null,
+            controlCode: null,
+            controlStage: Vrn76ControlStage.idle,
+            frames: 0,
+            rejected: 0,
+            audioMs: 0,
+            level: 0,
+            interrupted: false,
+            tuning: null,
+            battery: null,
+            signal: null,
+          )),
+        ),
+      ],
+    );
+    addTearDown(scope.dispose);
+    await tester.pumpWidget(
+      _fixture(scope, const QsoCockpit(mode: TranscriptionMode.streaming)),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(QsoCockpit)));
+    expect(find.text(l.vrn76RealtimePermissionNeeded), findsOneWidget);
+    recorder.setSession(
+      RecordingSessionState(
+        isRecording: true,
+        elapsed: const Duration(seconds: 1),
+        mode: TranscriptionMode.localAfterQso,
+        startedAt: DateTime.utc(2026),
+      ),
+    );
+    live.localWarning('vrn76_realtime_permission_needed');
+    await tester.pumpAndSettle();
+    expect(find.text(l.stationLocal), findsOneWidget);
+    expect(find.text(l.vrn76RealtimePermissionNeeded), findsOneWidget);
+    expect(find.text(l.liveTranscript), findsNothing);
+  });
+
+  testWidgets(
+    'diagnostics open before connecting and copy a narrow-screen summary',
+    (tester) async {
+      _viewport(tester, const Size(400, 340));
+      const radioMethods = MethodChannel('qso_scribe/vrn76');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String? clipboard;
+      messenger.setMockMethodCallHandler(radioMethods, (call) async {
+        return switch (call.method) {
+          'paired' => [
+            {'id': 1, 'name': 'Private fixture device'},
+          ],
+          'inspect' => {
+            'appVersion': '0.6.0-vrn76-test',
+            'appBuild': 20,
+            'androidVersion': '17',
+            'androidSdk': 37,
+            'permission': true,
+            'hasBluetooth': true,
+            'enabled': true,
+            'pairedCount': 1,
+            'address': 'FF:FF:FF:FF:FF:FF',
+            'name': 'Private fixture device',
+          },
+          _ => null,
+        };
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(radioMethods, null);
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      final radio = Vrn76Receiver(supported: true);
+      addTearDown(radio.dispose);
+      final scope = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(_DisplaySettings()),
+          qsoCaptureProvider.overrideWith(
+            () => _TestCapture(_draft(DateTime.utc(2026))),
+          ),
+          vrn76ReceiverProvider.overrideWithValue(radio),
+        ],
+      );
+      addTearDown(scope.dispose);
+      await tester.pumpWidget(_fixture(scope, const QsoCockpit(), scale: 1.3));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.byType(QsoCockpit)));
+      await tester.tap(find.byTooltip(l.vrn76Title));
+      await tester.pumpAndSettle();
+      final diagnostics = find.text(l.vrn76DiagnosticTitle);
+      await tester.ensureVisible(diagnostics);
+      await tester.tap(diagnostics);
+      await tester.pumpAndSettle();
+      expect(find.text(l.vrn76DiagChooseDevice), findsOneWidget);
+      await tester.tap(find.text(l.vrn76Diagnostic));
+      await tester.pumpAndSettle();
+      expect(clipboard, contains('app_build=20'));
+      expect(clipboard, contains('audio_stage=idle'));
+      expect(clipboard, contains('selected_paired=unknown'));
+      expect(clipboard, isNot(contains('Private fixture device')));
+      expect(clipboard, isNot(contains('FF:FF')));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   for (final language in ['en', 'zh']) {
     testWidgets('VR-N76 cockpit and display switches in $language at 1.3×', (
       tester,
@@ -39,6 +244,7 @@ void main() {
         phase: offline ? Vrn76Phase.closed : Vrn76Phase.receiving,
         audioCode: null,
         controlCode: null,
+        controlStage: Vrn76ControlStage.ready,
         frames: 16,
         rejected: 0,
         audioMs: 64,
@@ -282,7 +488,9 @@ void main() {
         await tester.tap(find.widgetWithText(SwitchListTile, label));
         await tester.pump();
       }
-      expect((await settings.loadVrn76HiddenFields()).length, 14);
+      final hidden = await settings.loadVrn76HiddenFields();
+      expect(hidden, contains('txPower'));
+      expect(hidden, hasLength(15));
       await tester.tap(
         find.byTooltip(
           MaterialLocalizations.of(
@@ -790,8 +998,20 @@ class _TestCapture extends QsoCaptureNotifier {
 
   void finalizeSentence() => state = AsyncData(_state(true));
 
+  void showLive(List<TranscriptSegment> segments) => state = AsyncData(
+    state.requireValue.copyWith(transcriptSegments: segments),
+  );
+
   void connection(LiveRecognitionStatus status) =>
       state = AsyncData(state.requireValue.copyWith(recognitionStatus: status));
+
+  void localWarning(String warning) => state = AsyncData(
+    QsoCaptureState(
+      currentDraft: draft,
+      recognitionStatus: LiveRecognitionStatus.local,
+      warningMessage: warning,
+    ),
+  );
 
   void freshSegment() => state = AsyncData(
     QsoCaptureState(
@@ -830,4 +1050,29 @@ class _TestCapture extends QsoCaptureNotifier {
       ),
     ],
   );
+}
+
+class _CockpitSpeech implements SpeechTranscriptionProvider {
+  final _events = StreamController<TranscriptSegment>.broadcast(sync: true);
+
+  @override
+  Stream<TranscriptSegment> get transcriptEvents => _events.stream;
+  @override
+  Future<void> startSession() async {}
+  @override
+  Future<void> sendAudioFrame(AudioFrame frame) async {}
+  @override
+  Future<void> stop() async {
+    unawaited(_events.close());
+  }
+
+  void sentence(String text, {required String id, bool isFinal = true}) =>
+      _events.add(
+        TranscriptSegment(
+          id: id,
+          speaker: TranscriptSpeaker.other,
+          text: text,
+          isFinal: isFinal,
+        ),
+      );
 }

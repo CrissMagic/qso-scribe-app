@@ -39,8 +39,8 @@
 | 阶段 | 范围 |
 | --- | --- |
 | 正式发布 | [v0.1.9+10](https://github.com/CrissMagic/qso-scribe-app/releases/tag/v0.1.9%2B10)。 |
-| 主线开发基线 | `7e8ecfc` 含连续通联和驾驶舱、端侧录后转写、ADIF 导入与查重、QRZ 批量上传、N76 试点、地图报告及 POTA/SOTA 活动流程。原 QSL 实现见 [#28](https://github.com/CrissMagic/qso-scribe-app/pull/28)，按 [#12](https://github.com/CrissMagic/qso-scribe-app/issues/12) 调整为日志内双向状态。 |
-| 在审 PR | [#30](https://github.com/CrissMagic/qso-scribe-app/pull/30) 卫星模板独立对主线。[#31](https://github.com/CrissMagic/qso-scribe-app/pull/31) N76 读数和转写修正、[#32](https://github.com/CrissMagic/qso-scribe-app/pull/32) 模型配置、[#33](https://github.com/CrissMagic/qso-scribe-app/pull/33) 驾驶舱及 [#34](https://github.com/CrissMagic/qso-scribe-app/pull/34) 比赛记录依次叠加，验收和合入进度以各 PR 为准。 |
+| 主线开发基线 | `abdeb06` 含连续通联、端侧录后转写、ADIF 导入与查重、QRZ 批量上传、地图报告及 POTA/SOTA。卫星上下行 [#30](https://github.com/CrissMagic/qso-scribe-app/pull/30)、N76 修正 [#31](https://github.com/CrissMagic/qso-scribe-app/pull/31)、模型配置 [#32](https://github.com/CrissMagic/qso-scribe-app/pull/32)、驾驶舱 [#33](https://github.com/CrissMagic/qso-scribe-app/pull/33) 和比赛记录 [#34](https://github.com/CrissMagic/qso-scribe-app/pull/34) 均已合入。 |
+| 本次范围调整 | 按 [#12](https://github.com/CrissMagic/qso-scribe-app/issues/12) 将 QSL 收发状态保留在日志内。[PR #35](https://github.com/CrissMagic/qso-scribe-app/pull/35) 记录对 [#28](https://github.com/CrissMagic/qso-scribe-app/pull/28) 原制卡流程的范围调整。 |
 | 待验收 | N76 的真实来话、HT 占用、长时录音和完整的音频到字幕链路，多厂商机型适配，以及分层 HAM 识别基线和微调效果。模拟、部分真机结果及正式发布各自记录。 |
 
-比赛测试库目前使用 SQLite v17，主线基线及此 QSL 变更使用 v16。继续用各自的测试库验证，比赛测试库须留在支持 v17 的构建。
+主线使用 SQLite v17。升级保留 v15/v16 日志、已有 QSL 收发状态及 v17 比赛流水号。
