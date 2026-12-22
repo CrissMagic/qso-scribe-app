@@ -52,6 +52,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
   bool _starting = false;
   bool _stopping = false;
   bool _interrupted = false;
+  String? _interruptionReason;
   String? _startupFault;
   Timer? _microphoneDeadline;
   String? _inputStatus;
@@ -62,6 +63,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
 
   String? get currentAudioPath => _audioPath;
   Stream<void> get interruptions => _interruptions.stream;
+  String? get interruptionReason => _interruptionReason;
   Stream<String?> get commands => _commands.stream;
   bool get backgroundActive => _foreground?.active == true;
   bool get notificationHidden =>
@@ -88,6 +90,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
     }
     _starting = true;
     _interrupted = false;
+    _interruptionReason = null;
     _startupFault = null;
     _inputStatus = null;
     _audioPath = null;
@@ -283,6 +286,7 @@ class RecordAudioCaptureService implements AudioCaptureService {
     }
     if (!_isRecording) return;
     _interrupted = true;
+    _interruptionReason = reason;
     _interruptions.add(null);
     // The start caller publishes its journal and RecordingSessionState first.
     Timer.run(() {

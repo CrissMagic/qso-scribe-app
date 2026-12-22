@@ -19,6 +19,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
+import java.util.UUID
 
 /** Activity permission gate. The service and notification never start a new capture. */
 internal class RecordingForegroundBridge(
@@ -159,7 +160,7 @@ class RecordingForegroundService : Service() {
         }
         session = request
         current = this
-        actionIdentity = "qso-recording:${++actionSequence}"
+        actionIdentity = "qso-recording:${UUID.randomUUID()}"
         var foregroundReady = false
         try {
             val serviceType = if (request.radio) {
@@ -207,7 +208,9 @@ class RecordingForegroundService : Service() {
         if (session == null || status == value) return
         if (stopping && value != "saving") return
         status = value
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(value))
+        runCatching {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(value))
+        }
     }
 
     private fun localizedContext(): Context = createConfigurationContext(Configuration(resources.configuration).apply {
@@ -255,6 +258,7 @@ class RecordingForegroundService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
                 if (value == "recording" || value == "waiting") {
                     addAction(android.R.drawable.ic_menu_save,
@@ -307,7 +311,6 @@ class RecordingForegroundService : Service() {
         private const val NOTIFICATION_ID = 2043
         private var pending: CaptureRequest? = null
         private var current: RecordingForegroundService? = null
-        private var actionSequence = 0L
 
         internal fun start(context: Context, request: CaptureRequest) {
             if (pending != null || current != null) {

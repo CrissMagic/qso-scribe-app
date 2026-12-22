@@ -790,12 +790,17 @@ class RecordingSessionNotifier extends Notifier<RecordingSessionState> {
     _timer?.cancel();
     state = state.copyWith(isProcessing: true);
     try {
-      final audioPath = await ref.read(audioCaptureServiceProvider).stop();
+      final service = ref.read(audioCaptureServiceProvider);
+      final audioPath = await service.stop();
+      final reason = service is RecordAudioCaptureService
+          ? service.interruptionReason
+          : null;
       state = state.copyWith(
         isRecording: false,
         isProcessing: false,
         audioPath: audioPath,
-        clearError: true,
+        errorMessage: reason,
+        clearError: reason == null,
       );
       return audioPath;
     } catch (error) {
@@ -1136,6 +1141,8 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     final audioPath = session.isRecording
         ? await recorder.stop()
         : session.audioPath;
+    interrupted =
+        interrupted || ref.read(recordingSessionProvider).errorMessage != null;
     final id = _recordingId;
     if (id == null) {
       if (interrupted) return null;

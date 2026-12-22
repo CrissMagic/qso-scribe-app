@@ -457,14 +457,17 @@ class StationCapture extends Notifier<StationSession?> {
       final path = ref.read(recordingSessionProvider).isRecording
           ? await recorder.stop()
           : null;
+      final inputInterrupted =
+          interrupted ||
+          ref.read(recordingSessionProvider).errorMessage != null;
       if (before != null) {
         final playable =
             path != null || await finalizeCapturedWav(before.audioPath!);
         await _seal(
           before,
           playable: playable,
-          interrupted: interrupted || (path == null && !before.vrn76Audio),
-          queue: queue && path != null,
+          interrupted: inputInterrupted || (path == null && !before.vrn76Audio),
+          queue: queue && path != null && !inputInterrupted,
           live: live,
           deferProcessing: deferProcessing,
         );
