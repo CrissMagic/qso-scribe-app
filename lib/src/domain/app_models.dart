@@ -67,6 +67,8 @@ class StationParameters {
   final StationActivation? activation;
   final WpxContest? contest;
 
+  String get contactMode => contest == null ? mode : 'SSB';
+
   String get displayName => [
     if (name.trim().isNotEmpty) name,
     if (activation case final value?) value.program.label,
@@ -142,7 +144,7 @@ class StationSession {
       dateTime: QsoField(value: time, reviewed: true),
       band: blank,
       frequency: snapshot(parameters.frequency),
-      mode: snapshot(contestMode),
+      mode: snapshot(parameters.contactMode),
       power: parameters.power.isEmpty ? null : snapshot(parameters.power),
       sentRst: blank,
       receivedRst: blank,
@@ -157,9 +159,6 @@ class StationSession {
           : const ContestExchange(),
     );
   }
-
-  String get contestMode =>
-      parameters.contest == null ? parameters.mode : 'SSB';
 }
 
 enum ExternalLogbook { qrz }

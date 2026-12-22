@@ -2037,6 +2037,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contestSetup => '比赛模板';
 
   @override
+  String get contestStart => '开始比赛场次';
+
+  @override
   String get contestClear => '清除比赛模板';
 
   @override

@@ -408,7 +408,9 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                     recording
                         ? l10n.stationNext
                         : active == null
-                        ? staged
+                        ? contest != null
+                              ? l10n.contestStart
+                              : staged
                               ? l10n.fieldStartSession
                               : l10n.stationStart
                         : l10n.stationResume,
@@ -541,6 +543,7 @@ class _StationParametersSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final frequency = parameters.frequency;
+    final mode = parameters.contactMode;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppLayout.smallGap),
       child: Wrap(
@@ -551,9 +554,7 @@ class _StationParametersSummary extends StatelessWidget {
           Text(
             '${l10n.frequency} ${frequency.isEmpty ? '—' : '$frequency MHz'}',
           ),
-          Text(
-            '${l10n.mode} ${parameters.mode.isEmpty ? '—' : parameters.mode}',
-          ),
+          Text('${l10n.mode} ${mode.isEmpty ? '—' : mode}'),
           Text(
             '${l10n.power} ${parameters.power.isEmpty ? '—' : parameters.power}',
           ),

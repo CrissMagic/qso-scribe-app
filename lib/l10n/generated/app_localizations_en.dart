@@ -2185,6 +2185,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contestSetup => 'Contest template';
 
   @override
+  String get contestStart => 'Start contest session';
+
+  @override
   String get contestClear => 'Clear contest template';
 
   @override

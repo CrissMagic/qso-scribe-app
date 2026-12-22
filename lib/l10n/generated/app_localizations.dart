@@ -3998,6 +3998,12 @@ abstract class AppLocalizations {
   /// **'Contest template'**
   String get contestSetup;
 
+  /// No description provided for @contestStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start contest session'**
+  String get contestStart;
+
   /// No description provided for @contestClear.
   ///
   /// In en, this message translates to:

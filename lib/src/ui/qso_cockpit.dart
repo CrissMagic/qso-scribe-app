@@ -292,7 +292,12 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
               fields > 0 &&
               (capturing && mode == TranscriptionMode.streaming ||
                   savedPeer?.rawTranscript?.trim().isNotEmpty == true);
-          final showPeer = showContact || !radioSelected;
+          final showContestExchange =
+              active != null &&
+              stationCapture != null &&
+              draft?.contestExchange != null &&
+              recorder.isRecording;
+          final showPeer = showContestExchange || showContact || !radioSelected;
           final showCurrent =
               !radioSelected ||
               readings > 0 ||
@@ -385,11 +390,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
             clock: ref.read(recordingClockProvider),
             compact: radioSelected || showContact,
           );
-          final right =
-              active != null &&
-                  stationCapture != null &&
-                  draft?.contestExchange != null &&
-                  recorder.isRecording
+          final right = showContestExchange
               ? SingleChildScrollView(
                   child: _LiveContestButton(
                     station: active,

@@ -653,6 +653,7 @@
   "yourQthHint": "例如：上海，或网格定位 PM95",
   "save": "保存",
   "contestSetup": "比赛模板",
+  "contestStart": "开始比赛场次",
   "contestClear": "清除比赛模板",
   "contestSingle": "单台 · 单操作员",
   "contestEdition": "比赛日期（UTC）",

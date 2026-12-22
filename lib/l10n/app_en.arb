@@ -889,6 +889,7 @@
   "yourQthHint": "e.g. Shanghai, or a grid locator like PM95",
   "save": "Save",
   "contestSetup": "Contest template",
+  "contestStart": "Start contest session",
   "contestClear": "Clear contest template",
   "contestSingle": "Single operator · One station",
   "contestEdition": "Contest dates (UTC)",
