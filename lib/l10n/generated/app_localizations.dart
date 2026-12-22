@@ -3992,6 +3992,240 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get save;
 
+  /// No description provided for @contestSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Contest template'**
+  String get contestSetup;
+
+  /// No description provided for @contestStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start contest session'**
+  String get contestStart;
+
+  /// No description provided for @contestClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear contest template'**
+  String get contestClear;
+
+  /// No description provided for @contestSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Single operator · One station'**
+  String get contestSingle;
+
+  /// No description provided for @contestEdition.
+  ///
+  /// In en, this message translates to:
+  /// **'Contest dates (UTC)'**
+  String get contestEdition;
+
+  /// No description provided for @contestProvisionalRules.
+  ///
+  /// In en, this message translates to:
+  /// **'2027 dates are published. This template uses the 2026 rules. Check the 2027 rules before operating.'**
+  String get contestProvisionalRules;
+
+  /// No description provided for @contestOwnCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Callsign used on air'**
+  String get contestOwnCall;
+
+  /// No description provided for @contestCallIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the complete callsign used on air'**
+  String get contestCallIssue;
+
+  /// No description provided for @contestLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Station location code'**
+  String get contestLocation;
+
+  /// No description provided for @contestLocationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the official US or Canadian location code, or enter DX for other stations.'**
+  String get contestLocationHelp;
+
+  /// No description provided for @contestPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power category'**
+  String get contestPower;
+
+  /// No description provided for @contestAssistance.
+  ///
+  /// In en, this message translates to:
+  /// **'QSO alerting assistance'**
+  String get contestAssistance;
+
+  /// No description provided for @contestAssisted.
+  ///
+  /// In en, this message translates to:
+  /// **'Assisted'**
+  String get contestAssisted;
+
+  /// No description provided for @contestUnassisted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassisted'**
+  String get contestUnassisted;
+
+  /// No description provided for @contestCategoryBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry band category'**
+  String get contestCategoryBand;
+
+  /// No description provided for @contestSelectCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the category you are operating in'**
+  String get contestSelectCategory;
+
+  /// No description provided for @contestExchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Contest exchange'**
+  String get contestExchange;
+
+  /// No description provided for @contestEditExchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter exchange'**
+  String get contestEditExchange;
+
+  /// No description provided for @contestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by this station'**
+  String get contestSent;
+
+  /// No description provided for @contestReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received by this station'**
+  String get contestReceived;
+
+  /// No description provided for @contestSentSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Serial sent'**
+  String get contestSentSerial;
+
+  /// No description provided for @contestReceivedSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Serial received'**
+  String get contestReceivedSerial;
+
+  /// No description provided for @contestSerialHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a serial from 001 to 999999.'**
+  String get contestSerialHelp;
+
+  /// No description provided for @contestSuggestedSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving reserves the serial. If you have sent it, save the record even if the exchange is incomplete.'**
+  String get contestSuggestedSerial;
+
+  /// No description provided for @contestSerialUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Another contact in this session has already used that serial. Enter the number you actually sent.'**
+  String get contestSerialUsed;
+
+  /// No description provided for @contestSerialLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The session has reached the Cabrillo serial limit.'**
+  String get contestSerialLimit;
+
+  /// No description provided for @contestSaveAndNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Save exchange and move to next'**
+  String get contestSaveAndNext;
+
+  /// No description provided for @contestPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause recording'**
+  String get contestPause;
+
+  /// No description provided for @contestDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this unfinished log and its recording? Any allocated serial stays reserved. Keep completed contacts in the log.'**
+  String get contestDiscardConfirm;
+
+  /// No description provided for @contestDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible duplicate on this band in this session'**
+  String get contestDuplicate;
+
+  /// No description provided for @contestReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review contest log'**
+  String get contestReview;
+
+  /// No description provided for @contestFixFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the required contest fields before confirming and exporting.'**
+  String get contestFixFields;
+
+  /// No description provided for @contestTimeIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time within the contest (UTC)'**
+  String get contestTimeIssue;
+
+  /// No description provided for @contestBandIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'WPX frequency and band'**
+  String get contestBandIssue;
+
+  /// No description provided for @contestModeIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'SSB mode (SSB, LSB or USB)'**
+  String get contestModeIssue;
+
+  /// No description provided for @contestReviewRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Review what you logged during the contest. WPX rules prohibit correcting callsigns or exchanges after the contest using recordings, databases or other QSO confirmations.'**
+  String get contestReviewRule;
+
+  /// No description provided for @contestPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview Cabrillo'**
+  String get contestPreview;
+
+  /// No description provided for @contestSaveLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Cabrillo locally'**
+  String get contestSaveLocal;
+
+  /// No description provided for @contestSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Cabrillo saved.'**
+  String get contestSaved;
+
   /// No description provided for @sortDate.
   ///
   /// In en, this message translates to:

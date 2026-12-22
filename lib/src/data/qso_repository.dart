@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/app_models.dart';
+import '../domain/cabrillo.dart';
+import '../domain/qso_contest.dart';
 import '../domain/qso_geography.dart';
 import '../services/qso_segment_review.dart';
 import '../services/wav_audio.dart';
@@ -114,6 +116,19 @@ class QsoRepository {
   }
 
   Future<String> saveQso(QsoDraft qso) => _saveQso(qso);
+
+  Future<int> nextContestSerial(String sessionId) async =>
+      _nextContestSerial(await _database.instance, sessionId);
+
+  Future<int> _nextContestSerial(DatabaseExecutor db, String sessionId) async {
+    final rows = await db.rawQuery(
+      'SELECT MAX(serial) FROM contest_serials WHERE station_session_id = ?',
+      [sessionId],
+    );
+    final next = (Sqflite.firstIntValue(rows) ?? 0) + 1;
+    if (!isContestSerial(next)) throw StateError('contest_serial_limit');
+    return next;
+  }
 
   Future<AdifImportPreview> previewAdif(List<AdifRecord> records) async {
     return _previewAdif(await _database.instance, records);
@@ -557,6 +572,22 @@ class QsoRepository {
     await db.transaction((txn) async {
       final confirmed =
           qso.status == LogStatus.confirmed || qso.status == LogStatus.exported;
+      if (confirmed && qso.contestExchange != null) {
+        final sessions = await txn.query(
+          'station_sessions',
+          columns: ['parameters'],
+          where: 'id = ?',
+          whereArgs: [qso.stationSessionId],
+        );
+        final contest = sessions.isEmpty
+            ? null
+            : StationParameters.fromJson(
+                jsonDecode(sessions.single['parameters'] as String),
+              ).contest;
+        if (contest == null || wpxIssues(qso, contest).isNotEmpty) {
+          throw StateError('contest_export_incomplete');
+        }
+      }
       if (qso.updatedAt != null &&
           (qso.stationSessionId != null || qso.audioPath != null)) {
         final current = await txn.query(
@@ -608,6 +639,39 @@ class QsoRepository {
     String id,
     String now,
   ) async {
+    if (qso.contestExchange case final exchange?) {
+      final session = qso.stationSessionId;
+      if (session == null) throw StateError('contest_session_missing');
+      final serial =
+          exchange.sent ??
+          (qso.recordingStatus == RecordingStatus.capturing
+              ? await _nextContestSerial(txn, session)
+              : null);
+      if (serial != null) {
+        if (!isContestSerial(serial)) {
+          throw StateError('contest_serial_invalid');
+        }
+        final key = [session, serial];
+        final owners = await txn.query(
+          'contest_serials',
+          columns: ['owner_id'],
+          where: 'station_session_id = ? AND serial = ?',
+          whereArgs: key,
+        );
+        if (owners.isEmpty) {
+          await txn.insert('contest_serials', {
+            'station_session_id': session,
+            'serial': serial,
+            'owner_id': id,
+          });
+        } else if (owners.single['owner_id'] != id) {
+          throw StateError('contest_serial_in_use');
+        }
+        if (serial != exchange.sent) {
+          qso = qso.copyWith(contestExchange: ContestExchange(sent: serial));
+        }
+      }
+    }
     final rows = qso.id == null
         ? const <Map<String, Object?>>[]
         : await txn.query(
@@ -909,6 +973,8 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         'frequency': _encodeFieldMetadata(qso.frequency),
         'mode': _encodeFieldMetadata(qso.mode),
         'satellite': ?existingSatellite,
+        if (qso.contestExchange case final exchange?)
+          'contestExchange': exchange.toJson(),
         'sentRst': _encodeFieldMetadata(qso.sentRst),
         'receivedRst': _encodeFieldMetadata(qso.receivedRst),
         if (qso.name != null) 'name': _encodeFieldMetadata(qso.name!),
@@ -1053,6 +1119,7 @@ QsoDraft decodeQsoRow(
             stationCallsign: adifDetails['stationCallsign'] as String?,
           ),
     mapDetails: QsoMapDetails.fromJson(metadata?['mapDetails']),
+    contestExchange: ContestExchange.fromJson(metadata?['contestExchange']),
   );
 }
 

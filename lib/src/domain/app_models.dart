@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'qso_activation.dart';
+import 'qso_contest.dart';
 import 'qso_geography.dart';
 
 enum AppLocaleMode { system, zh, en }
@@ -40,6 +41,7 @@ class StationParameters {
     this.location = '',
     this.kind = StationProfileKind.preset,
     this.activation,
+    this.contest,
   });
 
   factory StationParameters.fromJson(Object? value) {
@@ -52,6 +54,7 @@ class StationParameters {
       location: map['location'] as String,
       kind: StationProfileKind.values.byName(map['kind'] as String),
       activation: StationActivation.fromJson(map['activation']),
+      contest: WpxContest.fromJson(map['contest']),
     );
   }
 
@@ -62,11 +65,15 @@ class StationParameters {
   final String location;
   final StationProfileKind kind;
   final StationActivation? activation;
+  final WpxContest? contest;
+
+  String get contactMode => contest == null ? mode : 'SSB';
 
   String get displayName => [
     if (name.trim().isNotEmpty) name,
     if (activation case final value?) value.program.label,
     ?activation?.number,
+    if (contest case final value?) '${value.year} CQ WPX SSB',
   ].join(' · ');
 
   Map<String, Object?> toJson() => {
@@ -77,22 +84,29 @@ class StationParameters {
     'location': location,
     'kind': kind.name,
     if (activation != null) 'activation': activation!.toJson(),
+    if (contest != null) 'contest': contest!.toJson(),
   };
 
+  StationParameters withScenario({
+    StationActivation? activation,
+    WpxContest? contest,
+  }) => StationParameters(
+    name: name,
+    frequency: frequency,
+    mode: mode,
+    power: power,
+    location: location,
+    kind: kind,
+    activation: activation,
+    contest: contest,
+  );
+
   StationParameters withActivation(StationActivation? value) =>
-      StationParameters(
-        name: name,
-        frequency: frequency,
-        mode: mode,
-        power: power,
-        location: location,
-        kind: kind,
-        activation: value,
-      );
+      withScenario(activation: value);
 
   StationParameters apply(StationParameters profile) {
     if (profile.kind == StationProfileKind.preset) {
-      return profile.withActivation(activation);
+      return profile.withScenario(activation: activation, contest: contest);
     }
     return StationParameters(
       name: name,
@@ -101,6 +115,7 @@ class StationParameters {
       power: power,
       location: location,
       activation: activation,
+      contest: contest,
     );
   }
 }
@@ -129,7 +144,7 @@ class StationSession {
       dateTime: QsoField(value: time, reviewed: true),
       band: blank,
       frequency: snapshot(parameters.frequency),
-      mode: snapshot(parameters.mode),
+      mode: snapshot(parameters.contactMode),
       power: parameters.power.isEmpty ? null : snapshot(parameters.power),
       sentRst: blank,
       receivedRst: blank,
@@ -139,6 +154,9 @@ class StationSession {
       stationSessionId: id,
       stationLocation: parameters.location,
       mapDetails: QsoMapDetails.forActivation(parameters.activation),
+      contestExchange: parameters.contest == null
+          ? null
+          : const ContestExchange(),
     );
   }
 }
@@ -314,6 +332,7 @@ class QsoDraft {
     this.adifDetails,
     this.mapDetails = const QsoMapDetails(),
     this.recordingRange,
+    this.contestExchange,
   });
 
   final String? id;
@@ -348,6 +367,7 @@ class QsoDraft {
   final DateTime? recordedAt;
   final AdifDetails? adifDetails;
   final QsoMapDetails mapDetails;
+  final ContestExchange? contestExchange;
 
   /// A window into a shared original recording, in original audio coordinates.
   final RecordingRange? recordingRange;
@@ -366,6 +386,7 @@ class QsoDraft {
       recordingStatus != RecordingStatus.processingCloud;
 
   bool get hasOperatorEdits =>
+      contestExchange?.edited == true ||
       mapDetails.fieldActivityEdited ||
       mapDetails.contactPota != null ||
       mapDetails.contactSota != null ||
@@ -401,7 +422,9 @@ class QsoDraft {
   bool get hasRequiredFields {
     return callsign.value.trim().isNotEmpty &&
         dateTime.value != null &&
-        (!manualEntry || frequency.value.trim().isNotEmpty) &&
+        (!manualEntry ||
+            contestExchange != null ||
+            frequency.value.trim().isNotEmpty) &&
         (isFmo ||
             ((band.value.trim().isNotEmpty ||
                     frequency.value.trim().isNotEmpty) &&
@@ -468,6 +491,7 @@ class QsoDraft {
     DateTime? recordedAt,
     RecordingRange? recordingRange,
     bool clearRecordingRange = false,
+    ContestExchange? contestExchange,
   }) {
     final resolvedAudioPath = clearAudioPath
         ? null
@@ -523,6 +547,7 @@ class QsoDraft {
       stationLocation: stationLocation,
       adifDetails: adifDetails ?? this.adifDetails,
       mapDetails: mapDetails ?? this.mapDetails,
+      contestExchange: contestExchange ?? this.contestExchange,
       recordedAt: recordedAt ?? this.recordedAt,
       recordingRange: clearRecordingRange
           ? null

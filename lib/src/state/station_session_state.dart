@@ -166,8 +166,9 @@ class StationCapture extends Notifier<StationSession?> {
         final radio = ref.read(vrn76ReceiverProvider);
         _radioCapture = radio.isRadio;
         _localAsr =
+            station.parameters.contest == null &&
             (await ref.read(appSettingsProvider.future)).transcriptionMode ==
-            TranscriptionMode.localAfterQso;
+                TranscriptionMode.localAfterQso;
         state = station;
         final requested = realtime ?? usesRealtime(station.id);
         _realtime =
@@ -190,7 +191,9 @@ class StationCapture extends Notifier<StationSession?> {
               .listen((frame) => _live?.offer(frame));
         }
         await recorder.start(
-          _realtime
+          station.parameters.contest != null
+              ? TranscriptionMode.recordOnly
+              : _realtime
               ? TranscriptionMode.streaming
               : _localAsr || _radioCapture
               ? TranscriptionMode.localAfterQso
@@ -268,6 +271,31 @@ class StationCapture extends Notifier<StationSession?> {
       applied = true;
     });
     return applied;
+  }
+
+  Future<void> updateContestExchange(QsoDraft edited) async {
+    var saved = false;
+    await _run(() async {
+      final current = _current;
+      final repository = ref.read(qsoRepositoryProvider);
+      if (current == null ||
+          current.id != edited.id ||
+          current.contestExchange == null) {
+        return;
+      }
+      saved = await repository.replaceRecording(current, edited);
+      if (!saved) return;
+      final refreshed = (await repository.findQso(current.id!))!;
+      _current = refreshed;
+      final live = ref.read(stationLiveProvider);
+      if (live != null) {
+        ref.read(stationLiveProvider.notifier).publish((
+          segmentNumber: live.segmentNumber,
+          capture: live.capture.copyWith(currentDraft: refreshed),
+        ));
+      }
+    });
+    if (!saved) throw StateError('recording_changed');
   }
 
   void _bind(QsoDraft draft, int number) {
