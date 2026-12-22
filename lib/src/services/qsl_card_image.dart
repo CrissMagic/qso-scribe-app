@@ -165,7 +165,13 @@ Future<ui.Image> renderQslCard(
   fill(const Rect.fromLTWH(25, 292, 650, 1), rule);
   field(l10n.qslDate, qslUtcDate(data), 25, 305, 158);
   field(l10n.qslTime, qslUtcTime(data), 193, 305, 124);
-  field(l10n.qslFrequency, '${data.frequency} MHz', 327, 305, 172);
+  field(
+    data.satellite ? l10n.satelliteCardTx : l10n.qslFrequency,
+    '${data.frequency} MHz',
+    327,
+    305,
+    172,
+  );
   field(l10n.qslMode, data.mode, 516, 305, 159);
   fill(const Rect.fromLTWH(25, 364, 650, 1), rule);
   field(l10n.qslSentRst, data.sent, 25, 376, 312);

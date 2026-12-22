@@ -99,6 +99,21 @@ class _Candidate {
   bool get minutePrecision => qso.adifDetails?.minutePrecision == true;
 
   bool overlaps(_Candidate other) {
+    final satellite = qso.satellite;
+    final otherSatellite = other.qso.satellite;
+    if ((satellite == null) != (otherSatellite == null)) return false;
+    if (satellite != null && otherSatellite != null) {
+      bool differs(String a, String b) =>
+          a.isNotEmpty && b.isNotEmpty && a.toUpperCase() != b.toUpperCase();
+      if (differs(satellite.name, otherSatellite.name) ||
+          differs(
+            satellite.downlink.effectiveBand,
+            otherSatellite.downlink.effectiveBand,
+          ) ||
+          differs(satellite.downlink.mode, otherSatellite.downlink.mode)) {
+        return false;
+      }
+    }
     // Candidates share a UTC minute. Exact timestamps within it are distinct.
     if (!minutePrecision &&
         !other.minutePrecision &&
@@ -131,7 +146,7 @@ class _Candidate {
 
 (String, String?) _adifMode(QsoDraft qso) {
   final mode = qso.mode.value.trim().toUpperCase();
-  final submode = qso.adifDetails?.submode;
+  final submode = qso.radioSubmode;
   if (submode == null && (mode == 'USB' || mode == 'LSB')) return ('SSB', mode);
   return (mode, submode);
 }

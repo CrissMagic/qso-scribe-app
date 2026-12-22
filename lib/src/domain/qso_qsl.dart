@@ -23,6 +23,7 @@ typedef QslCardData = ({
   String contact,
   DateTime utc,
   bool minutePrecision,
+  bool satellite,
   String frequency,
   String mode,
   String sent,
@@ -50,9 +51,7 @@ List<QslField> unresolvedQslFields(QsoDraft log) {
         !mhz.isFinite ||
         mhz <= 0)
       QslField.frequency,
-    if (!_fitsCard(log.mode, 14) ||
-        (log.adifDetails?.submode?.trim().length ?? 0) > 14)
-      QslField.mode,
+    if (!_fitsCard(log.mode, 14) || _submode(log).length > 14) QslField.mode,
     if (!_fitsCard(log.sentRst, 20)) QslField.sent,
     if (!_fitsCard(log.receivedRst, 20)) QslField.received,
   ];
@@ -73,17 +72,18 @@ QslCardData? qslCardData(QsoDraft log, String localCall) {
     return null;
   }
   final mode = log.mode.value.trim();
-  final submode = log.adifDetails?.submode?.trim();
+  final submode = _submode(log);
   return (
     localCall: localCall.trim().toUpperCase(),
     contact: log.callsign.value.trim().toUpperCase(),
     utc: log.dateTime.value!.toUtc(),
     minutePrecision: log.adifDetails?.minutePrecision == true,
+    satellite: log.satellite != null,
     frequency: log.frequency.value.trim(),
-    mode: submode == null || submode.isEmpty || submode == mode
-        ? mode
-        : '$mode / $submode',
+    mode: submode.isEmpty || submode == mode ? mode : '$mode / $submode',
     sent: log.sentRst.value.trim(),
     received: log.receivedRst.value.trim(),
   );
 }
+
+String _submode(QsoDraft log) => (log.radioSubmode ?? '').trim();

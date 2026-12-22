@@ -89,7 +89,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     final disabled = _busy || recorder.isProcessing;
     final parameters = active?.parameters ?? _parameters;
     final contest = parameters.contest;
-    final staged = parameters.activation != null || contest != null;
+    final staged = parameters.hasTemplate;
     final l10n = context.l10n;
     final capture = ref.read(stationCaptureProvider.notifier);
     final live = ref.watch(stationLiveProvider)?.capture;
@@ -140,9 +140,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                                   (session) => session.endedAt != null,
                                 )) {
                               setState(
-                                () => _parameters = parameters.withActivation(
-                                  null,
-                                ),
+                                () => _parameters = parameters.withScenario(),
                               );
                             }
                           }
@@ -244,18 +242,29 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                           : () => _changeParameters(active, pick: false),
                       child: Text(l10n.editField),
                     ),
-                    OutlinedButton(
-                      onPressed: disabled
-                          ? null
-                          : () => _changeParameters(active, pick: true),
-                      child: Text(l10n.stationPick),
-                    ),
+                    if (parameters.satellite == null)
+                      OutlinedButton(
+                        onPressed: disabled
+                            ? null
+                            : () => _changeParameters(active, pick: true),
+                        child: Text(l10n.stationPick),
+                      ),
                     if (active == null)
                       OutlinedButton(
                         onPressed: disabled || !sessions.hasValue
                             ? null
                             : _selectActivity,
                         child: Text(l10n.fieldTemplate),
+                      ),
+                    if (contest == null &&
+                        parameters.activation == null &&
+                        (active == null || parameters.satellite != null))
+                      OutlinedButton.icon(
+                        onPressed: disabled || !sessions.hasValue
+                            ? null
+                            : () => _selectSatellite(active),
+                        icon: const Icon(Icons.satellite_alt_outlined),
+                        label: Text(l10n.satelliteQso),
                       ),
                     if (active == null)
                       OutlinedButton(
@@ -410,6 +419,8 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
                         : active == null
                         ? contest != null
                               ? l10n.contestStart
+                              : parameters.satellite != null
+                              ? l10n.satelliteStartSession
                               : staged
                               ? l10n.fieldStartSession
                               : l10n.stationStart
@@ -428,7 +439,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     if (!await _confirmStationEnd(context) || !mounted) return;
     await ref.read(stationCaptureProvider.notifier).end(station);
     if (!mounted) return;
-    setState(() => _parameters = station.parameters.withActivation(null));
+    setState(() => _parameters = station.parameters.withScenario());
     await _review(station);
   });
 
@@ -459,6 +470,30 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
     );
     if (!mounted || result == null) return;
     setState(() => _parameters = _parameters.withActivation(result.activation));
+  }
+
+  Future<void> _selectSatellite(StationSession? session) async {
+    final current = session?.parameters ?? _parameters;
+    final result = await showDialog<({SatelliteContact? satellite})>(
+      context: context,
+      builder: (_) => _SatelliteDialog(
+        initial: current.satellite,
+        station: true,
+        allowOrdinary: session == null,
+      ),
+    );
+    if (!mounted || result == null) return;
+    final updated = current.withScenario(satellite: result.satellite);
+    if (session == null) {
+      setState(() => _parameters = updated);
+    } else {
+      await _run(() async {
+        await ref
+            .read(stationRepositoryProvider)
+            .updateParameters(session.id, updated);
+        ref.invalidate(stationSessionsProvider);
+      });
+    }
   }
 
   Future<void> _selectContest() async {
@@ -520,6 +555,7 @@ class _StationSessionBodyState extends ConsumerState<_StationSessionBody> {
         : value.withScenario(
             activation: current.activation,
             contest: current.contest,
+            satellite: current.satellite,
           );
     if (session == null) {
       setState(() => _parameters = updated);
@@ -551,10 +587,14 @@ class _StationParametersSummary extends StatelessWidget {
         runSpacing: AppLayout.smallGap,
         children: [
           if (parameters.name.isNotEmpty) Text(parameters.name),
-          Text(
-            '${l10n.frequency} ${frequency.isEmpty ? '—' : '$frequency MHz'}',
-          ),
-          Text('${l10n.mode} ${mode.isEmpty ? '—' : mode}'),
+          if (parameters.satellite case final satellite?)
+            for (final line in _satelliteLabels(l10n, satellite)) Text(line)
+          else ...[
+            Text(
+              '${l10n.frequency} ${frequency.isEmpty ? '—' : '$frequency MHz'}',
+            ),
+            Text('${l10n.mode} ${mode.isEmpty ? '—' : mode}'),
+          ],
           Text(
             '${l10n.power} ${parameters.power.isEmpty ? '—' : parameters.power}',
           ),
@@ -593,9 +633,7 @@ class _StationProgress extends ConsumerWidget {
               const SizedBox(height: AppLayout.groupGap),
               Text('${l10n.stationCompleted} ${drafts.length}'),
               if (drafts.isEmpty) Text(l10n.stationNothing),
-              if (review &&
-                  session.parameters.activation != null &&
-                  drafts.isNotEmpty)
+              if (review && session.parameters.hasTemplate && drafts.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
@@ -615,9 +653,13 @@ class _StationProgress extends ConsumerWidget {
                     [
                       if (draft.recordedAt case final time?)
                         _formatDateTime(time.toLocal()),
-                      if (draft.frequency.value.isNotEmpty)
-                        '${draft.frequency.value} MHz',
-                      if (draft.mode.value.isNotEmpty) draft.mode.value,
+                      if (draft.satellite case final satellite?)
+                        ..._satelliteLabels(l10n, satellite)
+                      else ...[
+                        if (draft.frequency.value.isNotEmpty)
+                          '${draft.frequency.value} MHz',
+                        if (draft.mode.value.isNotEmpty) draft.mode.value,
+                      ],
                       if (draft.stationLocation?.isNotEmpty == true)
                         draft.stationLocation!,
                       if (_fieldActivitySummary(l10n, draft.mapDetails)
@@ -682,9 +724,7 @@ class _StationProgress extends ConsumerWidget {
                           tooltip: l10n.stationCorrect,
                           itemBuilder: (_) => [
                             if (index > 0 &&
-                                drafts[index - 1].canJoinStationAudio &&
-                                draft.canJoinStationAudio &&
-                                !draft.hasOperatorEdits)
+                                drafts[index - 1].canJoinFollowing(draft))
                               PopupMenuItem(
                                 value: true,
                                 child: Text(l10n.stationJoin),
@@ -931,26 +971,30 @@ class _StationProfileFormState extends State<_StationProfileForm> {
               ),
               const SizedBox(height: AppLayout.groupGap),
             ],
-            TextFormField(
-              controller: _frequency,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+            if (widget.initial.satellite == null) ...[
+              TextFormField(
+                controller: _frequency,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: '${l10n.frequency} (MHz)',
+                ),
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty && _kind == StationProfileKind.preset) {
+                    return null;
+                  }
+                  final rate = double.tryParse(text);
+                  return rate != null && rate >= 0.1 && rate <= 30000
+                      ? null
+                      : l10n.invalidFrequency;
+                },
               ),
-              decoration: InputDecoration(labelText: '${l10n.frequency} (MHz)'),
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty && _kind == StationProfileKind.preset) {
-                  return null;
-                }
-                final rate = double.tryParse(text);
-                return rate != null && rate >= 0.1 && rate <= 30000
-                    ? null
-                    : l10n.invalidFrequency;
-              },
-            ),
-            const SizedBox(height: AppLayout.groupGap),
-            _ModeDropdown(value: _mode, onChanged: (value) => _mode = value),
-            const SizedBox(height: AppLayout.groupGap),
+              const SizedBox(height: AppLayout.groupGap),
+              _ModeDropdown(value: _mode, onChanged: (value) => _mode = value),
+              const SizedBox(height: AppLayout.groupGap),
+            ],
             if (_kind == StationProfileKind.preset) ...[
               TextFormField(
                 controller: _power,

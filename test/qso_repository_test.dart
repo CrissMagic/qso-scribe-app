@@ -8,6 +8,7 @@ import 'package:qso_scribe_app/src/data/import_repository.dart';
 import 'package:qso_scribe_app/src/data/logbook_upload_repository.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
+import 'package:qso_scribe_app/src/domain/qso_satellite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -15,6 +16,38 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+
+  test(
+    'a satellite receive-only correction invalidates the QRZ payload',
+    () async {
+      final database = _QsoDatabase();
+      final repository = QsoRepository(AppDatabase(database: database));
+      final first = (await repository.findQso('qso-1'))!;
+      const tx = SatelliteLink(frequency: '435.25', mode: 'LSB');
+      await repository.saveQso(
+        first.copyWith(
+          satellite: const SatelliteContact(
+            name: 'TEST-SAT',
+            uplink: tx,
+            downlink: SatelliteLink(frequency: '145.95', mode: 'USB'),
+          ),
+        ),
+      );
+      database.uploadRow['status'] = LogbookUploadStatus.succeeded.name;
+      final saved = (await repository.findQso('qso-1'))!;
+      await repository.saveQso(
+        saved.copyWith(
+          satellite: const SatelliteContact(
+            name: 'TEST-SAT',
+            uplink: tx,
+            downlink: SatelliteLink(frequency: '145.951', mode: 'USB'),
+          ),
+        ),
+      );
+      expect(database.uploadRow['status'], LogbookUploadStatus.stale.name);
+      expect((await repository.findQso('qso-1'))?.frequency.value, '435.25');
+    },
+  );
 
   test(
     'editing an existing row preserves satellite test-build metadata',

@@ -1127,5 +1127,26 @@
   "setupAiAudioShort": "发送文字和电台资料，可能计费。",
   "setupManageTask": "更改{task}的服务",
   "setupRadioLinked": "蓝牙已连接",
-  "setupRadioDisconnected": "蓝牙未连接"
+  "setupRadioDisconnected": "蓝牙未连接",
+  "satelliteQso": "卫星通联",
+  "satelliteStartSession": "开始卫星场次",
+  "satelliteCardTx": "上行发射",
+  "satelliteName": "卫星名称",
+  "satelliteUplink": "上行（本台发射）",
+  "satelliteDownlink": "下行（本台接收）",
+  "satelliteUnknown": "未知",
+  "satelliteOptional": "未知信息可以留空。",
+  "satelliteInvalidName": "ADIF 卫星名称请使用 ASCII 字符。",
+  "satelliteRequirements": "填写呼号、时间和双方信号报告后即可确认。",
+  "satelliteDirectionValue": "{direction} · {value}",
+  "@satelliteDirectionValue": {
+    "placeholders": {
+      "direction": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }

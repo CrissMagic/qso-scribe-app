@@ -229,6 +229,7 @@ class RecordingSegmentReview {
         stationSessionId: first.stationSessionId,
         stationLocation: first.stationLocation,
         mapDetails: previous?.mapDetails ?? first.mapDetails.forOtherContact(),
+        satellite: previous?.satellite ?? first.satellite,
         contestExchange:
             previous?.contestExchange ??
             (first.contestExchange == null ? null : const ContestExchange()),
