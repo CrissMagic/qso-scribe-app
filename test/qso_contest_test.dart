@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/local_backup_service.dart';
+import 'package:qso_scribe_app/src/data/qsl_tracking_repository.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/data/station_session_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/cabrillo.dart';
 import 'package:qso_scribe_app/src/domain/qso_contest.dart';
+import 'package:qso_scribe_app/src/domain/qso_qsl.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const contest = WpxContest(
@@ -307,7 +309,7 @@ void main() {
   );
 
   test(
-    'opens a v27 database and retains the satellite extension on ordinary edits',
+    'upgrades v16 and keeps QSL status and the satellite extension',
     () async {
       final root = await Directory.systemTemp.createTemp('qso-v27');
       final path = p.join(root.path, AppDatabase.databaseName);
@@ -323,6 +325,16 @@ void main() {
       ).newContact(firstTime).copyWith(id: 'satellite');
       final repo = QsoRepository(prior);
       await repo.saveQso(ordinary);
+      const tracking = (
+        outgoing: QslOutgoing.sent,
+        incoming: QslIncoming.pending,
+      );
+      expect(
+        await QslTrackingRepository(
+          prior,
+        ).save('satellite', previous: emptyQslTracking, next: tracking),
+        isTrue,
+      );
       final row = (await db.query('qso_logs')).single;
       final metadata = jsonDecode(row['field_metadata'] as String) as Map;
       final satellite = {'name': 'SYNTH-SAT', 'uplink': '145.9'};
@@ -335,6 +347,7 @@ void main() {
         await root.delete(recursive: true);
       });
       final upgradedRepo = QsoRepository(upgraded);
+      expect(await (await upgraded.instance).getVersion(), 17);
       final saved = (await upgradedRepo.findQso('satellite'))!;
       expect(saved.contestExchange, isNull);
       await upgradedRepo.saveQso(
@@ -351,6 +364,7 @@ void main() {
         upgraded,
       ).start(parameters, allowCloud: false);
       expect(await upgradedRepo.nextContestSerial(station.id), 1);
+      expect(await QslTrackingRepository(upgraded).find('satellite'), tracking);
     },
   );
 }

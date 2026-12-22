@@ -9,131 +9,13 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get qslTitle => '电子 QSL';
+  String get qslTracking => 'QSL 收发状态';
 
   @override
-  String get qslCardHeading => 'QSL 通联确认卡';
+  String get qslOutgoing => '寄出';
 
   @override
-  String get qslLocalCall => '本台呼号';
-
-  @override
-  String get qslContactCall => '对方呼号';
-
-  @override
-  String get qslVerifyLocalCall => '请核对本次通联实际使用的呼号。';
-
-  @override
-  String get qslAdifLocalCall => '来自导入的 ADIF 记录。';
-
-  @override
-  String get qslInvalidLocalCall => '请输入与对方不同的有效呼号，最多 40 个字符。';
-
-  @override
-  String get qslTemplate => '卡片模板';
-
-  @override
-  String get qslChinese => '简体中文';
-
-  @override
-  String get qslEnglish => 'English';
-
-  @override
-  String get qslChooseImage => '选择本地图片';
-
-  @override
-  String get qslChangeImage => '更换图片';
-
-  @override
-  String get qslRemoveImage => '移除图片';
-
-  @override
-  String get qslCropHint =>
-      '预览显示居中裁切。为保证印刷清晰度，请选用比例接近 700 × 450、像素数至少达到该尺寸的照片。';
-
-  @override
-  String get qslImageFailed => '无法打开图片。请选择另一张小于 20 MB 的图片。';
-
-  @override
-  String get qslOpenPreview => '预览 QSL 卡';
-
-  @override
-  String get qslVerifyFields => '核对卡片字段';
-
-  @override
-  String get qslVerified => '我已核对这些字段，包括两项 RST 的方向。';
-
-  @override
-  String get qslPrintSize => '140 × 90 mm，300 dpi · 1654 × 1063 像素';
-
-  @override
-  String get qslDate => '日期（UTC）';
-
-  @override
-  String get qslTime => '时间（UTC）';
-
-  @override
-  String get qslUtcDateTime => 'UTC 日期时间';
-
-  @override
-  String get qslFrequency => '频率';
-
-  @override
-  String get qslMode => '模式';
-
-  @override
-  String get qslSentRst => '发送 RST（本台 → 对方）';
-
-  @override
-  String get qslReceivedRst => '接收 RST（对方 → 本台）';
-
-  @override
-  String get qslNeedsConfirmation => '请确认并保存日志，再制作 QSL 卡。';
-
-  @override
-  String get qslResolveFields => '请返回日志补齐或修正下列字段，再确认并保存。';
-
-  @override
-  String get qslReturnToLog => '返回日志';
-
-  @override
-  String get qslSaveEdits => '请先保存日志的修改，再打开电子 QSL。';
-
-  @override
-  String get qslFieldSeparator => '、';
-
-  @override
-  String get qslLogGone => '这条日志已不可用。';
-
-  @override
-  String get qslLoadFailed => '无法读取日志。';
-
-  @override
-  String get qslRenderFailed => '无法生成卡片。请返回后重试。';
-
-  @override
-  String get qslSaving => '正在保存图片…';
-
-  @override
-  String get qslSaveImage => '保存 PNG 到本地';
-
-  @override
-  String get qslImageSaved => 'QSL 卡已保存到所选位置。';
-
-  @override
-  String get qslSaveFailed => '无法保存 PNG。请选择保存位置后重试。';
-
-  @override
-  String get qslLogChanged => '日志已变化。请从日志重新打开电子 QSL 并核对预览。';
-
-  @override
-  String get qslTracking => 'QSL 收发跟踪';
-
-  @override
-  String get qslOutgoing => '寄出卡';
-
-  @override
-  String get qslIncoming => '收到卡';
+  String get qslIncoming => '收到';
 
   @override
   String get qslUnmarked => '未标记';
@@ -146,9 +28,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get qslReceived => '已收到';
-
-  @override
-  String get qslEditTracking => '编辑收发状态';
 
   @override
   String get qslSaveTracking => '保存收发状态';
@@ -1286,6 +1165,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get callsign => '呼号';
+
+  @override
+  String get stationCallsign => '本台呼号';
 
   @override
   String get dateTime => '日期时间';

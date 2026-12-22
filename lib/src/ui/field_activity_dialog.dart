@@ -110,7 +110,7 @@ class _ActivationSettingsDialogState extends State<_ActivationSettingsDialog> {
                 initialValue: _callsign,
                 textCapitalization: TextCapitalization.characters,
                 autocorrect: false,
-                decoration: InputDecoration(labelText: l10n.qslLocalCall),
+                decoration: InputDecoration(labelText: l10n.stationCallsign),
                 onChanged: (value) => _callsign = value,
                 validator: (value) {
                   final call = value?.trim() ?? '';

@@ -25,6 +25,7 @@ Author callsign: **BH8HGF**
 - Store logs and transcripts locally with SQLite.
 - Export ADIF, CSV, and raw transcript text.
 - Upload confirmed logs to QRZ.
+- The development build tracks outgoing and incoming QSL status on each log. Operators handle card creation and exchange separately. [Roadmap (Chinese)](./ROADMAP.md)
 - Check GitHub Releases and download APK updates.
 
 ## Typical Flow

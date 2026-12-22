@@ -8,6 +8,7 @@ import 'package:qso_scribe_app/src/data/adif_import.dart';
 import 'package:qso_scribe_app/src/data/app_database.dart';
 import 'package:qso_scribe_app/src/data/export_service.dart';
 import 'package:qso_scribe_app/src/data/local_backup_service.dart';
+import 'package:qso_scribe_app/src/data/qsl_tracking_repository.dart';
 import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/data/station_session_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
@@ -59,7 +60,6 @@ void main() {
     expect(qso.satellite?.downlink.mode, isEmpty);
     expect(qso.satellite?.bandCode, 'U/V');
     expect(qrzFieldBlock(qso), QrzUploadBlock.missingFields);
-    expect(unresolvedQslFields(qso), contains(QslField.frequency));
     final exported = toAdifRecord(qso);
     expect(exported, contains('<FREQ_RX:6>145.95'));
     expect(exported, isNot(contains('<FREQ:')));
@@ -143,7 +143,7 @@ void main() {
       expect(resumed.parameters.satellite?.downlink.mode, 'CW');
       final saved = (await reopened.findQso(id))!;
       expect(saved.stationSessionId, resumed.id);
-      expect(qslCardData(saved, 'N9TEST')?.frequency, '435.250');
+      expect(saved.satellite?.uplink.frequency, '435.250');
       expect(qrzFieldBlock(saved), isNull);
       await reopenedSessions.end(resumed.id);
       final pota = await reopenedSessions.start(
@@ -195,10 +195,8 @@ void main() {
       final contestId = await reopened.saveQso(exchange);
       expect(await reopened.nextContestSerial(contest.id), 2);
       final contestRecord = (await reopened.findQso(contestId))!;
-      expect(
-        writeWpxCabrillo(contest, [contestRecord]),
-        contains('QSO: 14250 PH'),
-      );
+      final cabrillo = writeWpxCabrillo(contest, [contestRecord]);
+      expect(cabrillo, contains('QSO: 14250 PH'));
       await reopenedSessions.end(contest.id);
       final general = await reopenedSessions.start(
         contest.parameters.withScenario(),
@@ -213,6 +211,35 @@ void main() {
       final service = ExportService(reopened);
       final adif = await service.exportAdif(
         ExportFilter(stationSessionId: resumed.id),
+      );
+      const satelliteQsl = (
+        outgoing: QslOutgoing.sent,
+        incoming: QslIncoming.received,
+      );
+      const contestQsl = (
+        outgoing: QslOutgoing.pending,
+        incoming: QslIncoming.unmarked,
+      );
+      final tracking = QslTrackingRepository(db);
+      expect(
+        await tracking.save(id, previous: emptyQslTracking, next: satelliteQsl),
+        isTrue,
+      );
+      expect(
+        await tracking.save(
+          contestId,
+          previous: emptyQslTracking,
+          next: contestQsl,
+        ),
+        isTrue,
+      );
+      expect(await reopened.nextContestSerial(contest.id), 2);
+      expect(qrzFieldBlock((await reopened.findQso(id))!), isNull);
+      expect(
+        (await service.exportAdif(
+          ExportFilter(stationSessionId: resumed.id),
+        )).content,
+        adif.content,
       );
       expect(adif.qsoIds, [id]);
       expect(
@@ -252,9 +279,16 @@ void main() {
         restoreSettings: false,
       );
       final restored = QsoRepository(restoredDb);
+      final restoredTracking = QslTrackingRepository(restoredDb);
+      expect(await restoredTracking.find(id), satelliteQsl);
+      expect(await restoredTracking.find(contestId), contestQsl);
       expect((await restored.findQso(id))?.satellite?.downlink.mode, 'CW');
       expect((await restored.findQso(id))?.stationSessionId, resumed.id);
       expect((await restored.findQso(contestId))?.contestExchange?.received, 7);
+      expect(
+        writeWpxCabrillo(contest, [(await restored.findQso(contestId))!]),
+        cabrillo,
+      );
       expect(await restored.nextContestSerial(contest.id), 2);
       expect(
         (await restored.previewAdif(records)).rows.single.canImport,
@@ -263,6 +297,18 @@ void main() {
       final received = _decode(_receiveOnly);
       final preview = await restored.previewAdif(received);
       expect(await restored.importAdif(preview, {1}), 1);
+      final receiveOnlyLog = (await restored.listQsos()).singleWhere(
+        (qso) => qso.satellite != null && qso.frequency.value.isEmpty,
+      );
+      expect(qrzFieldBlock(receiveOnlyLog), QrzUploadBlock.missingFields);
+      expect(
+        await restoredTracking.save(
+          receiveOnlyLog.id!,
+          previous: emptyQslTracking,
+          next: satelliteQsl,
+        ),
+        isTrue,
+      );
       expect(
         (await restored.previewAdif(received)).rows.single.canImport,
         isFalse,

@@ -40,14 +40,20 @@ class QslTrackingRepository {
         whereArgs: [id],
       );
       if (logs.isEmpty || await _find(txn, id) != previous) return false;
-      if (next == emptyQslTracking) {
-        await txn.delete('qsl_tracking', where: 'qso_id = ?', whereArgs: [id]);
-      } else {
-        await txn.insert('qsl_tracking', {
-          'qso_id': id,
-          'outgoing': next.outgoing.name,
-          'incoming': next.incoming.name,
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      if (next == previous) return true;
+      final directions = {
+        'outgoing': next.outgoing.name,
+        'incoming': next.incoming.name,
+      };
+      // Keep existing rows intact apart from the two app-managed fields.
+      final updated = await txn.update(
+        'qsl_tracking',
+        directions,
+        where: 'qso_id = ?',
+        whereArgs: [id],
+      );
+      if (updated == 0) {
+        await txn.insert('qsl_tracking', {'qso_id': id, ...directions});
       }
       return true;
     });
