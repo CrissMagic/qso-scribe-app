@@ -140,6 +140,8 @@ class StationCapture extends Notifier<StationSession?> {
   String? _liveSessionId;
   bool _busy = false;
   bool _interrupted = false;
+  String? _interruptionReason;
+  bool _finishRequested = false;
 
   @override
   StationSession? build() {
@@ -198,6 +200,7 @@ class StationCapture extends Notifier<StationSession?> {
               : _localAsr || _radioCapture
               ? TranscriptionMode.localAfterQso
               : TranscriptionMode.afterQso,
+          fromRadio: _radioCapture,
           journal: (path, startedAt) async {
             _bind(await _journal(station, path, startedAt), count + 1);
           },
@@ -387,13 +390,23 @@ class StationCapture extends Notifier<StationSession?> {
     ).copyWith(rawTranscript: text, transcriptSegments: segments);
   }
 
-  Future<void> interrupt() {
+  Future<void> interrupt({String? reason}) {
     if (!active) return Future.value();
+    _interruptionReason = reason;
     if (_busy) {
       _interrupted = true;
       return Future.value();
     }
     return _run(() => _stop(interrupted: true));
+  }
+
+  Future<void> finishFromNotification() {
+    if (!active) return Future.value();
+    if (_busy) {
+      _finishRequested = true;
+      return Future.value();
+    }
+    return _run(() => _stop(deferProcessing: true));
   }
 
   Future<void> _run(Future<void> Function() operation) async {
@@ -404,8 +417,11 @@ class StationCapture extends Notifier<StationSession?> {
     } finally {
       try {
         if (_interrupted && active) await _stop(interrupted: true);
+        if (_finishRequested && active) await _stop(deferProcessing: true);
       } finally {
         _interrupted = false;
+        _interruptionReason = null;
+        _finishRequested = false;
         _busy = false;
       }
     }
@@ -428,7 +444,11 @@ class StationCapture extends Notifier<StationSession?> {
     return (await repository.findQso(id))!;
   }
 
-  Future<void> _stop({bool interrupted = false, bool queue = false}) async {
+  Future<void> _stop({
+    bool interrupted = false,
+    bool queue = false,
+    bool deferProcessing = false,
+  }) async {
     if (!active) return;
     final before = _current;
     final live = _live;
@@ -437,15 +457,19 @@ class StationCapture extends Notifier<StationSession?> {
       final path = ref.read(recordingSessionProvider).isRecording
           ? await recorder.stop()
           : null;
+      final inputInterrupted =
+          interrupted ||
+          ref.read(recordingSessionProvider).errorMessage != null;
       if (before != null) {
         final playable =
             path != null || await finalizeCapturedWav(before.audioPath!);
         await _seal(
           before,
           playable: playable,
-          interrupted: interrupted || path == null,
-          queue: queue && path != null,
+          interrupted: inputInterrupted || (path == null && !before.vrn76Audio),
+          queue: queue && path != null && !inputInterrupted,
           live: live,
+          deferProcessing: deferProcessing,
         );
       }
     } finally {
@@ -455,6 +479,9 @@ class StationCapture extends Notifier<StationSession?> {
       _frames = null;
       ref.read(stationLiveProvider.notifier).publish(null);
       state = null;
+      if (_interruptionReason case final reason? when interrupted) {
+        ref.read(recordingSessionProvider.notifier).reportRecordingEnd(reason);
+      }
     }
   }
 
@@ -464,12 +491,15 @@ class StationCapture extends Notifier<StationSession?> {
     required bool queue,
     bool interrupted = false,
     StationRealtimeCapture? live,
+    bool deferProcessing = false,
   }) async {
     final repository = ref.read(qsoRepositoryProvider);
     final radio = before.vrn76Audio;
     final continuedOnline = queue && playable && !_localAsr && !radio;
     final finalizeRealtime =
-        playable && live != null && (radio || continuedOnline);
+        playable &&
+        live != null &&
+        (radio || continuedOnline || deferProcessing);
     final closing = live?.finish();
     final draft = live == null
         ? before
@@ -504,7 +534,7 @@ class StationCapture extends Notifier<StationSession?> {
           before.id!,
           live,
           closing!,
-          backfill: !radio,
+          backfill: continuedOnline,
         ).catchError((Object _) {}),
       );
     } else if (continuedOnline) {

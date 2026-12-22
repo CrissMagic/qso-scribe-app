@@ -2591,6 +2591,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingStorageError => '无法完成录音保存。请重新打开应用，查看是否有可恢复的音频。';
 
   @override
+  String get recordingNotificationHidden => '录音通知已关闭。请返回此页面结束并保存。';
+
+  @override
+  String get recordingStartVisible => '请返回通联随记，再开始录音。';
+
+  @override
+  String get recordingServiceUnavailable => 'Android 无法维持本次录音。请返回记录页面重新开始。';
+
+  @override
+  String get recordingInputUnavailable => '音源已中断。请打开记录查看已保存的音频。';
+
+  @override
+  String get recordingMicrophoneSilenced => 'Android 已将麦克风静音。请检查麦克风权限和开关后重新录音。';
+
+  @override
+  String get recordingRadioInterrupted => '电台音频已断开。请重新连接电台，或手动选择手机麦克风。';
+
+  @override
+  String get satelliteManualRadio => '卫星频率由手动填写。电台读数显示当前接收频率。';
+
+  @override
   String get interruptedRecording => '录音曾中断。可以播放或处理已找回的音频。';
 
   @override

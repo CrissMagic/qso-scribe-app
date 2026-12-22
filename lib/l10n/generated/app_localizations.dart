@@ -5040,6 +5040,48 @@ abstract class AppLocalizations {
   /// **'Could not finish saving the recording. Reopen the app to check for recoverable audio.'**
   String get recordingStorageError;
 
+  /// No description provided for @recordingNotificationHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording notifications are off. Return to this screen to stop and save.'**
+  String get recordingNotificationHidden;
+
+  /// No description provided for @recordingStartVisible.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the app and start the recording again.'**
+  String get recordingStartVisible;
+
+  /// No description provided for @recordingServiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Android could not keep this recording active. Start again from the recording screen.'**
+  String get recordingServiceUnavailable;
+
+  /// No description provided for @recordingInputUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The audio source stopped. Check the recording for any saved audio.'**
+  String get recordingInputUnavailable;
+
+  /// No description provided for @recordingMicrophoneSilenced.
+  ///
+  /// In en, this message translates to:
+  /// **'Android muted the microphone. Check microphone access before recording again.'**
+  String get recordingMicrophoneSilenced;
+
+  /// No description provided for @recordingRadioInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio audio connection was lost. Reconnect the radio or explicitly choose the phone microphone.'**
+  String get recordingRadioInterrupted;
+
+  /// No description provided for @satelliteManualRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellite frequencies are entered manually. The radio reading shows the current receive frequency.'**
+  String get satelliteManualRadio;
+
   /// No description provided for @interruptedRecording.
   ///
   /// In en, this message translates to:

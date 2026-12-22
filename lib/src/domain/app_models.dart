@@ -659,6 +659,7 @@ class RecordingSessionState {
     this.errorMessage,
     this.startedAt,
     this.isProcessing = false,
+    this.notificationHidden = false,
   });
 
   final bool isRecording;
@@ -668,6 +669,7 @@ class RecordingSessionState {
   final String? errorMessage;
   final DateTime? startedAt;
   final bool isProcessing;
+  final bool notificationHidden;
 
   RecordingSessionState copyWith({
     bool? isRecording,
@@ -677,6 +679,7 @@ class RecordingSessionState {
     String? errorMessage,
     DateTime? startedAt,
     bool? isProcessing,
+    bool? notificationHidden,
     bool clearError = false,
   }) {
     return RecordingSessionState(
@@ -687,6 +690,7 @@ class RecordingSessionState {
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
       startedAt: startedAt ?? this.startedAt,
       isProcessing: isProcessing ?? this.isProcessing,
+      notificationHidden: notificationHidden ?? this.notificationHidden,
     );
   }
 }

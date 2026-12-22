@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">通联随记</string>
+    <string name="recording_notification_channel">通联记录</string>
+    <string name="recording_notification_starting">正在开始记录…</string>
+    <string name="recording_notification_active">录音中</string>
+    <string name="recording_notification_waiting">等待电台接收音频</string>
+    <string name="recording_notification_saving">正在保存录音…</string>
+    <string name="recording_notification_stop">结束并保存</string>
 </resources>

@@ -23,6 +23,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var recordingForeground: RecordingForegroundBridge? = null
+    internal var recordingUiVisible = false
+        private set
     private var localSpeech: LocalSpeech? = null
     private var vrn76: Vrn76Receiver? = null
     private data class BackupTransfer(
@@ -49,6 +52,8 @@ class MainActivity : FlutterActivity() {
     private var cloudNetwork: CloudNetwork? = null
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        recordingForeground?.close()
+        recordingForeground = null
         vrn76?.dispose()
         vrn76 = null
         localSpeech?.close()
@@ -60,6 +65,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        recordingForeground = RecordingForegroundBridge(this,
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/recording_foreground"))
         vrn76 = Vrn76Receiver(this, flutterEngine.dartExecutor.binaryMessenger)
         cloudNetwork = CloudNetwork(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         localSpeech = LocalSpeech(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -265,6 +272,7 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        recordingForeground?.onPermissionResult(requestCode)
         vrn76?.onPermission(requestCode)
     }
 
@@ -327,7 +335,13 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    override fun onStart() {
+        super.onStart()
+        recordingUiVisible = true
+    }
+
     override fun onStop() {
+        recordingUiVisible = false
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onStop()
     }

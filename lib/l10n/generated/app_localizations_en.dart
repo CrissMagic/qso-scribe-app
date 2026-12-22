@@ -2769,6 +2769,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not finish saving the recording. Reopen the app to check for recoverable audio.';
 
   @override
+  String get recordingNotificationHidden =>
+      'Recording notifications are off. Return to this screen to stop and save.';
+
+  @override
+  String get recordingStartVisible =>
+      'Return to the app and start the recording again.';
+
+  @override
+  String get recordingServiceUnavailable =>
+      'Android could not keep this recording active. Start again from the recording screen.';
+
+  @override
+  String get recordingInputUnavailable =>
+      'The audio source stopped. Check the recording for any saved audio.';
+
+  @override
+  String get recordingMicrophoneSilenced =>
+      'Android muted the microphone. Check microphone access before recording again.';
+
+  @override
+  String get recordingRadioInterrupted =>
+      'The radio audio connection was lost. Reconnect the radio or explicitly choose the phone microphone.';
+
+  @override
+  String get satelliteManualRadio =>
+      'Satellite frequencies are entered manually. The radio reading shows the current receive frequency.';
+
+  @override
   String get interruptedRecording =>
       'Recording was interrupted. You can play or process the audio that survived.';
 

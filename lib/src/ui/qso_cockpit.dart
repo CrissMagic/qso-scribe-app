@@ -206,6 +206,7 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
     )) {
       (true, null, _) => l10n.startingRecording,
       (true, _, _) => l10n.recordingRecognition,
+      (_, _, true) when radio?.phase == Vrn76Phase.waiting => l10n.vrn76Waiting,
       (_, _, true) => l10n.recording,
       _ => l10n.waitingToRecord,
     };
