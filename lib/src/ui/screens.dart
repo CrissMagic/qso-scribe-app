@@ -5988,7 +5988,9 @@ class _LogListItem extends StatelessWidget {
                       minimumSize: const Size(0, AppLayout.controlHeight),
                     ),
                     onPressed: () {
-                      FocusScope.of(context).unfocus();
+                      final focus = FocusManager.instance;
+                      focus.primaryFocus?.unfocus();
+                      focus.applyFocusChangesIfNeeded();
                       showDialog<void>(
                         context: context,
                         builder: (_) => _QslTrackingDialog(

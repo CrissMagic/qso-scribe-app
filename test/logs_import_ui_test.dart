@@ -9,8 +9,30 @@ import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
+import 'package:sqflite/sqflite.dart';
 
 void main() {
+  testWidgets('closing QSL status does not refocus the log search', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      const LogsScreen(),
+      _LogsRepository(),
+      database: AppDatabase(database: _EmptyTrackingDatabase()),
+    );
+    await tester.enterText(find.byType(TextField), 'N0AUDIT');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final search = tester.widget<EditableText>(find.byType(EditableText));
+    expect(search.focusNode.hasFocus, isTrue);
+    await _tap(tester, find.widgetWithText(TextButton, 'QSL status'));
+    await _tap(tester, find.widgetWithText(TextButton, 'Cancel'));
+    expect(search.focusNode.hasFocus, isFalse);
+    expect(search.controller.text, 'N0AUDIT');
+    expect(find.widgetWithText(TextButton, 'QSL status'), findsOneWidget);
+  });
+
   testWidgets(
     'log filters stay visible and removable after switching dimensions',
     (tester) async {
@@ -206,6 +228,7 @@ Future<void> _show(
   Brightness brightness = Brightness.light,
   double width = 390,
   double scale = 1,
+  AppDatabase? database,
   _ImportJobs? jobs,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -215,6 +238,7 @@ Future<void> _show(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (database != null) appDatabaseProvider.overrideWithValue(database),
         qsoRepositoryProvider.overrideWithValue(repository),
         appSettingsProvider.overrideWith(_Settings.new),
         stationEquipmentProvider.overrideWith(_Equipment.new),
@@ -236,6 +260,25 @@ Future<void> _show(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class _EmptyTrackingDatabase implements Database {
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) async => [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _LogsRepository extends QsoRepository {
