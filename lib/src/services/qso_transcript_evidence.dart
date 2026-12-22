@@ -13,6 +13,7 @@ class QsoTranscriptEvidence {
     String? current;
     var closed = false;
     for (final (index, turn) in turns.indexed) {
+      if (turn.isRadioLane) continue;
       final raw = turn.text.trim();
       if (_interruption.hasMatch(raw)) continue;
       final clauses = raw.split(_clause).map((text) => text.trim()).toList();

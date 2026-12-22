@@ -734,6 +734,30 @@ abstract class AppLocalizations {
   /// **'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.'**
   String get vrn76RealtimeBeforeConnect;
 
+  /// No description provided for @radioChannelReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel reception'**
+  String get radioChannelReceive;
+
+  /// No description provided for @radioLocalTransmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Local transmission'**
+  String get radioLocalTransmit;
+
+  /// No description provided for @radioUncertainSpeaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Attribution unconfirmed'**
+  String get radioUncertainSpeaker;
+
+  /// No description provided for @radioTransmitNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Local voice was not captured'**
+  String get radioTransmitNoAudio;
+
   /// No description provided for @vrn76RealtimePermissionNeeded.
   ///
   /// In en, this message translates to:

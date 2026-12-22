@@ -182,6 +182,7 @@ class _QsoSegmentReviewScreenState
                 TranscriptSpeaker.self => l10n.cockpitSelf,
                 TranscriptSpeaker.other => l10n.cockpitOther,
                 TranscriptSpeaker.unknown => l10n.cockpitUnknownSpeaker,
+                _ => _radioOrSpeakerLabel(context, turn),
               };
               return Card(
                 child: Column(
@@ -207,9 +208,13 @@ class _QsoSegmentReviewScreenState
                         child: Text(l10n.segmentSuggestedCall(suggestion)),
                       ),
                     ListTile(
-                      title: Text(turn.text),
+                      title: Text(
+                        turn.isRadioTransmitMarker
+                            ? l10n.radioTransmitNoAudio
+                            : turn.text,
+                      ),
                       subtitle: Text(
-                        window == null
+                        window == null && !turn.isRadioTransmitMarker
                             ? speaker
                             : '$speaker · ${_formatSpeechTimeline(turn)}',
                       ),

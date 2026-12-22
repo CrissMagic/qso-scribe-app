@@ -495,8 +495,12 @@ void main() {
       expect(first.recordedAt!.isBefore(last.recordedAt!), isTrue);
       final log = scope.read(qsoLogProvider.notifier);
       final reviewed = (await log.processRecording(last.id!, local: true))!;
-      expect(reviewed.rig?.value, 'FT-65');
-      expect(reviewed.receivedRst.value, '59');
+      expect(reviewed.rig, isNull);
+      expect(reviewed.receivedRst.value, isEmpty);
+      expect(
+        reviewed.transcriptSegments.single.speaker,
+        TranscriptSpeaker.radioUncertain,
+      );
       expect(reviewed.status, LogStatus.needsReview);
       expect(reviewed.audioPath, last.audioPath);
       expect(speech.paths, [last.audioPath]);
@@ -558,8 +562,12 @@ void main() {
       final radioDraft = (await qso.finishRecordedQso())!;
       expect(liveSessions, 1);
       expect(live.frames, isNotEmpty);
-      expect(radioDraft.rig?.value, 'FT-65');
-      expect(radioDraft.receivedRst.value, '59');
+      expect(radioDraft.rig, isNull);
+      expect(radioDraft.receivedRst.value, isEmpty);
+      expect(
+        radioDraft.transcriptSegments.map((turn) => turn.speaker),
+        everyElement(TranscriptSpeaker.radioUncertain),
+      );
       expect(radioDraft.transcriptSegments, hasLength(2));
       expect(radioDraft.vrn76Audio, isTrue);
       expect(await measuredWavDurationMs(radioDraft.audioPath!), 64);

@@ -78,8 +78,12 @@ QsoDraft applyVrn76Counterparty(
   QsoDraft draft,
   Iterable<TranscriptSegment> segments, {
   required Set<String> ignoredCallsigns,
-}) =>
-    readCounterparty(draft, segments, ignoredCallsigns: ignoredCallsigns).draft;
+}) => readCounterparty(
+  draft,
+  segments,
+  ignoredCallsigns: ignoredCallsigns,
+  requireAddress: true,
+).draft;
 
 ({QsoDraft draft, QsoField<String>? transmitPower}) readCounterparty(
   QsoDraft draft,
@@ -87,7 +91,38 @@ QsoDraft applyVrn76Counterparty(
   required Set<String> ignoredCallsigns,
   bool receiveOnly = true,
   bool includePartial = false,
+  bool requireAddress = false,
 }) {
+  if (requireAddress) {
+    final addressed = <String, List<TranscriptSegment>>{};
+    for (final turn in segments) {
+      if (!turn.isFinal || turn.speaker != TranscriptSpeaker.channelReceive) {
+        continue;
+      }
+      final cue = _callIntroduction.firstMatch(turn.text.trim());
+      final address = cue?.group(1);
+      if (address == null) continue;
+      final target = readSpokenCallsign(address);
+      final call = _radioIntroduction(turn);
+      if (target == null ||
+          target.$2 != address.length ||
+          call == null ||
+          !callsignIdentities(target.$1).any(ignoredCallsigns.contains) ||
+          callsignIdentities(call).any(ignoredCallsigns.contains) ||
+          (_locked(draft.callsign) &&
+              !callsignsMatch(draft.callsign.value, call))) {
+        continue;
+      }
+      // A later untimed utterance can be another station. Keep only the
+      // explicit introduction and its same-clause evidence.
+      final clause = turn.text.trim().split(_turnBreak).first;
+      (addressed[call] ??= []).add(
+        turn.copyWith(text: clause, speaker: TranscriptSpeaker.other),
+      );
+    }
+    segments = addressed.length == 1 ? addressed.values.single : const [];
+    includePartial = false;
+  }
   final values = <QsoFieldKey, QsoField<String>>{};
   var blocked = false;
   for (final segment in segments) {
@@ -187,6 +222,11 @@ QsoDraft applyVrn76Counterparty(
         continue;
       }
       for (final entry in _fields.entries) {
+        if (requireAddress &&
+            (entry.key == QsoFieldKey.sentRst ||
+                entry.key == QsoFieldKey.receivedRst)) {
+          continue;
+        }
         final match = entry.value.firstMatch(clause);
         final captured =
             match?.group(1) ??
@@ -250,6 +290,23 @@ QsoDraft applyVrn76Counterparty(
     ),
     transmitPower: values[QsoFieldKey.power],
   );
+}
+
+String? radioReportedCallsign(TranscriptSegment turn) =>
+    turn.speaker == TranscriptSpeaker.channelReceive
+    ? _radioIntroduction(turn)
+    : null;
+
+String? _radioIntroduction(TranscriptSegment turn) {
+  final text = turn.text.trim().split(_turnBreak).first;
+  if (_quoted.hasMatch(text) || _interruption.hasMatch(text)) return null;
+  final cue = _callIntroduction.firstMatch(text);
+  if (cue == null) return null;
+  final address = cue.group(1);
+  if (address != null && readSpokenCallsign(address)?.$2 != address.length) {
+    return null;
+  }
+  return readSpokenCallsign(cue.group(2)!)?.$1;
 }
 
 bool _locked(QsoField<String>? field) =>

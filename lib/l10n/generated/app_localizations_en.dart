@@ -399,6 +399,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Starting now records locally. For real-time transcription, connect first, authorize this connection, and set up a model.';
 
   @override
+  String get radioChannelReceive => 'Channel reception';
+
+  @override
+  String get radioLocalTransmit => 'Local transmission';
+
+  @override
+  String get radioUncertainSpeaker => 'Attribution unconfirmed';
+
+  @override
+  String get radioTransmitNoAudio => 'Local voice was not captured';
+
+  @override
   String get vrn76RealtimePermissionNeeded =>
       'Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.';
 

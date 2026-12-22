@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
+import 'package:qso_scribe_app/src/services/vrn76/radio_recording_evidence.dart';
 
 void main() {
   test(
@@ -46,6 +47,7 @@ void main() {
       expect(tuning.receiving!.frequencyHz, 438512500);
       expect(tuning.receiving!.mhz, '438.5125');
       expect(radio.control.signal, 0);
+      expect(radio.control.direction, RadioDirection.receive);
       expect(radio.control.battery, (percent: 0, level: null));
       expect(radio.sent, [
         'info',
@@ -65,9 +67,13 @@ void main() {
       radio.flags = 0xc4;
       radio.feed(_event(1, _status(channel: 7, rssi: 15, flags: radio.flags)));
       expect(radio.control.signal, isNull);
+      expect(radio.control.direction, RadioDirection.transmit);
+      radio.feed(_event(1, _status(channel: 7, flags: 0xd4)));
+      expect(radio.control.direction, RadioDirection.unknown);
       await radio.control.refresh();
       expect(radio.control.tuning!.receiving, isNull);
       radio.clock = radio.clock.add(const Duration(seconds: 5));
+      expect(radio.control.direction, RadioDirection.unknown);
       expect(radio.control.signal, isNull);
     },
   );

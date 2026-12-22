@@ -8,12 +8,14 @@ class AudioFrame {
     required this.sampleRate,
     required this.channels,
     required this.timestamp,
+    this.radioReceived = false,
   });
 
   final List<int> bytes;
   final int sampleRate;
   final int channels;
   final DateTime timestamp;
+  final bool radioReceived;
 }
 
 abstract interface class AudioCaptureService {

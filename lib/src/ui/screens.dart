@@ -46,7 +46,8 @@ import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_control.dart'
     show Vrn76Channel, RadioTemplate, Vrn76Reading;
 import '../services/vrn76/vrn76_receiver.dart';
-import '../services/vrn76/vrn76_counterparty.dart' show readCounterparty;
+import '../services/vrn76/vrn76_counterparty.dart'
+    show readCounterparty, radioReportedCallsign;
 import '../domain/qso_spoken_values.dart' show callsignIdentities;
 import '../state/app_state.dart';
 import '../state/cloud_usage_state.dart';
@@ -6061,7 +6062,13 @@ class _TranscriptCard extends ConsumerWidget {
             segment: segments[index],
             ownCallsign: ownCallsign,
             otherCallsign: otherCallsign,
-            onSpeakerChanged: segments[index].isFinal
+            onSpeakerChanged:
+                segments[index].isFinal &&
+                    !{
+                      TranscriptSpeaker.channelReceive,
+                      TranscriptSpeaker.radioUncertain,
+                      TranscriptSpeaker.localTransmit,
+                    }.contains(segments[index].speaker)
                 ? (speaker) => ref
                       .read(qsoCaptureProvider.notifier)
                       .updateTranscriptSpeaker(index, speaker)
@@ -6160,18 +6167,24 @@ class _TranscriptBubbleState extends ConsumerState<_TranscriptBubble> {
                       ? CrossAxisAlignment.end
                       : CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         ActionChip(
-                          avatar: const Icon(Icons.swap_horiz, size: 16),
+                          avatar: segment.isRadioLane
+                              ? null
+                              : const Icon(Icons.swap_horiz, size: 16),
                           label: Text(
-                            _transcriptSpeakerDisplayLabel(
-                              context,
-                              segment.speaker,
-                              ownCallsign: widget.ownCallsign,
-                              otherCallsign: widget.otherCallsign,
-                            ),
+                            segment.isRadioLane
+                                ? _radioOrSpeakerLabel(context, segment)
+                                : _transcriptSpeakerDisplayLabel(
+                                    context,
+                                    segment.speaker,
+                                    ownCallsign: widget.ownCallsign,
+                                    otherCallsign: widget.otherCallsign,
+                                  ),
                           ),
                           onPressed:
                               segment.isFinal && widget.onSpeakerChanged != null
@@ -6181,7 +6194,6 @@ class _TranscriptBubbleState extends ConsumerState<_TranscriptBubble> {
                               ? context.l10n.switchToOtherStation
                               : context.l10n.switchToMyStation,
                         ),
-                        const SizedBox(width: 8),
                         Text(
                           _formatSpeechTimeline(segment),
                           style: theme.textTheme.appMetadata
@@ -6197,7 +6209,9 @@ class _TranscriptBubbleState extends ConsumerState<_TranscriptBubble> {
                           tooltip: _isPlaying
                               ? context.l10n.stopAudio
                               : context.l10n.playAudio,
-                          onPressed: segment.audioPath == null
+                          onPressed:
+                              segment.audioPath == null ||
+                                  segment.isRadioTransmitMarker
                               ? null
                               : _togglePlayback,
                           icon: Icon(_isPlaying ? Icons.stop : Icons.volume_up),
@@ -6205,7 +6219,9 @@ class _TranscriptBubbleState extends ConsumerState<_TranscriptBubble> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            segment.hasText
+                            segment.isRadioTransmitMarker
+                                ? context.l10n.radioTransmitNoAudio
+                                : segment.hasText
                                 ? segment.text
                                 : context.l10n.unrecognizedSpeech,
                             style: theme.textTheme.appBody.copyWith(
@@ -6263,6 +6279,9 @@ class _TranscriptBubbleState extends ConsumerState<_TranscriptBubble> {
       TranscriptSpeaker.unknown => TranscriptSpeaker.self,
       TranscriptSpeaker.self => TranscriptSpeaker.other,
       TranscriptSpeaker.other => TranscriptSpeaker.self,
+      TranscriptSpeaker.radioUncertain ||
+      TranscriptSpeaker.channelReceive ||
+      TranscriptSpeaker.localTransmit => widget.segment.speaker,
     };
     widget.onSpeakerChanged?.call(next);
   }
@@ -7372,12 +7391,13 @@ class _RetainedTranscriptCard extends ConsumerWidget {
         childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
         children: [
           for (var index = 0; index < segments.length; index += 1)
-            _TranscriptBubble(
-              key: ValueKey('retained_${segments[index].id ?? index}'),
-              segment: segments[index],
-              ownCallsign: ownCallsign,
-              otherCallsign: otherCallsign,
-            ),
+            if (!segments[index].isRadioReceptionProof)
+              _TranscriptBubble(
+                key: ValueKey('retained_${segments[index].id ?? index}'),
+                segment: segments[index],
+                ownCallsign: ownCallsign,
+                otherCallsign: otherCallsign,
+              ),
         ],
       ),
     );
@@ -8113,6 +8133,9 @@ String _transcriptSpeakerLabel(
     TranscriptSpeaker.unknown => l10n.unknownStation,
     TranscriptSpeaker.other => l10n.otherStation,
     TranscriptSpeaker.self => l10n.myStation,
+    TranscriptSpeaker.channelReceive => l10n.radioChannelReceive,
+    TranscriptSpeaker.radioUncertain => l10n.radioUncertainSpeaker,
+    TranscriptSpeaker.localTransmit => l10n.radioLocalTransmit,
   };
 }
 
@@ -8124,11 +8147,20 @@ String _transcriptSpeakerDisplayLabel(
 }) {
   final label = _transcriptSpeakerLabel(context, speaker);
   final callsign = switch (speaker) {
-    TranscriptSpeaker.unknown => '',
+    TranscriptSpeaker.unknown ||
+    TranscriptSpeaker.channelReceive ||
+    TranscriptSpeaker.radioUncertain ||
+    TranscriptSpeaker.localTransmit => '',
     TranscriptSpeaker.other => otherCallsign.trim().toUpperCase(),
     TranscriptSpeaker.self => ownCallsign.trim().toUpperCase(),
   };
   return callsign.isEmpty ? label : '$label · $callsign';
+}
+
+String _radioOrSpeakerLabel(BuildContext context, TranscriptSegment turn) {
+  final label = _transcriptSpeakerLabel(context, turn.speaker);
+  final call = radioReportedCallsign(turn);
+  return call == null ? label : '$label · $call';
 }
 
 String _formatSpeechDuration(Duration? duration) {

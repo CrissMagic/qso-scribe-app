@@ -365,6 +365,18 @@ class AppLocalizationsZh extends AppLocalizations {
       '当前开始只会本地录音。要实时转写，请先仅连接、允许本次连接并配置模型。';
 
   @override
+  String get radioChannelReceive => '频道接收';
+
+  @override
+  String get radioLocalTransmit => '本台发射';
+
+  @override
+  String get radioUncertainSpeaker => '归属待确认';
+
+  @override
+  String get radioTransmitNoAudio => '未采到本台语音';
+
+  @override
   String get vrn76RealtimePermissionNeeded =>
       '本次连接尚未授权实时转写。要实时转写，请在下一次开始记录前打开蓝牙面板授权。';
 

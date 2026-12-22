@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import '../domain/app_models.dart';
 import '../domain/service_contracts.dart';
+import 'vrn76/radio_recording_evidence.dart';
 
 /// Owns one provider connection and its buffered PCM for exactly one QSO.
 class StationRealtimeCapture {
@@ -12,6 +13,7 @@ class StationRealtimeCapture {
     required this.onStable,
     this.onFrameSent,
     this.onResult,
+    this.radioEvidence,
   }) {
     _opening = Future.microtask(() => _open(resolve));
   }
@@ -20,6 +22,7 @@ class StationRealtimeCapture {
   final void Function(List<TranscriptSegment>) onStable;
   final void Function()? onFrameSent;
   final void Function(bool isFinal)? onResult;
+  final RadioSubtitleEvidence? radioEvidence;
   final _buffer = Queue<AudioFrame>();
   final _stable = <TranscriptSegment>[];
   late final Future<void> _opening;
@@ -79,9 +82,11 @@ class StationRealtimeCapture {
   }
 
   void _onTranscript(TranscriptSegment incoming) {
-    final segment = _lostTiming
-        ? incoming.copyWith(clearTiming: true)
-        : incoming;
+    if (radioEvidence?.hasPcm == false) return;
+    final segment = incoming.copyWith(
+      clearTiming: _lostTiming,
+      speaker: radioEvidence?.speaker,
+    );
     if (!segment.hasText) return;
     if (segment.id != null && _stable.any((item) => item.id == segment.id)) {
       return;
@@ -115,6 +120,7 @@ class StationRealtimeCapture {
       while (_buffer.isNotEmpty) {
         final frame = _buffer.removeFirst();
         _bytes -= frame.bytes.length;
+        radioEvidence?.offer(frame.radioReceived);
         await _provider!.sendAudioFrame(frame);
         onFrameSent?.call();
       }

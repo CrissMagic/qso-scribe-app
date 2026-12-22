@@ -196,7 +196,15 @@ enum ModelAssignmentTask {
   };
 }
 
-enum TranscriptSpeaker { unknown, other, self }
+// Radio lanes describe the signal; they never identify a speaker by themselves.
+enum TranscriptSpeaker {
+  unknown,
+  other,
+  self,
+  channelReceive,
+  radioUncertain,
+  localTransmit,
+}
 
 enum QsoFieldKey {
   callsign,
@@ -721,6 +729,15 @@ class TranscriptSegment {
   final String? errorMessage;
 
   bool get hasText => text.trim().isNotEmpty;
+  bool get isRadioTransmitMarker => speaker == TranscriptSpeaker.localTransmit;
+  bool get isRadioLane => switch (speaker) {
+    TranscriptSpeaker.channelReceive ||
+    TranscriptSpeaker.radioUncertain ||
+    TranscriptSpeaker.localTransmit => true,
+    _ => false,
+  };
+  bool get isRadioReceptionProof =>
+      speaker == TranscriptSpeaker.channelReceive && !hasText;
 
   TranscriptSegment copyWith({
     String? id,
@@ -769,6 +786,9 @@ String _transcriptSpeakerAiLabel(TranscriptSpeaker speaker) {
     TranscriptSpeaker.unknown => '待确认',
     TranscriptSpeaker.other => '对方',
     TranscriptSpeaker.self => '我方',
+    TranscriptSpeaker.channelReceive => '频道接收',
+    TranscriptSpeaker.radioUncertain ||
+    TranscriptSpeaker.localTransmit => '待确认',
   };
 }
 

@@ -39,6 +39,7 @@ import '../services/recording_foreground_bridge.dart';
 import '../services/release_info_service.dart';
 import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_counterparty.dart';
+import '../services/vrn76/radio_recording_evidence.dart';
 import '../services/vrn76/vrn76_receiver.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
@@ -71,9 +72,12 @@ Future<bool> _installedLocalModel(LocalSpeechService service) async {
 Future<QsoDraft> _localDraft(Ref ref, QsoDraft before) async {
   try {
     final existing = before.rawTranscript?.trim() ?? '';
-    final segments = existing.isNotEmpty
+    final recognized = existing.isNotEmpty
         ? before.transcriptSegments
         : await ref.read(_localTranscriptionQueueProvider)(before.audioPath!);
+    final segments = before.vrn76Audio && existing.isEmpty
+        ? attributeRecordedRadio(recognized, before.transcriptSegments)
+        : recognized;
     final text = existing.isNotEmpty
         ? before.rawTranscript!
         : segments
@@ -91,7 +95,9 @@ Future<QsoDraft> _localDraft(Ref ref, QsoDraft before) async {
       clearRecordingStatus: true,
       clearErrorMessage: true,
     );
-    return before.vrn76Audio
+    return before.vrn76Audio &&
+            before.status != LogStatus.confirmed &&
+            before.status != LogStatus.exported
         ? applyVrn76Counterparty(
             draft,
             segments,
@@ -1008,6 +1014,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   bool _localOnly = false;
   bool _radioCapture = false;
   Future<QsoDraft?>? _finishingRecording;
+  RadioSubtitleEvidence _radioSubtitleEvidence = RadioSubtitleEvidence();
   Future<void>? _realtimeStructuringTask;
   bool _realtimeStructuringRequested = false;
 
@@ -1158,8 +1165,13 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     if (before?.recordingStatus != RecordingStatus.capturing) return before;
     final path = before!.audioPath!;
     final playable = audioPath != null || await finalizeCapturedWav(path);
+    final input = ref.read(audioCaptureServiceProvider);
+    final radioEvidence = _radioCapture && input is RecordAudioCaptureService
+        ? input.radioEvidence
+        : const <TranscriptSegment>[];
     var draft = (await future).currentDraft.copyWith(
       id: id,
+      transcriptSegments: radioEvidence,
       status: LogStatus.needsReview,
       audioPath: path,
       clearAudioPath: !playable,
@@ -1184,6 +1196,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         recordingStatus: RecordingStatus.pending,
         clearRecordingStatus: succeeded || !playable,
         recordingInterrupted: draft.recordingInterrupted,
+        transcriptSegments: [...streamed.transcriptSegments, ...radioEvidence],
       );
     } else {
       await _stopStreaming();
@@ -1229,6 +1242,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     _segmentAudio.takeBytes();
     _segmentTimelineOffset = Duration.zero;
     _segmentSeq = 0;
+    _radioSubtitleEvidence = RadioSubtitleEvidence();
     state = AsyncData(QsoCaptureState(currentDraft: _emptyDraft()));
   }
 
@@ -1286,6 +1300,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     _segmentSampleRate = frame.sampleRate;
     _segmentChannels = frame.channels;
     _segmentAudio.add(frame.bytes);
+    if (_radioCapture) _radioSubtitleEvidence.offer(frame.radioReceived);
     unawaited(_sendStreamingAudioFrame(frame, provider));
   }
 
@@ -1324,7 +1339,11 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
   }
 
-  void _onTranscript(TranscriptSegment segment) {
+  void _onTranscript(TranscriptSegment incoming) {
+    if (_radioCapture && !_radioSubtitleEvidence.hasPcm) return;
+    final segment = _radioCapture
+        ? incoming.copyWith(speaker: _radioSubtitleEvidence.speaker)
+        : incoming;
     if (_radioCapture && _streamingFailure != null && !segment.isFinal) return;
     if (segment.id != null &&
         _finalSegments.any((saved) => saved.id == segment.id)) {
@@ -1528,7 +1547,9 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
     return segment.copyWith(
       id: id,
-      speaker: TranscriptSpeaker.unknown,
+      speaker: _radioCapture
+          ? _radioSubtitleEvidence.speaker
+          : TranscriptSpeaker.unknown,
       duration: duration,
       startOffset: segment.startOffset ?? startOffset,
       endOffset: segment.endOffset ?? endOffset,

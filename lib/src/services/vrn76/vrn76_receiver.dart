@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'vrn76_audio.dart';
 import 'vrn76_control.dart';
+import 'radio_recording_evidence.dart';
 
 final vrn76ReceiverProvider = Provider<Vrn76Receiver>((ref) {
   final receiver = Vrn76Receiver();
@@ -80,6 +81,8 @@ class Vrn76Receiver {
   final bool supported;
   final _changes = StreamController<Vrn76Status>.broadcast();
   final _pcm = StreamController<Uint8List>.broadcast(sync: true);
+  final _directions = StreamController<RadioDirection>.broadcast(sync: true);
+  RadioDirection _lastDirection = RadioDirection.unknown;
   final _interruptions = StreamController<void>.broadcast(sync: true);
   StreamSubscription<Object?>? _subscription;
   Vrn76Phase _phase = Vrn76Phase.idle;
@@ -113,6 +116,11 @@ class Vrn76Receiver {
 
   Stream<Vrn76Status> get changes => _changes.stream;
   Stream<Uint8List> get pcm => _pcm.stream;
+  Stream<RadioDirection> get directions => _directions.stream;
+  RadioDirection get direction =>
+      connected && _controlStage != Vrn76ControlStage.failed
+      ? _control?.direction ?? RadioDirection.unknown
+      : RadioDirection.unknown;
   Stream<void> get interruptions => _interruptions.stream;
   bool get isRadio => _selected;
   bool get connected =>
@@ -574,7 +582,13 @@ class Vrn76Receiver {
   }
 
   void _publish() {
-    if (!_disposed) _changes.add(status);
+    if (_disposed) return;
+    final latest = direction;
+    if (_lastDirection != latest) {
+      _lastDirection = latest;
+      _directions.add(latest);
+    }
+    _changes.add(status);
   }
 
   void dispose() {
@@ -586,6 +600,7 @@ class Vrn76Receiver {
     unawaited(_subscription?.cancel());
     unawaited(_changes.close());
     unawaited(_pcm.close());
+    unawaited(_directions.close());
     unawaited(_interruptions.close());
   }
 }

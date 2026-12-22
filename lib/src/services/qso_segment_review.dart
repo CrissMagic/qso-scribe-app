@@ -4,8 +4,12 @@ import '../domain/qso_spoken_values.dart';
 import 'qso_transcript_evidence.dart';
 
 List<TranscriptSegment> recordingReviewTurns(QsoDraft draft) {
-  if (draft.transcriptSegments.any((turn) => turn.hasText)) {
-    return draft.transcriptSegments;
+  if (draft.transcriptSegments.any(
+    (turn) => turn.hasText || turn.isRadioTransmitMarker,
+  )) {
+    return draft.transcriptSegments
+        .where((turn) => turn.hasText || turn.isRadioTransmitMarker)
+        .toList();
   }
   return [
     for (final line in (draft.rawTranscript ?? '').split('\n'))
@@ -35,7 +39,9 @@ bool canReviewRecording(QsoDraft draft) =>
       RecordingStatus.processingCloud,
     }.contains(draft.recordingStatus) &&
     (draft.rawTranscript?.trim().isNotEmpty == true ||
-        draft.transcriptSegments.any((turn) => turn.hasText));
+        draft.transcriptSegments.any(
+          (turn) => turn.hasText || turn.isRadioTransmitMarker,
+        ));
 
 bool _stationSnapshot(QsoDraft draft, QsoField<String> field) =>
     draft.stationSessionId != null &&
@@ -154,7 +160,8 @@ class RecordingSegmentReview {
   ) {
     final start = turn.startOffset;
     final end = turn.endOffset;
-    if (start == null ||
+    if (turn.isRadioTransmitMarker ||
+        start == null ||
         end == null ||
         lengthMs == null ||
         start.isNegative ||
