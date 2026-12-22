@@ -265,7 +265,7 @@
   "radioChannelReceive": "Channel reception",
   "radioLocalTransmit": "Local transmission",
   "radioUncertainSpeaker": "Attribution unconfirmed",
-  "radioTransmitNoAudio": "Local voice was not captured",
+  "radioTransmitNoAudio": "No confirmed local voice was captured",
   "vrn76RealtimePermissionNeeded": "Real-time transcription is not authorized for this connection. Open the Bluetooth panel before starting the next recording.",
   "vrn76RealtimeModelNeeded": "A real-time model or its credentials are missing. Finish setup in AI models.",
   "vrn76RealtimeFailed": "Real-time transcription stopped. Audio is still saved locally. Retry before the next recording.",

@@ -69,7 +69,7 @@ void main() {
       expect(radio.control.signal, isNull);
       expect(radio.control.direction, RadioDirection.transmit);
       radio.feed(_event(1, _status(channel: 7, flags: 0xd4)));
-      expect(radio.control.direction, RadioDirection.unknown);
+      expect(radio.control.direction, RadioDirection.overlap);
       await radio.control.refresh();
       expect(radio.control.tuning!.receiving, isNull);
       radio.clock = radio.clock.add(const Duration(seconds: 5));

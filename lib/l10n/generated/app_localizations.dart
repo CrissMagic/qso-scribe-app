@@ -755,7 +755,7 @@ abstract class AppLocalizations {
   /// No description provided for @radioTransmitNoAudio.
   ///
   /// In en, this message translates to:
-  /// **'Local voice was not captured'**
+  /// **'No confirmed local voice was captured'**
   String get radioTransmitNoAudio;
 
   /// No description provided for @vrn76RealtimePermissionNeeded.

@@ -5,10 +5,10 @@ v30 可以在用户开始记录后保存 VR-N76 直收音频。已经在频道�
 ## 标签的依据
 
 - 「频道接收」表示 AOC 音频到达时有足够的新近接收状态。句中有明确自报时可显示该呼号。同一个频道里的另一句仍需要各自的依据。
-- 「本台发射」表示控制链报告了本机发射。条目显示本段录制经过的时间和「未采到本台语音」。它没有字幕和独立播放范围。
+- 「本台发射」表示控制链报告了本机发射。条目显示本段录制经过的时间和「未采到可确认的本台语音」。它没有字幕和独立播放范围。
 - 「归属待确认」用于状态不明、收发状态冲突、混合输入或无法把迟到结果对应到单一方向的情况。音频和原始转写仍保留。
 
-公开 Benshi 协议实现的 GET_HT_STATUS（20）回复与 htStatusChanged（1）通知共享状态数据，其中首个状态字节的 0x40 表示 isInTx，0x10 表示 isInRx，0x20 另表静噪。应用沿用只读的查询和事件订阅。状态中没有说话者、字词时标或本台语音，控制事件与音频也走独立链路。公开实现可用于对照，具体固件仍需验证。[HTCommander 协议参考](https://ylianst.github.io/HTCommanderSite/blogs/radio-command-protocol.html#payload-deep-dives) · [Benlink 状态订阅实现](https://benlink.kylehusmann.com/benlink/controller.html)
+公开 Benshi 协议实现的 GET_HT_STATUS（20）回复与 htStatusChanged（1）通知共享状态数据，其中首个状态字节的 0x40 表示 isInTx，0x10 表示 isInRx，0x20 另表静噪。应用沿用只读的查询和事件订阅。收发标志同时有效时仍记录本台发射状态，重叠音频的说话者留待确认。状态中没有说话者、字词时标或本台语音，控制事件与音频也走独立链路。公开实现可用于对照，具体固件仍需验证。[HTCommander 协议参考](https://ylianst.github.io/HTCommanderSite/blogs/radio-command-protocol.html#payload-deep-dives) · [Benlink 状态订阅实现](https://benlink.kylehusmann.com/benlink/controller.html)
 
 当前实时服务的时间对齐粒度有限，只有回传该句前同一识别会话已送的音频均有接收证据时，才自动标作频道接收。录后识别同样只在整段 WAV 有一致接收证据时自动标注。控制连接中断、状态过期及重叠发生后仍存音频，不靠当前 PTT 状态补标旧字幕。硬停止后仍按原流程恢复已写入的 WAV，未保存的收发时间标记可能丢失。
 

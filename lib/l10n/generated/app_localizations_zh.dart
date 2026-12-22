@@ -374,7 +374,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get radioUncertainSpeaker => '归属待确认';
 
   @override
-  String get radioTransmitNoAudio => '未采到本台语音';
+  String get radioTransmitNoAudio => '未采到可确认的本台语音';
 
   @override
   String get vrn76RealtimePermissionNeeded =>

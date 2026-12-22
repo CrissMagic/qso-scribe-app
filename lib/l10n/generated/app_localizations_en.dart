@@ -408,7 +408,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get radioUncertainSpeaker => 'Attribution unconfirmed';
 
   @override
-  String get radioTransmitNoAudio => 'Local voice was not captured';
+  String get radioTransmitNoAudio => 'No confirmed local voice was captured';
 
   @override
   String get vrn76RealtimePermissionNeeded =>

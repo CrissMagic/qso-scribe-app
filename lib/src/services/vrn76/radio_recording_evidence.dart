@@ -1,6 +1,6 @@
 import '../../domain/app_models.dart';
 
-enum RadioDirection { unknown, idle, receive, transmit }
+enum RadioDirection { unknown, idle, receive, transmit, overlap }
 
 /// Offsets for TX markers are elapsed recording time, independent of WAV
 /// offsets. The radio can report TX without supplying any microphone audio.
@@ -20,7 +20,8 @@ class RadioRecordingEvidence {
 
   void observeDirection(RadioDirection direction, DateTime now) {
     final offset = now.difference(startedAt);
-    if (direction == RadioDirection.transmit) {
+    if (direction == RadioDirection.transmit ||
+        direction == RadioDirection.overlap) {
       _txStart ??= offset.isNegative ? Duration.zero : offset;
     } else if (_txStart case final start?) {
       if (offset > start) _markers.add(_tx(start, offset));

@@ -130,11 +130,12 @@ class Vrn76Control {
         at == null ||
         _clock().difference(at) > const Duration(seconds: 4) ||
         !status.powered ||
-        status.broadcast ||
-        (status.rx && status.tx)) {
+        status.broadcast) {
       return RadioDirection.unknown;
     }
-    if (status.tx) return RadioDirection.transmit;
+    if (status.tx) {
+      return status.rx ? RadioDirection.overlap : RadioDirection.transmit;
+    }
     return status.rx ? RadioDirection.receive : RadioDirection.idle;
   }
 
