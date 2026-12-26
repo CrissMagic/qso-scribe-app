@@ -8,6 +8,8 @@ import '../domain/app_models.dart';
 import '../domain/qso_geography.dart';
 import '../domain/service_contracts.dart';
 import '../services/qso_processing_service.dart';
+import '../services/qso_segment_review.dart';
+import '../services/qso_transcript_evidence.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/station_realtime_capture.dart';
 import '../services/wav_audio.dart';
@@ -412,9 +414,9 @@ class StationCapture extends Notifier<StationSession?> {
           dateTime: draft.dateTime.value,
           ignoredCallsigns: callsignIdentities(ref.read(callsignProvider)),
         );
-    return mergeStructuredFields(
-      draft,
-      patch,
+    return withContactEvidence(
+      mergeStructuredFields(draft, patch),
+      QsoTranscriptEvidence(segments, ownCallsign: ref.read(callsignProvider)),
     ).copyWith(rawTranscript: text, transcriptSegments: segments);
   }
 

@@ -1,5 +1,6 @@
 import '../../domain/app_models.dart';
 import '../../domain/qso_spoken_values.dart';
+import '../qso_transcript_evidence.dart';
 
 RegExp _pattern(String pattern) => RegExp(pattern, caseSensitive: false);
 
@@ -82,12 +83,39 @@ QsoDraft applyVrn76Counterparty(
   QsoDraft draft,
   Iterable<TranscriptSegment> segments, {
   required Set<String> ignoredCallsigns,
-}) => readCounterparty(
-  draft,
-  segments,
-  ignoredCallsigns: ignoredCallsigns,
-  requireAddress: true,
-).draft;
+}) {
+  if (draft.status == LogStatus.confirmed ||
+      draft.status == LogStatus.exported) {
+    return draft;
+  }
+  final turns = segments.toList();
+  final evidence = QsoTranscriptEvidence(
+    turns,
+    ownIdentities: ignoredCallsigns,
+    radioAudio: true,
+  );
+  final callsign = evidence.field(QsoFieldKey.callsign);
+  final peer =
+      !_locked(draft.callsign) ||
+      callsignsMatch(draft.callsign.value, callsign.value);
+  QsoField<String> applyReport(QsoFieldKey key, QsoField<String> existing) {
+    if (_locked(existing)) return existing;
+    final field = evidence.field(key);
+    return peer ? field : field.copyWith(value: '', confidence: 0.5);
+  }
+
+  final ancillary = readCounterparty(
+    draft,
+    turns,
+    ignoredCallsigns: ignoredCallsigns,
+    requireAddress: true,
+  ).draft;
+  return ancillary.copyWith(
+    callsign: _locked(draft.callsign) ? draft.callsign : callsign,
+    sentRst: applyReport(QsoFieldKey.sentRst, draft.sentRst),
+    receivedRst: applyReport(QsoFieldKey.receivedRst, draft.receivedRst),
+  );
+}
 
 ({QsoDraft draft, QsoField<String>? transmitPower}) readCounterparty(
   QsoDraft draft,

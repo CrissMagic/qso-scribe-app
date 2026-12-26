@@ -12,6 +12,9 @@ import '../domain/qso_spoken_values.dart';
 import 'ai_provider_clients.dart';
 import 'cloud_meter.dart';
 import 'heuristic_qso_structuring_service.dart';
+import 'qso_segment_review.dart';
+import 'qso_transcript_evidence.dart';
+import 'transcript_timeline.dart';
 
 export '../domain/qso_spoken_values.dart'
     show normalizeCallsign, callsignIdentities, callsignsMatch;
@@ -183,8 +186,8 @@ class QsoProcessingService {
     String? audioPath,
   }) async {
     final assignment = await _assignment(ModelAssignmentTask.structuring);
+    final settings = await _loadSettings();
     if (assignment == null) {
-      final settings = await _loadSettings();
       return _heuristicStructuringService.createDraftFromText(
         rawText: rawText,
         audioPath: audioPath,
@@ -192,11 +195,22 @@ class QsoProcessingService {
         ignoredCallsigns: callsignIdentities(settings.callsign),
       );
     }
-    return _structureTranscript(
+    final draft = await _structureTranscript(
       rawText: rawText,
       assignment: assignment,
       dateTime: dateTime,
       audioPath: audioPath,
+    );
+    final speech = rawText
+        .split('\n')
+        .where((line) => !line.trimLeft().startsWith('[我方资料]'))
+        .join('\n');
+    return withContactEvidence(
+      draft,
+      QsoTranscriptEvidence(
+        normalizeRecordingTranscript(transcriptTextTurns(speech)),
+        ownCallsign: settings.callsign,
+      ),
     );
   }
 
@@ -209,6 +223,12 @@ class QsoProcessingService {
       audioPath,
       contextualHotWords: callsignIdentities(settings.callsign),
     );
+    if (isTranscriptSilence(transcript)) {
+      throw const QsoStructuringException(
+        message: 'transcription_response_missing_text',
+        rawTranscript: '',
+      );
+    }
     await RecordingCloudContext.current?.saveTranscript(transcript);
     try {
       var draft = await createDraftFromText(

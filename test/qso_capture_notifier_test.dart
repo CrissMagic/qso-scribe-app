@@ -100,7 +100,7 @@ void main() {
     );
   });
 
-  test('实时最终分段按已发送 PCM 字节生成连续近似时间轴', () async {
+  test('实时最终分段不使用已发送 PCM 猜测语音边界', () async {
     final events = <String>[];
     final audio = _FakeAudioCaptureService(events);
     final streaming = _FakeStreamingProvider(events);
@@ -144,18 +144,13 @@ void main() {
     );
 
     expect(draft.transcriptSegments, hasLength(2));
-    expect(draft.transcriptSegments.first.startOffset, Duration.zero);
     expect(
-      draft.transcriptSegments.first.endOffset,
-      const Duration(microseconds: 125),
+      draft.transcriptSegments.map((segment) => segment.startOffset),
+      everyElement(isNull),
     );
     expect(
-      draft.transcriptSegments.last.startOffset,
-      const Duration(microseconds: 125),
-    );
-    expect(
-      draft.transcriptSegments.last.endOffset,
-      const Duration(microseconds: 1000125),
+      draft.transcriptSegments.map((segment) => segment.endOffset),
+      everyElement(isNull),
     );
     expect(
       draft.transcriptSegments.map((segment) => segment.audioPath),
@@ -191,7 +186,7 @@ void main() {
 
     streaming.addFinal('这里是 ba1 self');
     await _waitUntil(() => callCount == 1);
-    streaming.addFinal('我是 k1 abc');
+    streaming.addFinal('bravo alpha 幺 s e l f，这里是 kilo 一 ABC');
     await _waitUntil(() => callCount == 2);
 
     final segments = (await container.read(
@@ -348,7 +343,7 @@ void main() {
     expect(draft.hasUnreviewedFields, isTrue);
   });
 
-  test('final 转写在录音中实时更新当前 QSO 草稿', () async {
+  test('模型复述未归属呼号时，实时草稿保留来源和空字段', () async {
     final events = <String>[];
     final audio = _FakeAudioCaptureService(events);
     final streaming = _FakeStreamingProvider(events);
@@ -377,8 +372,8 @@ void main() {
 
     final capture = await container.read(qsoCaptureProvider.future);
     expect(structuredInputs, ['[待确认] K1ABC five nine']);
-    expect(capture.currentDraft.callsign.value, 'K1ABC');
-    expect(capture.currentDraft.callsign.confidence, 0.6);
+    expect(capture.currentDraft.callsign.value, isEmpty);
+    expect(capture.currentDraft.callsign.sourceText, 'K1ABC five nine');
     expect(capture.currentDraft.rawTranscript, '[待确认] K1ABC five nine');
   });
 
@@ -405,7 +400,7 @@ void main() {
     await container.read(qsoCaptureProvider.future);
     final notifier = container.read(qsoCaptureProvider.notifier);
     await notifier.startRecordingQso(mode: TranscriptionMode.streaming);
-    streaming.addFinal('K1ABC five nine');
+    streaming.addFinal('I worked K1ABC');
     await _waitUntil(() => callCount == 1);
 
     notifier.editCurrentDraftField(QsoFieldKey.callsign, 'N0CALL');
@@ -416,7 +411,7 @@ void main() {
       qsoCaptureProvider.future,
     )).currentDraft.callsign;
     expect(callsign.value, 'N0CALL');
-    expect(callsign.confidence, 0.6);
+    expect(callsign.confidence, 0.7);
     expect(callsign.userEdited, isTrue);
     expect(callsign.reviewed, isTrue);
   });
@@ -444,7 +439,7 @@ void main() {
     await container.read(qsoCaptureProvider.future);
     final notifier = container.read(qsoCaptureProvider.notifier);
     await notifier.startRecordingQso(mode: TranscriptionMode.streaming);
-    streaming.addFinal('K1ABC five nine');
+    streaming.addFinal('I worked K1ABC');
     await _waitUntil(() => callCount == 1);
 
     notifier.reviewCurrentDraftField(QsoFieldKey.callsign);
@@ -455,7 +450,7 @@ void main() {
       qsoCaptureProvider.future,
     )).currentDraft.callsign;
     expect(callsign.value, 'K1ABC');
-    expect(callsign.confidence, 0.6);
+    expect(callsign.confidence, 0.7);
     expect(callsign.userEdited, isFalse);
     expect(callsign.reviewed, isTrue);
   });

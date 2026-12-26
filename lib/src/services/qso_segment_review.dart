@@ -2,39 +2,24 @@ import '../domain/app_models.dart';
 import '../domain/qso_contest.dart';
 import '../domain/qso_spoken_values.dart';
 import 'qso_transcript_evidence.dart';
+import 'transcript_timeline.dart';
 import 'vrn76/radio_recording_evidence.dart';
 import 'vrn76/vrn76_counterparty.dart';
 
 List<TranscriptSegment> recordingReviewTurns(QsoDraft draft) {
-  if (draft.transcriptSegments.any(
-    (turn) => turn.hasText || turn.isRadioTransmitMarker,
-  )) {
-    return orderRadioTranscript(
-      draft.transcriptSegments
-          .where((turn) => !turn.isRadioReceptionProof)
-          .toList(),
-    );
+  final retained = normalizeRecordingTranscript(draft.transcriptSegments);
+  if (retained.any((turn) => turn.hasText || turn.isRadioTransmitMarker)) {
+    return retained
+        .where(
+          (turn) =>
+              !turn.isRadioReceptionProof &&
+              (turn.hasText || turn.isRadioTransmitMarker),
+        )
+        .toList();
   }
-  return [
-    for (final line in (draft.rawTranscript ?? '').split('\n'))
-      if (line.trim().isNotEmpty)
-        TranscriptSegment(
-          speaker: draft.vrn76Audio
-              ? TranscriptSpeaker.radioUncertain
-              : line.startsWith('[频道接收]') || line.startsWith('[归属待确认]')
-              ? TranscriptSpeaker.radioUncertain
-              : line.startsWith('[我方]')
-              ? TranscriptSpeaker.self
-              : line.startsWith('[对方]')
-              ? TranscriptSpeaker.other
-              : TranscriptSpeaker.unknown,
-          text: line.replaceFirst(
-            RegExp(r'^\[(?:我方|对方|待确认|频道接收|归属待确认)\]\s*'),
-            '',
-          ),
-          isFinal: true,
-        ),
-  ];
+  return normalizeRecordingTranscript(
+    transcriptTextTurns(draft.rawTranscript ?? '', radio: draft.vrn76Audio),
+  );
 }
 
 bool canReviewRecording(QsoDraft draft) =>
@@ -49,10 +34,7 @@ bool canReviewRecording(QsoDraft draft) =>
       RecordingStatus.queued,
       RecordingStatus.processingCloud,
     }.contains(draft.recordingStatus) &&
-    (draft.rawTranscript?.trim().isNotEmpty == true ||
-        draft.transcriptSegments.any(
-          (turn) => turn.hasText || turn.isRadioTransmitMarker,
-        ));
+    recordingReviewTurns(draft).isNotEmpty;
 
 bool _stationSnapshot(QsoDraft draft, QsoField<String> field) =>
     draft.stationSessionId != null &&
@@ -110,7 +92,8 @@ class RecordingSegmentReview {
         return;
       }
       final end = range?.endMs ?? duration;
-      final speech = source.transcriptSegments.where((turn) => turn.hasText);
+      final visible = recordingReviewTurns(source);
+      final speech = visible.where((turn) => turn.hasText);
       if (speech.isEmpty ||
           speech.any((turn) {
             final window = audioWindow(turn, duration);
@@ -121,7 +104,6 @@ class RecordingSegmentReview {
           })) {
         return;
       }
-      final visible = recordingReviewTurns(source);
       if (turnIndex > 0) {
         originalCuts[turnIndex + visible.indexWhere((turn) => turn.hasText)] =
             position;
@@ -189,7 +171,7 @@ class RecordingSegmentReview {
         lengthMs == null ||
         start.isNegative ||
         end <= start ||
-        end.inMilliseconds > lengthMs) {
+        end > Duration(milliseconds: lengthMs)) {
       return null;
     }
     return (start, end);
@@ -230,7 +212,12 @@ class RecordingSegmentReview {
     final previous = sources
         .where((source) => (source.recordingRange?.startMs ?? 0) == start)
         .firstOrNull;
-    if (previous?.recordingRange?.endMs == end && keepRange) return previous!;
+    final groupId = keepRange ? first.recordingGroupId ?? first.id : null;
+    if (previous?.recordingRange?.endMs == end && keepRange) {
+      return previous!.recordingGroupId == groupId
+          ? previous
+          : previous.copyWith(recordingGroupId: groupId);
+    }
     final speech = segmentTurns.where((turn) => turn.hasText).toList();
     final markers = <TranscriptSegment>[];
     var receptionProof = false;
@@ -289,6 +276,7 @@ class RecordingSegmentReview {
       recordingRange: keepRange
           ? (startMs: start, endMs: end, durationMs: duration)
           : null,
+      recordingGroupId: groupId,
     );
     return radioAudio
         ? applyVrn76Counterparty(
@@ -364,5 +352,29 @@ QsoDraft withRecordingEvidence(QsoDraft draft, QsoTranscriptEvidence evidence) {
     rig: optional(QsoFieldKey.rig, draft.rig),
     antenna: optional(QsoFieldKey.antenna, draft.antenna),
     power: optional(QsoFieldKey.power, draft.power),
+  );
+}
+
+/// Validate the three contact fields against the retained speech.
+QsoDraft withContactEvidence(QsoDraft draft, QsoTranscriptEvidence evidence) {
+  if (draft.status == LogStatus.confirmed ||
+      draft.status == LogStatus.exported) {
+    return draft;
+  }
+  final proposal = evidence.field(QsoFieldKey.callsign);
+  bool protected(QsoField<String> field) => field.userEdited || field.reviewed;
+  final linked =
+      !protected(draft.callsign) ||
+      callsignsMatch(draft.callsign.value, proposal.value);
+  QsoField<String> report(QsoFieldKey key, QsoField<String> field) {
+    if (protected(field)) return field;
+    final suggested = evidence.field(key);
+    return linked ? suggested : suggested.copyWith(value: '');
+  }
+
+  return draft.copyWith(
+    callsign: protected(draft.callsign) ? draft.callsign : proposal,
+    sentRst: report(QsoFieldKey.sentRst, draft.sentRst),
+    receivedRst: report(QsoFieldKey.receivedRst, draft.receivedRst),
   );
 }

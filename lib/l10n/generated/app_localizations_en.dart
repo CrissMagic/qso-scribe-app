@@ -3385,12 +3385,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get segmentFieldEvidence => 'Field evidence in this draft';
 
   @override
+  String get segmentUnassignedCall => 'Station unverified';
+
+  @override
+  String get segmentUnassignedReport => 'RST direction unverified';
+
+  @override
   String get segmentSplitHere => 'Start a new contact here';
 
   @override
   String segmentSuggestedCall(String callsign) {
     return 'Suggested next contact: $callsign';
   }
+
+  @override
+  String get segmentCallTarget => 'Call target';
+
+  @override
+  String get segmentCallThirdParty => 'Third party';
+
+  @override
+  String get segmentCallOverheard => 'Overheard';
 
   @override
   String get segmentApplyBoundaries => 'Save recording boundaries';

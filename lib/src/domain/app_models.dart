@@ -358,6 +358,7 @@ class QsoDraft {
     this.mapDetails = const QsoMapDetails(),
     this.satellite,
     this.recordingRange,
+    this.recordingGroupId,
     this.contestExchange,
   }) : _band = band,
        _frequency = frequency,
@@ -416,6 +417,9 @@ class QsoDraft {
 
   /// A window into a shared original recording, in original audio coordinates.
   final RecordingRange? recordingRange;
+
+  /// Identifies the parts created by splitting a single QSO.
+  final String? recordingGroupId;
 
   bool get isFmo => fmoRelayUid != null;
 
@@ -545,6 +549,7 @@ class QsoDraft {
     bool clearSatellite = false,
     DateTime? recordedAt,
     RecordingRange? recordingRange,
+    String? recordingGroupId,
     bool clearRecordingRange = false,
     ContestExchange? contestExchange,
   }) {
@@ -608,6 +613,9 @@ class QsoDraft {
       recordingRange: clearRecordingRange
           ? null
           : recordingRange ?? this.recordingRange,
+      recordingGroupId: clearRecordingRange
+          ? null
+          : recordingGroupId ?? this.recordingGroupId,
     );
   }
 

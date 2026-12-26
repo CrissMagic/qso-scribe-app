@@ -31,11 +31,14 @@ import '../services/local_speech_service.dart';
 import '../services/qso_artifact_service.dart';
 import '../services/qso_intake_service.dart';
 import '../services/qso_processing_service.dart';
+import '../services/qso_segment_review.dart';
+import '../services/qso_transcript_evidence.dart';
 import '../services/qrz_logbook_upload_service.dart';
 import '../services/qwen_realtime_speech_provider.dart';
 import '../services/record_audio_capture_service.dart';
 import '../services/recording_foreground_bridge.dart';
 import '../services/release_info_service.dart';
+import '../services/transcript_timeline.dart';
 import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_counterparty.dart';
 import '../services/vrn76/radio_recording_evidence.dart';
@@ -74,9 +77,10 @@ Future<QsoDraft> _localDraft(Ref ref, QsoDraft before) async {
     final recognized = existing.isNotEmpty
         ? before.transcriptSegments
         : await ref.read(_localTranscriptionQueueProvider)(before.audioPath!);
+    final normalized = normalizeRecordingTranscript(recognized);
     final segments = before.vrn76Audio && existing.isEmpty
-        ? attributeRecordedRadio(recognized, before.transcriptSegments)
-        : recognized;
+        ? attributeRecordedRadio(normalized, before.transcriptSegments)
+        : normalized;
     final text = existing.isNotEmpty
         ? before.rawTranscript!
         : segments
@@ -94,15 +98,35 @@ Future<QsoDraft> _localDraft(Ref ref, QsoDraft before) async {
       clearRecordingStatus: true,
       clearErrorMessage: true,
     );
-    return before.vrn76Audio &&
-            before.status != LogStatus.confirmed &&
-            before.status != LogStatus.exported
+    if (before.status == LogStatus.confirmed ||
+        before.status == LogStatus.exported) {
+      return draft;
+    }
+    final own = ref.read(callsignProvider);
+    final suggested = before.vrn76Audio
         ? applyVrn76Counterparty(
             draft,
             segments,
-            ignoredCallsigns: callsignIdentities(ref.read(callsignProvider)),
+            ignoredCallsigns: callsignIdentities(own),
           )
-        : draft;
+        : withRecordingEvidence(
+            draft,
+            QsoTranscriptEvidence(
+              segments.isEmpty ? transcriptTextTurns(text) : segments,
+              ownCallsign: own,
+            ),
+          );
+    return suggested.copyWith(
+      callsign: before.callsign.value.isEmpty
+          ? suggested.callsign
+          : before.callsign,
+      sentRst: before.sentRst.value.isEmpty
+          ? suggested.sentRst
+          : before.sentRst,
+      receivedRst: before.receivedRst.value.isEmpty
+          ? suggested.receivedRst
+          : before.receivedRst,
+    );
   } catch (error) {
     final code =
         error is PlatformException && error.code.startsWith('local_asr_')
@@ -1001,6 +1025,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   StreamSubscription<AudioFrame>? _frameSub;
   StreamSubscription<TranscriptSegment>? _transcriptSub;
   List<TranscriptSegment> _finalSegments = [];
+  TranscriptSegment? _lastFinalPacket;
   int _segmentAudioBytes = 0;
   int _segmentSampleRate = defaultPcmSampleRate;
   int _segmentChannels = defaultPcmChannels;
@@ -1241,6 +1266,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
 
   void _resetCapture() {
     _finalSegments = [];
+    _lastFinalPacket = null;
     _partial = null;
     _streamingFailure = null;
     _realtimeStructuringFailure = null;
@@ -1351,15 +1377,46 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   void _onTranscript(TranscriptSegment incoming) {
     if (_radioCapture && !_radioSubtitleEvidence.hasPcm) return;
     if (_radioCapture && _streamingFailure != null && !incoming.isFinal) return;
-    if (incoming.id != null &&
-        _finalSegments.any((saved) => saved.id == incoming.id)) {
+    if (isTranscriptSilence(incoming.text)) {
+      if (incoming.isFinal && _partial?.id == incoming.id) {
+        _partial = null;
+        _publishTranscriptSegments();
+      }
       return;
     }
+    final speaker = _radioCapture
+        ? _radioSubtitleEvidence.speaker
+        : incoming.speaker;
+    if (_finalSegments.any(
+      (saved) => isRepeatedResult(
+        saved.copyWith(speaker: speaker),
+        incoming.copyWith(speaker: speaker),
+      ),
+    )) {
+      return;
+    }
+    final lastFinal = _lastFinalPacket;
+    if (incoming.isFinal &&
+        incoming.id == null &&
+        !hasSpeechWindow(incoming) &&
+        lastFinal != null &&
+        _segmentAudioBytes == 0 &&
+        sameTranscriptText(lastFinal, incoming)) {
+      return;
+    }
+    final prior = _partial;
+    if (!incoming.isFinal &&
+        prior != null &&
+        prior.id == incoming.id &&
+        sameTranscriptText(prior, incoming)) {
+      return;
+    }
+    final timed = incoming.copyWith(clearTiming: !hasSpeechWindow(incoming));
     final segment = _radioCapture
         ? _radioSubtitleEvidence.attribute(
-            incoming.copyWith(id: incoming.id ?? 'stream_$_segmentSeq'),
+            timed.copyWith(id: timed.id ?? 'stream_$_segmentSeq'),
           )
-        : incoming;
+        : timed;
     if (segment.hasText) {
       if (_radioCapture) {
         ref
@@ -1374,7 +1431,11 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       }
     }
     if (segment.isFinal) {
-      _finalSegments = [..._finalSegments, _finalizeTranscriptSegment(segment)];
+      _lastFinalPacket = incoming;
+      _finalSegments = orderRadioTranscript([
+        ..._finalSegments,
+        _finalizeTranscriptSegment(segment),
+      ]);
       if (segment.id == null ||
           _partial?.id == null ||
           _partial?.id == segment.id) {
@@ -1478,9 +1539,12 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     }
 
     patch = _removeOwnCallsign(patch);
-    _inferUnknownTranscriptSpeakers(otherCallsign: patch.callsign.value);
     final counterpartyFields = _sanitizeCounterpartyFields(patch);
     patch = counterpartyFields.patch;
+    final evidence = QsoTranscriptEvidence(
+      _finalSegments,
+      ownCallsign: ref.read(callsignProvider),
+    );
     transcriptText = formatTranscriptSegmentsForStructuring(_finalSegments);
     _realtimeStructuringFailure = patch.errorMessage;
     _updateCapture((latest) {
@@ -1505,7 +1569,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
           patch.errorMessage != null &&
           ref.read(failureHandlingProvider) == FailureHandling.alert;
       return latest.copyWith(
-        currentDraft: draft,
+        currentDraft: withContactEvidence(draft, evidence),
         transcriptSegments: _visibleTranscriptSegments(),
         warningMessage: showWarning ? patch.errorMessage : null,
         clearWarning: !showWarning,
@@ -1543,8 +1607,8 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     _publishTranscriptSegments();
   }
 
-  // ponytail: Qwen does not return word timestamps, so the final event boundary
-  // is approximated from PCM bytes sent since the previous final event.
+  // PCM since the last delivery is an estimate for recognition failures.
+  // Speech may arrive late and keeps the provider's own WAV range.
   TranscriptSegment _finalizeTranscriptSegment(TranscriptSegment segment) {
     final id = segment.id ?? 'stream_$_segmentSeq';
     _segmentSeq++;
@@ -1571,9 +1635,11 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
                 ? _radioSubtitleEvidence.speaker
                 : TranscriptSpeaker.radioUncertain
           : TranscriptSpeaker.unknown,
-      duration: duration,
-      startOffset: segment.startOffset ?? startOffset,
-      endOffset: segment.endOffset ?? endOffset,
+      duration: segment.hasText && hasSpeechWindow(segment)
+          ? segment.endOffset! - segment.startOffset!
+          : duration,
+      startOffset: segment.hasText ? segment.startOffset : startOffset,
+      endOffset: segment.hasText ? segment.endOffset : endOffset,
     );
   }
 
@@ -1739,15 +1805,8 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     if (_partial != null && _partial!.hasText) _partial!,
   ];
 
-  bool _inferUnknownTranscriptSpeakers({String? otherCallsign}) {
+  bool _inferUnknownTranscriptSpeakers() {
     final ownCallsign = ref.read(callsignProvider);
-    final currentOtherCallsign = state.maybeWhen(
-      data: (capture) => capture.currentDraft.callsign.value,
-      orElse: () => '',
-    );
-    final resolvedOtherCallsign = otherCallsign?.trim().isNotEmpty == true
-        ? otherCallsign!
-        : currentOtherCallsign;
     var changed = false;
     _finalSegments = [
       for (final segment in _finalSegments)
@@ -1758,7 +1817,9 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
             final speaker = _inferTranscriptSpeaker(
               segment.text,
               ownCallsign: ownCallsign,
-              otherCallsign: resolvedOtherCallsign,
+              otherCallsign: QsoTranscriptEvidence([
+                segment,
+              ], ownCallsign: ownCallsign).field(QsoFieldKey.callsign).value,
             );
             changed |= speaker != TranscriptSpeaker.unknown;
             return speaker == TranscriptSpeaker.unknown
@@ -2092,27 +2153,12 @@ TranscriptSpeaker _inferTranscriptSpeaker(
   required String ownCallsign,
   required String otherCallsign,
 }) {
-  final claimsOwn = _claimsIdentity(text, ownCallsign);
-  final claimsOther = _claimsIdentity(text, otherCallsign);
+  final claimsOwn = claimsCallsign(text, ownCallsign);
+  final claimsOther = claimsCallsign(text, otherCallsign);
   if (claimsOwn == claimsOther) {
     return TranscriptSpeaker.unknown;
   }
   return claimsOwn ? TranscriptSpeaker.self : TranscriptSpeaker.other;
-}
-
-bool _claimsIdentity(String text, String callsign) {
-  final identities = callsignIdentities(callsign);
-  if (identities.isEmpty) {
-    return false;
-  }
-  final compactText = text.toUpperCase().replaceAll(
-    RegExp(r'[^A-Z0-9/\u4e00-\u9fff]'),
-    '',
-  );
-  return ['THISIS', 'IAM', 'HEREIS', 'FROM', '这里是', '我是', '本台是'].any(
-    (marker) =>
-        identities.any((identity) => compactText.contains('$marker$identity')),
-  );
 }
 
 String _normalizeSourceEvidence(String value) =>

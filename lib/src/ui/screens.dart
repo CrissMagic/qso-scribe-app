@@ -5329,6 +5329,7 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
               stationCallsign: adif.stationCallsign,
             ),
       recordingRange: draft.recordingRange,
+      recordingGroupId: draft.recordingGroupId,
       contestExchange: draft.contestExchange == null
           ? null
           : ContestExchange(

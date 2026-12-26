@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import '../domain/app_models.dart';
 import '../domain/service_contracts.dart';
+import 'transcript_timeline.dart';
 import 'vrn76/radio_recording_evidence.dart';
 
 /// Owns one provider connection and its buffered PCM for exactly one QSO.
@@ -34,6 +35,9 @@ class StationRealtimeCapture {
   bool _sealed = false;
   bool _ready = false;
   bool _lostTiming = false;
+  int _offeredFrames = 0;
+  int? _lastFinalFrame;
+  TranscriptSegment? _lastFinal;
   LiveRecognitionStatus status = LiveRecognitionStatus.connecting;
 
   List<TranscriptSegment> get stable => List.unmodifiable(_stable);
@@ -83,11 +87,40 @@ class StationRealtimeCapture {
 
   void _onTranscript(TranscriptSegment incoming) {
     if (radioEvidence?.hasPcm == false) return;
-    if (!incoming.hasText) return;
-    if (incoming.id != null && _stable.any((item) => item.id == incoming.id)) {
+    if (isTranscriptSilence(incoming.text)) {
+      if (incoming.isFinal && _partial?.id == incoming.id) {
+        _partial = null;
+        onChange();
+      }
       return;
     }
-    final timed = incoming.copyWith(clearTiming: _lostTiming);
+    final comparable = incoming.copyWith(speaker: radioEvidence?.speaker);
+    if (_stable.any(
+      (item) => isRepeatedResult(
+        item.copyWith(speaker: comparable.speaker),
+        comparable,
+      ),
+    )) {
+      return;
+    }
+    if (incoming.isFinal &&
+        incoming.id == null &&
+        !hasSpeechWindow(incoming) &&
+        _lastFinalFrame == _offeredFrames &&
+        _lastFinal != null &&
+        sameTranscriptText(_lastFinal!, incoming)) {
+      return;
+    }
+    final prior = _partial;
+    if (!incoming.isFinal &&
+        prior != null &&
+        prior.id == incoming.id &&
+        sameTranscriptText(prior, incoming)) {
+      return;
+    }
+    final timed = incoming.copyWith(
+      clearTiming: _lostTiming || !hasSpeechWindow(incoming),
+    );
     final segment =
         radioEvidence?.attribute(
           timed.copyWith(id: timed.id ?? 'radio_result_${_stable.length}'),
@@ -96,7 +129,12 @@ class StationRealtimeCapture {
     if (status == LiveRecognitionStatus.unavailable && !segment.isFinal) return;
     onResult?.call(segment.isFinal);
     if (segment.isFinal) {
-      _stable.add(segment);
+      _lastFinalFrame = _offeredFrames;
+      _lastFinal = incoming;
+      final ordered = orderRadioTranscript([..._stable, segment]);
+      _stable
+        ..clear()
+        ..addAll(ordered);
       onStable(stable);
       if (segment.id == null ||
           _partial?.id == null ||
@@ -123,6 +161,7 @@ class StationRealtimeCapture {
         final frame = _buffer.removeFirst();
         _bytes -= frame.bytes.length;
         radioEvidence?.offer(frame);
+        _offeredFrames++;
         await _provider!.sendAudioFrame(frame);
         onFrameSent?.call();
       }

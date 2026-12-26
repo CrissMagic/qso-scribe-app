@@ -276,11 +276,14 @@ class _QsoCockpitState extends ConsumerState<QsoCockpit> {
                   includePartial: capturing,
                 )
               : null;
-          final peer =
-              capturing ||
-                  (savedPeer != null &&
-                      !savedPeer.vrn76Audio &&
-                      savedPeer.transcriptSegments.any((item) => item.hasText))
+          final peer = capturing && savedPeer?.vrn76Audio == true
+              ? savedPeer
+              : capturing ||
+                    (savedPeer != null &&
+                        !savedPeer.vrn76Audio &&
+                        savedPeer.transcriptSegments.any(
+                          (item) => item.hasText,
+                        ))
               ? projected?.draft
               : savedPeer;
           final fields = _vrn76PeerFields(

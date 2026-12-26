@@ -1,4 +1,5 @@
 import '../domain/app_models.dart';
+import 'qso_transcript_evidence.dart';
 
 class HeuristicQsoStructuringService {
   const HeuristicQsoStructuringService();
@@ -11,24 +12,17 @@ class HeuristicQsoStructuringService {
     Set<String> ignoredCallsigns = const {},
   }) {
     final transcriptText = _withoutOwnStationContext(rawText);
-    final callsign = _extractCallsign(
-      transcriptText,
-      ignoredCallsigns: ignoredCallsigns,
+    final evidence = QsoTranscriptEvidence(
+      transcriptTextTurns(transcriptText),
+      ownIdentities: ignoredCallsigns,
     );
     final frequency = _extractFrequency(transcriptText);
     final band = _extractBand(transcriptText, frequency);
     final mode = _extractMode(transcriptText);
-    final reports = _extractSignalReports(transcriptText);
     final extractedDateTime = dateTime ?? _extractDateTime(transcriptText);
 
     return QsoDraft(
-      callsign: QsoField(
-        value: callsign ?? '',
-        confidence: callsign == null ? 0.2 : 0.78,
-        sourceText: callsign == null
-            ? null
-            : _sourceExcerpt(transcriptText, callsign),
-      ),
+      callsign: evidence.field(QsoFieldKey.callsign),
       dateTime: QsoField(
         value: extractedDateTime,
         confidence: dateTime != null
@@ -57,20 +51,8 @@ class HeuristicQsoStructuringService {
         confidence: mode == null ? 0.2 : 0.8,
         sourceText: mode == null ? null : _sourceExcerpt(transcriptText, mode),
       ),
-      sentRst: QsoField(
-        value: reports.sent ?? '',
-        confidence: reports.sent == null ? 0.2 : 0.7,
-        sourceText: reports.sent == null
-            ? null
-            : _sourceExcerpt(transcriptText, reports.sent!),
-      ),
-      receivedRst: QsoField(
-        value: reports.received ?? '',
-        confidence: reports.received == null ? 0.2 : 0.7,
-        sourceText: reports.received == null
-            ? null
-            : _sourceExcerpt(transcriptText, reports.received!),
-      ),
+      sentRst: evidence.field(QsoFieldKey.sentRst),
+      receivedRst: evidence.field(QsoFieldKey.receivedRst),
       status: status,
       audioPath: audioPath,
       rawTranscript: transcriptText,
@@ -98,54 +80,6 @@ class HeuristicQsoStructuringService {
     final start = (index - 32).clamp(0, trimmed.length);
     final end = (index + needle.length + 32).clamp(0, trimmed.length);
     return trimmed.substring(start, end);
-  }
-
-  String? _extractCallsign(
-    String text, {
-    required Set<String> ignoredCallsigns,
-  }) {
-    final normalized = text.toUpperCase();
-    for (final match in RegExp(
-      r'\b[A-Z]{1,2}[0-9][A-Z0-9]{1,4}\b',
-    ).allMatches(normalized)) {
-      final callsign = match.group(0)!;
-      if (!ignoredCallsigns.contains(callsign)) {
-        return callsign;
-      }
-    }
-
-    final spoken = _spokenCallsign(text);
-    if (spoken != null &&
-        !ignoredCallsigns.contains(spoken) &&
-        RegExp(r'^[A-Z]{1,2}[0-9][A-Z0-9]{1,4}$').hasMatch(spoken)) {
-      return spoken;
-    }
-    return null;
-  }
-
-  String? _spokenCallsign(String text) {
-    final tokens = text
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9 -]'), ' ')
-        .split(RegExp(r'\s+'))
-        .where((token) => token.isNotEmpty)
-        .toList();
-    final buffer = StringBuffer();
-    for (final token in tokens) {
-      final mapped = _phoneticMap[token] ?? _numberWords[token];
-      if (mapped != null) {
-        buffer.write(mapped);
-      } else if (RegExp(r'^[a-z]$').hasMatch(token)) {
-        buffer.write(token.toUpperCase());
-      } else if (RegExp(r'^[0-9]$').hasMatch(token)) {
-        buffer.write(token);
-      } else if (buffer.isNotEmpty && buffer.length >= 3) {
-        break;
-      } else {
-        buffer.clear();
-      }
-    }
-    return buffer.isEmpty ? null : buffer.toString();
   }
 
   String? _extractFrequency(String text) {
@@ -214,65 +148,4 @@ class HeuristicQsoStructuringService {
     final minute = int.tryParse(isoDate.group(5) ?? '') ?? 0;
     return DateTime(year, month, day, hour, minute);
   }
-
-  ({String? sent, String? received}) _extractSignalReports(String text) {
-    final reports = RegExp(r'\b([1-5][1-9]|[1-5]NN|5[1-9])\b')
-        .allMatches(text.toUpperCase())
-        .map((match) => match.group(1)!.replaceAll('NN', '99'))
-        .toList();
-    return (
-      sent: reports.isNotEmpty ? reports.first : null,
-      received: reports.length > 1
-          ? reports[1]
-          : reports.isNotEmpty
-          ? reports.first
-          : null,
-    );
-  }
-
-  static const _phoneticMap = {
-    'alpha': 'A',
-    'alfa': 'A',
-    'bravo': 'B',
-    'charlie': 'C',
-    'delta': 'D',
-    'echo': 'E',
-    'foxtrot': 'F',
-    'golf': 'G',
-    'hotel': 'H',
-    'india': 'I',
-    'juliett': 'J',
-    'juliet': 'J',
-    'kilo': 'K',
-    'lima': 'L',
-    'mike': 'M',
-    'november': 'N',
-    'oscar': 'O',
-    'papa': 'P',
-    'quebec': 'Q',
-    'quebecq': 'Q',
-    'romeo': 'R',
-    'sierra': 'S',
-    'tango': 'T',
-    'uniform': 'U',
-    'victor': 'V',
-    'whiskey': 'W',
-    'xray': 'X',
-    'x-ray': 'X',
-    'yankee': 'Y',
-    'zulu': 'Z',
-  };
-
-  static const _numberWords = {
-    'zero': '0',
-    'one': '1',
-    'two': '2',
-    'three': '3',
-    'four': '4',
-    'five': '5',
-    'six': '6',
-    'seven': '7',
-    'eight': '8',
-    'nine': '9',
-  };
 }

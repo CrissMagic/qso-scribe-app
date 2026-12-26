@@ -114,8 +114,25 @@ class _QsoSegmentReviewScreenState
     );
     final fields = {
       for (final key in _reviewEvidenceKeys)
-        if (evidence.candidates(key).isNotEmpty) key: evidence.field(key),
+        if (evidence
+            .candidates(key)
+            .any(
+              (item) => !_contactEvidenceKeys.contains(key) || item.explicit,
+            ))
+          key: evidence.field(key),
     };
+    final callRoles = {
+      for (final call in evidence.calls)
+        if (call.role != QsoCallRole.counterparty) call,
+    };
+    final unassignedReports = {
+      for (final report in evidence.candidates(QsoFieldKey.sentRst))
+        if (!report.explicit) report,
+    };
+    final turnOffset = review.sources
+        .takeWhile((source) => source.id != active.id)
+        .expand(recordingReviewTurns)
+        .length;
     return Column(
       children: [
         Expanded(
@@ -156,15 +173,70 @@ class _QsoSegmentReviewScreenState
                         icon: const Icon(Icons.fact_check_outlined),
                         label: Text(l10n.segmentUseEvidence),
                       ),
-                    if (fields.isNotEmpty)
+                    if (fields.isNotEmpty ||
+                        callRoles.isNotEmpty ||
+                        unassignedReports.isNotEmpty)
                       ExpansionTile(
                         title: Text(l10n.segmentFieldEvidence),
                         children: [
+                          for (final call in callRoles)
+                            ListTile(
+                              title: Text(call.value),
+                              subtitle: Text(
+                                [
+                                  switch (call.role) {
+                                    QsoCallRole.self => l10n.cockpitSelf,
+                                    QsoCallRole.target =>
+                                      l10n.segmentCallTarget,
+                                    QsoCallRole.overheard =>
+                                      l10n.segmentCallOverheard,
+                                    QsoCallRole.thirdParty =>
+                                      l10n.segmentCallThirdParty,
+                                    _ => l10n.segmentUnassignedCall,
+                                  },
+                                  call.excerpt,
+                                ].join('\n'),
+                              ),
+                              trailing: _candidatePlayback(review, [
+                                turnOffset + call.turn,
+                                if (call.continuationTurn
+                                    case final continuation?)
+                                  turnOffset + continuation,
+                              ]),
+                            ),
+                          for (final report in unassignedReports)
+                            ListTile(
+                              title: Text(
+                                '${l10n.segmentUnassignedReport} · ${report.value}',
+                              ),
+                              subtitle: Text(report.excerpt),
+                              trailing: _candidatePlayback(review, [
+                                turnOffset + report.turn,
+                              ]),
+                            ),
                           for (final MapEntry(:key, :value) in fields.entries)
                             ListTile(
                               title: Text(_evidenceLabel(key)),
                               subtitle: Text(
-                                '${value.value.isEmpty ? l10n.needsReview : value.value}\n${value.sourceText}',
+                                [
+                                  if (value.value.isEmpty) ...[
+                                    l10n.needsReview,
+                                    evidence
+                                        .candidates(key)
+                                        .where(
+                                          (item) =>
+                                              !_contactEvidenceKeys.contains(
+                                                key,
+                                              ) ||
+                                              item.explicit,
+                                        )
+                                        .map((item) => item.value)
+                                        .toSet()
+                                        .join(' / '),
+                                  ] else
+                                    value.value,
+                                  ?value.sourceText,
+                                ].join('\n'),
                               ),
                             ),
                         ],
@@ -178,7 +250,9 @@ class _QsoSegmentReviewScreenState
                 turn,
                 review.durationMs,
               );
-              final suggestion = review.evidence.boundaries[turnIndex];
+              final suggestion = canEdit && review.cuts.containsKey(turnIndex)
+                  ? review.evidence.boundaries[turnIndex]
+                  : null;
               final speaker = switch (turn.speaker) {
                 TranscriptSpeaker.self => l10n.cockpitSelf,
                 TranscriptSpeaker.other => l10n.cockpitOther,
@@ -261,6 +335,28 @@ class _QsoSegmentReviewScreenState
     );
   }
 
+  Widget? _candidatePlayback(RecordingSegmentReview review, List<int> indexes) {
+    final l10n = context.l10n;
+    final buttons = [
+      for (final index in indexes)
+        if (RecordingSegmentReview.audioWindow(
+              review.turns[index],
+              review.durationMs,
+            )
+            case final window?)
+          IconButton(
+            tooltip: _playing == index
+                ? l10n.stopAudio
+                : '${l10n.playAudio} · ${_formatSpeechTimeline(review.turns[index])}',
+            onPressed: _saving ? null : () => _play(index, window),
+            icon: Icon(_playing == index ? Icons.stop : Icons.play_arrow),
+          ),
+    ];
+    return buttons.isEmpty
+        ? null
+        : Row(mainAxisSize: MainAxisSize.min, children: buttons);
+  }
+
   String _evidenceLabel(QsoFieldKey key) {
     final l10n = context.l10n;
     return switch (key) {
@@ -337,3 +433,9 @@ const _reviewEvidenceKeys = [
   QsoFieldKey.antenna,
   QsoFieldKey.power,
 ];
+
+const _contactEvidenceKeys = {
+  QsoFieldKey.callsign,
+  QsoFieldKey.sentRst,
+  QsoFieldKey.receivedRst,
+};

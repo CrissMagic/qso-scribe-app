@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../domain/app_models.dart';
+import 'transcript_timeline.dart';
 
 class LocalSpeechService {
   const LocalSpeechService();
@@ -23,15 +24,19 @@ class LocalSpeechService {
       'transcribe',
       path,
     ))!;
-    return [
-      for (final segment in segments)
-        TranscriptSegment(
-          speaker: TranscriptSpeaker.unknown,
-          text: segment['text'] as String,
-          isFinal: true,
-          startOffset: Duration(milliseconds: segment['startMs'] as int),
-          endOffset: Duration(milliseconds: segment['endMs'] as int),
-        ),
-    ];
+    return decodeLocalSpeechSegments(segments);
   }
 }
+
+List<TranscriptSegment> decodeLocalSpeechSegments(
+  Iterable<Map<Object?, Object?>> segments,
+) => normalizeRecordingTranscript([
+  for (final segment in segments)
+    TranscriptSegment(
+      speaker: TranscriptSpeaker.unknown,
+      text: segment['text'] as String,
+      isFinal: true,
+      startOffset: Duration(milliseconds: segment['startMs'] as int),
+      endOffset: Duration(milliseconds: segment['endMs'] as int),
+    ),
+]);
