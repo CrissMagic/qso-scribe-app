@@ -6084,6 +6084,24 @@ abstract class AppLocalizations {
   /// **'Suggested next contact: {callsign}'**
   String segmentSuggestedCall(String callsign);
 
+  /// No description provided for @segmentCallTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Call target'**
+  String get segmentCallTarget;
+
+  /// No description provided for @segmentCallThirdParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Third party'**
+  String get segmentCallThirdParty;
+
+  /// No description provided for @segmentCallOverheard.
+  ///
+  /// In en, this message translates to:
+  /// **'Overheard'**
+  String get segmentCallOverheard;
+
   /// No description provided for @segmentApplyBoundaries.
   ///
   /// In en, this message translates to:

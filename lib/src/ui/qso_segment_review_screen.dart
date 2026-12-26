@@ -116,6 +116,12 @@ class _QsoSegmentReviewScreenState
       for (final key in _reviewEvidenceKeys)
         if (evidence.candidates(key).isNotEmpty) key: evidence.field(key),
     };
+    final callRoles = {
+      for (final call in evidence.calls)
+        if (call.role != QsoCallRole.counterparty &&
+            call.role != QsoCallRole.unknown)
+          (call.value, call.role),
+    };
     return Column(
       children: [
         Expanded(
@@ -156,15 +162,39 @@ class _QsoSegmentReviewScreenState
                         icon: const Icon(Icons.fact_check_outlined),
                         label: Text(l10n.segmentUseEvidence),
                       ),
-                    if (fields.isNotEmpty)
+                    if (fields.isNotEmpty || callRoles.isNotEmpty)
                       ExpansionTile(
                         title: Text(l10n.segmentFieldEvidence),
                         children: [
+                          for (final (call, role) in callRoles)
+                            ListTile(
+                              title: Text(call),
+                              subtitle: Text(switch (role) {
+                                QsoCallRole.self => l10n.cockpitSelf,
+                                QsoCallRole.target => l10n.segmentCallTarget,
+                                QsoCallRole.overheard =>
+                                  l10n.segmentCallOverheard,
+                                QsoCallRole.thirdParty =>
+                                  l10n.segmentCallThirdParty,
+                                _ => l10n.needsReview,
+                              }),
+                            ),
                           for (final MapEntry(:key, :value) in fields.entries)
                             ListTile(
                               title: Text(_evidenceLabel(key)),
                               subtitle: Text(
-                                '${value.value.isEmpty ? l10n.needsReview : value.value}\n${value.sourceText}',
+                                [
+                                  if (value.value.isEmpty) ...[
+                                    l10n.needsReview,
+                                    evidence
+                                        .candidates(key)
+                                        .map((item) => item.value)
+                                        .toSet()
+                                        .join(' / '),
+                                  ] else
+                                    value.value,
+                                  ?value.sourceText,
+                                ].join('\n'),
                               ),
                             ),
                         ],

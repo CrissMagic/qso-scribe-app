@@ -132,10 +132,10 @@ List<TranscriptSegment> attributeRecordedRadio(
 /// Compare positions in the WAV, never elapsed TX time against ASR time.
 /// Rows without a comparable position (including v31 TX) retain their slots.
 List<TranscriptSegment> orderRadioTranscript(List<TranscriptSegment> turns) {
-  if (!turns.any((turn) => turn.isRadioTransmitMarker)) return turns;
+  final hasTransmit = turns.any((turn) => turn.isRadioTransmitMarker);
   Duration? position(TranscriptSegment turn) => turn.isRadioTransmitMarker
       ? turn.recordingAudioOffset
-      : turn.startOffset ?? turn.recordingAudioOffset;
+      : turn.startOffset ?? (hasTransmit ? turn.recordingAudioOffset : null);
 
   final positioned =
       [

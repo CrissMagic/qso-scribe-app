@@ -3393,6 +3393,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get segmentCallTarget => 'Call target';
+
+  @override
+  String get segmentCallThirdParty => 'Third party';
+
+  @override
+  String get segmentCallOverheard => 'Overheard';
+
+  @override
   String get segmentApplyBoundaries => 'Save recording boundaries';
 
   @override

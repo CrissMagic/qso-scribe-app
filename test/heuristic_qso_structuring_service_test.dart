@@ -21,7 +21,7 @@ void main() {
 
   test('启发式提取的每个有值字段都保留来源片段', () {
     final draft = service.createDraftFromText(
-      rawText: 'K1ABC on 14.250 SSB, reports 59 and 57',
+      rawText: 'I worked K1ABC on 14.250 SSB, I sent 59, I received 57',
     );
 
     expect(draft.callsign.sourceText, isNotEmpty);
@@ -51,8 +51,9 @@ void main() {
           '[待确认] K1ABC on 14.250 SSB',
     );
 
-    expect(draft.callsign.value, 'K1ABC');
+    expect(draft.callsign.value, isEmpty);
     expect(draft.rawTranscript, '[待确认] K1ABC on 14.250 SSB');
+    expect(draft.callsign.sourceText, contains('K1ABC'));
     expect(draft.callsign.sourceText, isNot(contains('BA1SELF')));
   });
 

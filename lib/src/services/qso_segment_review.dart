@@ -2,39 +2,24 @@ import '../domain/app_models.dart';
 import '../domain/qso_contest.dart';
 import '../domain/qso_spoken_values.dart';
 import 'qso_transcript_evidence.dart';
+import 'transcript_timeline.dart';
 import 'vrn76/radio_recording_evidence.dart';
 import 'vrn76/vrn76_counterparty.dart';
 
 List<TranscriptSegment> recordingReviewTurns(QsoDraft draft) {
-  if (draft.transcriptSegments.any(
-    (turn) => turn.hasText || turn.isRadioTransmitMarker,
-  )) {
-    return orderRadioTranscript(
-      draft.transcriptSegments
-          .where((turn) => !turn.isRadioReceptionProof)
-          .toList(),
-    );
+  final retained = normalizeRecordingTranscript(draft.transcriptSegments);
+  if (retained.any((turn) => turn.hasText || turn.isRadioTransmitMarker)) {
+    return retained
+        .where(
+          (turn) =>
+              !turn.isRadioReceptionProof &&
+              (turn.hasText || turn.isRadioTransmitMarker),
+        )
+        .toList();
   }
-  return [
-    for (final line in (draft.rawTranscript ?? '').split('\n'))
-      if (line.trim().isNotEmpty)
-        TranscriptSegment(
-          speaker: draft.vrn76Audio
-              ? TranscriptSpeaker.radioUncertain
-              : line.startsWith('[频道接收]') || line.startsWith('[归属待确认]')
-              ? TranscriptSpeaker.radioUncertain
-              : line.startsWith('[我方]')
-              ? TranscriptSpeaker.self
-              : line.startsWith('[对方]')
-              ? TranscriptSpeaker.other
-              : TranscriptSpeaker.unknown,
-          text: line.replaceFirst(
-            RegExp(r'^\[(?:我方|对方|待确认|频道接收|归属待确认)\]\s*'),
-            '',
-          ),
-          isFinal: true,
-        ),
-  ];
+  return normalizeRecordingTranscript(
+    transcriptTextTurns(draft.rawTranscript ?? '', radio: draft.vrn76Audio),
+  );
 }
 
 bool canReviewRecording(QsoDraft draft) =>
@@ -49,10 +34,7 @@ bool canReviewRecording(QsoDraft draft) =>
       RecordingStatus.queued,
       RecordingStatus.processingCloud,
     }.contains(draft.recordingStatus) &&
-    (draft.rawTranscript?.trim().isNotEmpty == true ||
-        draft.transcriptSegments.any(
-          (turn) => turn.hasText || turn.isRadioTransmitMarker,
-        ));
+    recordingReviewTurns(draft).isNotEmpty;
 
 bool _stationSnapshot(QsoDraft draft, QsoField<String> field) =>
     draft.stationSessionId != null &&
@@ -110,7 +92,8 @@ class RecordingSegmentReview {
         return;
       }
       final end = range?.endMs ?? duration;
-      final speech = source.transcriptSegments.where((turn) => turn.hasText);
+      final visible = recordingReviewTurns(source);
+      final speech = visible.where((turn) => turn.hasText);
       if (speech.isEmpty ||
           speech.any((turn) {
             final window = audioWindow(turn, duration);
@@ -121,7 +104,6 @@ class RecordingSegmentReview {
           })) {
         return;
       }
-      final visible = recordingReviewTurns(source);
       if (turnIndex > 0) {
         originalCuts[turnIndex + visible.indexWhere((turn) => turn.hasText)] =
             position;
@@ -189,7 +171,7 @@ class RecordingSegmentReview {
         lengthMs == null ||
         start.isNegative ||
         end <= start ||
-        end.inMilliseconds > lengthMs) {
+        end > Duration(milliseconds: lengthMs)) {
       return null;
     }
     return (start, end);
@@ -364,5 +346,49 @@ QsoDraft withRecordingEvidence(QsoDraft draft, QsoTranscriptEvidence evidence) {
     rig: optional(QsoFieldKey.rig, draft.rig),
     antenna: optional(QsoFieldKey.antenna, draft.antenna),
     power: optional(QsoFieldKey.power, draft.power),
+  );
+}
+
+/// Validate the three contact fields against the retained speech. A model
+/// may echo an unassigned callsign as a review candidate if it quotes the
+/// sole compatible observation. A model proposal cannot assign RST direction.
+QsoDraft withContactEvidence(
+  QsoDraft draft,
+  QsoTranscriptEvidence evidence, {
+  QsoField<String>? modelCallsign,
+}) {
+  if (draft.status == LogStatus.confirmed ||
+      draft.status == LogStatus.exported) {
+    return draft;
+  }
+  final proposal = evidence.field(QsoFieldKey.callsign);
+  var callsign = proposal;
+  final candidates = evidence.candidates(QsoFieldKey.callsign);
+  if (proposal.value.isEmpty &&
+      modelCallsign != null &&
+      candidates.isNotEmpty &&
+      candidates.every(
+        (item) =>
+            !item.explicit && callsignsMatch(item.value, modelCallsign.value),
+      )) {
+    callsign = proposal.copyWith(
+      value: modelCallsign.value,
+      confidence: modelCallsign.confidence.clamp(0.0, 0.74).toDouble(),
+    );
+  }
+  bool protected(QsoField<String> field) => field.userEdited || field.reviewed;
+  final linked =
+      !protected(draft.callsign) ||
+      callsignsMatch(draft.callsign.value, proposal.value);
+  QsoField<String> report(QsoFieldKey key, QsoField<String> field) {
+    if (protected(field)) return field;
+    final suggested = evidence.field(key);
+    return linked ? suggested : suggested.copyWith(value: '');
+  }
+
+  return draft.copyWith(
+    callsign: protected(draft.callsign) ? draft.callsign : callsign,
+    sentRst: report(QsoFieldKey.sentRst, draft.sentRst),
+    receivedRst: report(QsoFieldKey.receivedRst, draft.receivedRst),
   );
 }

@@ -3160,6 +3160,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get segmentCallTarget => '呼叫目标';
+
+  @override
+  String get segmentCallThirdParty => '第三方';
+
+  @override
+  String get segmentCallOverheard => '旁听';
+
+  @override
   String get segmentApplyBoundaries => '保存录音分段';
 
   @override

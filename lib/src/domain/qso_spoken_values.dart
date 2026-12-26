@@ -5,27 +5,85 @@ final _call = _pattern(
   '^((?:[A-Z0-9]{1,4}/)?$_callFormat(?:/[A-Z0-9]{1,4})?)(?![A-Z0-9/])',
 );
 final _callComplete = _pattern('^$_callFormat\$');
-final _callTokens = _pattern(r'[a-z]+(?:-ray)?|\d|[零〇洞一幺二两三四五六七八九拐勾]');
+final _callTokens = _pattern(
+  r'[a-z]+(?:-ray)?|\d|[零〇洞一幺二两三四五六七八九拐勾]|'
+  '${_chinesePhonetics.keys.join('|')}',
+);
+final _callSeparator = RegExp(r'^[\s.·\-]*$');
+final _compactLetters = _pattern(r'^[a-z]{1,4}$');
+final _callLookalikes = _pattern(
+  r'^(?:[A-R]{2}\d{2}(?:[A-X]{2})?|FT[48]|UV[ -]?(?:5R|K5)|(?:IC|FT|UV|VX|TH|TS|ID|VR|KG|DJ|AT|MD|XG|G|X)[ -]?\d{2,}[A-Z]*)(?![A-Z0-9])',
+);
+final _notCallTail = _pattern(
+  r'^\s*(?:MHz\b|kHz\b|GHz\b|watts?\b|瓦|兆赫|赫兹|千赫|手台|机型|电台型号|grid\b|网格)',
+);
+final _identifierTail = _pattern(r'^[a-z0-9/]');
+const _callStopWords = {
+  'and',
+  'are',
+  'de',
+  'for',
+  'from',
+  'grid',
+  'in',
+  'is',
+  'mhz',
+  'or',
+  'over',
+  'qsl',
+  'qth',
+  'qrz',
+  'rig',
+  'rst',
+  'the',
+  'this',
+  'to',
+  'you',
+};
 
 (String, int)? readSpokenCallsign(String text) {
-  if (_call.firstMatch(text) case final match?) {
+  if (_callLookalikes.hasMatch(text)) return null;
+  if (_call.firstMatch(text) case final match?
+      when match.group(1)!.contains('/') &&
+          !_notCallTail.hasMatch(text.substring(match.end))) {
     return (match.group(1)!.toUpperCase(), match.end);
   }
   final buffer = StringBuffer();
   var end = 0;
+  (String, int)? best;
   for (final token in _callTokens.allMatches(text)) {
-    if (text.substring(end, token.start).trim().isNotEmpty) break;
+    final gap = text.substring(end, token.start);
+    if (!_callSeparator.hasMatch(gap)) break;
     final word = token.group(0)!.toLowerCase();
     final char =
         _phonetics[word] ??
+        _chinesePhonetics[word] ??
         _digits[word] ??
-        (word.length == 1 ? word.toUpperCase() : null);
+        (word.length == 1 ||
+                (_compactLetters.hasMatch(word) &&
+                    (gap.isEmpty || best == null || word == token.group(0)) &&
+                    (gap.isEmpty || !_callStopWords.contains(word)))
+            ? word.toUpperCase()
+            : null);
     if (char == null) break;
+    // A separated number after a complete call can be a signal report.
+    if (gap.isNotEmpty &&
+        best != null &&
+        (int.tryParse(char) != null || char.length > 1)) {
+      break;
+    }
     buffer.write(char);
     end = token.end;
+    final value = buffer.toString();
+    if (value.length > 8) return best;
+    if (_callComplete.hasMatch(value)) best = (value, end);
+    if (gap.isEmpty && int.tryParse(char) != null) best = null;
   }
-  final value = buffer.toString();
-  return _callComplete.hasMatch(value) ? (value, end) : null;
+  if (best == null) return null;
+  final tail = text.substring(best.$2);
+  return _notCallTail.hasMatch(tail) || _identifierTail.hasMatch(tail)
+      ? null
+      : best;
 }
 
 final _spokenNumber = _pattern(r'[a-z]+|[0-9零〇洞一幺二两三四五六七八九拐勾十百千]');
@@ -117,10 +175,41 @@ const _phonetics = {
   'uniform': 'U',
   'victor': 'V',
   'whiskey': 'W',
+  'whisky': 'W',
   'xray': 'X',
   'x-ray': 'X',
   'yankee': 'Y',
   'zulu': 'Z',
+};
+
+const _chinesePhonetics = {
+  '阿尔法': 'A',
+  '布拉沃': 'B',
+  '查理': 'C',
+  '德尔塔': 'D',
+  '艾科': 'E',
+  '福克斯特罗特': 'F',
+  '高尔夫': 'G',
+  '霍特尔': 'H',
+  '印迪亚': 'I',
+  '朱丽叶': 'J',
+  '基洛': 'K',
+  '利马': 'L',
+  '迈克': 'M',
+  '诺文伯': 'N',
+  '奥斯卡': 'O',
+  '帕帕': 'P',
+  '魁北克': 'Q',
+  '罗密欧': 'R',
+  '谢拉': 'S',
+  '探戈': 'T',
+  '尤尼福姆': 'U',
+  '维克托': 'V',
+  '维克多': 'V',
+  '威士忌': 'W',
+  '埃克斯雷': 'X',
+  '扬基': 'Y',
+  '祖鲁': 'Z',
 };
 
 String normalizeCallsign(String value) =>

@@ -100,7 +100,7 @@ void main() {
     );
   });
 
-  test('实时最终分段按已发送 PCM 字节生成连续近似时间轴', () async {
+  test('实时最终分段不使用已发送 PCM 猜测语音边界', () async {
     final events = <String>[];
     final audio = _FakeAudioCaptureService(events);
     final streaming = _FakeStreamingProvider(events);
@@ -144,18 +144,13 @@ void main() {
     );
 
     expect(draft.transcriptSegments, hasLength(2));
-    expect(draft.transcriptSegments.first.startOffset, Duration.zero);
     expect(
-      draft.transcriptSegments.first.endOffset,
-      const Duration(microseconds: 125),
+      draft.transcriptSegments.map((segment) => segment.startOffset),
+      everyElement(isNull),
     );
     expect(
-      draft.transcriptSegments.last.startOffset,
-      const Duration(microseconds: 125),
-    );
-    expect(
-      draft.transcriptSegments.last.endOffset,
-      const Duration(microseconds: 1000125),
+      draft.transcriptSegments.map((segment) => segment.endOffset),
+      everyElement(isNull),
     );
     expect(
       draft.transcriptSegments.map((segment) => segment.audioPath),
@@ -191,7 +186,7 @@ void main() {
 
     streaming.addFinal('这里是 ba1 self');
     await _waitUntil(() => callCount == 1);
-    streaming.addFinal('我是 k1 abc');
+    streaming.addFinal('bravo alpha 幺 s e l f，这里是 kilo 一 ABC');
     await _waitUntil(() => callCount == 2);
 
     final segments = (await container.read(
