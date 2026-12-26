@@ -22,13 +22,23 @@ class _QsoCallsignReviewScreenState
   late final _playback = _ReviewClipPlayback(
     ref.read(audioPlaybackServiceProvider),
   );
-  late final _speech =
-      widget.draft.audioPath != null &&
-          !_review.candidates
-              .expand((candidate) => candidate.sources)
-              .any((source) => _window(source) != null)
-      ? callsignReviewSpeech(widget.draft)
-      : const <CallsignReviewSource>[];
+  late final _fallbackTurns = callsignReviewSpeech(widget.draft);
+  Duration? _recordedDuration;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.draft.audioPath case final path?) {
+      unawaited(_measureDuration(path));
+    }
+  }
+
+  Future<void> _measureDuration(String path) async {
+    final lengthMs = await measuredWavDurationMs(path);
+    if (mounted && lengthMs != null) {
+      setState(() => _recordedDuration = Duration(milliseconds: lengthMs));
+    }
+  }
 
   Future<Map<String, DateTime>> _loadHistory() async {
     if (_review.candidates.isEmpty) return const {};
@@ -58,6 +68,13 @@ class _QsoCallsignReviewScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final speech =
+        widget.draft.audioPath != null &&
+            !_review.candidates
+                .expand((candidate) => candidate.sources)
+                .any((source) => _window(source) != null)
+        ? _fallbackTurns.where((source) => _window(source) != null).toList()
+        : const <CallsignReviewSource>[];
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) unawaited(_playback.stop());
@@ -71,7 +88,7 @@ class _QsoCallsignReviewScreenState
               final history = snapshot.data ?? const <String, DateTime>{};
               return ListView.builder(
                 padding: const EdgeInsets.all(AppLayout.gutter),
-                itemCount: 1 + _review.candidates.length + _speech.length,
+                itemCount: 1 + _review.candidates.length + speech.length,
                 itemBuilder: (context, index) {
                   if (index > _review.candidates.length) {
                     return Card(
@@ -79,7 +96,7 @@ class _QsoCallsignReviewScreenState
                         padding: const EdgeInsets.all(AppLayout.gutter),
                         child: _source(
                           context,
-                          _speech[index - _review.candidates.length - 1],
+                          speech[index - _review.candidates.length - 1],
                         ),
                       ),
                     );
@@ -182,6 +199,8 @@ class _QsoCallsignReviewScreenState
     final start = source.start;
     final end = source.end;
     if (start == null || end == null) return null;
+    final duration = _recordedDuration;
+    if (duration != null && end > duration) return null;
     final window = (start, end);
     return isRecordingSpeechWindow(widget.draft, window) ? window : null;
   }
