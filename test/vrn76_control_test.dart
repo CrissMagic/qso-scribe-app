@@ -95,6 +95,7 @@ void main() {
         ..current = 8;
       radio.feed(_event(6, _settings(a: 8, b: 8).skip(1).toList()));
       expect(radio.control.tuning, isNull);
+      expect(radio.routeChanges, 1);
       radio.visible.clear();
       radio.holdChannel = null;
       firstChannel.complete();
@@ -110,6 +111,26 @@ void main() {
       );
     },
   );
+
+  test('expired status stays unknown when its late reply is drained', () async {
+    final radio = _RadioReplay();
+    addTearDown(radio.control.close);
+    await radio.control.start();
+    final firstStatus = radio.control.validAt[Vrn76Reading.status];
+    radio.clock = radio.clock.add(vrn76StatusLifetime);
+    expect(radio.control.hasStatus, isFalse);
+    radio.ignoreStatus = true;
+    await radio.control.refresh();
+    expect(radio.control.timeouts['status'], 1);
+    radio.feed(_reply(20, [0, ..._status(channel: 7, rssi: 15)]));
+    expect(radio.lateReplies, 1);
+    expect(radio.control.validAt[Vrn76Reading.status], firstStatus);
+    expect(radio.control.signal, isNull);
+    radio.ignoreStatus = false;
+    await radio.control.refresh();
+    expect(radio.control.signal, 0);
+    expect(radio.control.validAt[Vrn76Reading.status], radio.clock);
+  });
 
   test(
     'legacy status lacks RSSI, battery fallback preserves level zero and VFO has no number',
@@ -174,6 +195,8 @@ class _RadioReplay {
       changed: () => visible.add(control.tuning),
       failure: (code) => failure = code,
       clock: () => clock,
+      routeChanged: () => routeChanges++,
+      lateReply: () => lateReplies++,
     );
   }
 
@@ -194,6 +217,8 @@ class _RadioReplay {
   bool legacy = false;
   bool dualWatch = true;
   bool ignoreStatus = false;
+  int routeChanges = 0;
+  int lateReplies = 0;
 
   Future<void> _answer(String operation, int? channel) async {
     sent.add(operation);

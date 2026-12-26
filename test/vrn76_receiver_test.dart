@@ -16,6 +16,8 @@ import 'package:qso_scribe_app/src/services/qwen_realtime_speech_provider.dart';
 import 'package:qso_scribe_app/src/services/record_audio_capture_service.dart';
 import 'package:qso_scribe_app/src/services/vrn76/radio_recording_evidence.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_audio.dart';
+import 'package:qso_scribe_app/src/services/vrn76/vrn76_control.dart';
+import 'package:qso_scribe_app/src/services/vrn76/vrn76_recording_health.dart';
 import 'package:qso_scribe_app/src/services/vrn76/vrn76_receiver.dart';
 import 'package:qso_scribe_app/src/services/wav_audio.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
@@ -35,6 +37,108 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+
+  test(
+    'radio WAVs keep their boundaries during same-time cuts and audio loss',
+    () async {
+      var now = DateTime.utc(2026, 12, 26, 8);
+      var link = 0;
+      final calls = <String>[];
+      final events = StreamController<Object?>.broadcast(sync: true);
+      addTearDown(events.close);
+      void event(String lane, String kind, {int? session, String? code}) {
+        events.add({
+          'session': session ?? link,
+          'lane': lane,
+          'attempt': 1,
+          'event': kind,
+          'code': code,
+          if (kind == 'bytes') 'bytes': aocFrame(3, vrn76Tone),
+        });
+      }
+
+      messenger.setMockMethodCallHandler(_radio, (call) async {
+        calls.add(call.method);
+        if (call.method == 'connect') {
+          link = (call.arguments as Map)['session'] as int;
+          event('audio', 'connected');
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_radio, null));
+      final receiver = Vrn76Receiver(
+        methods: _radio,
+        events: events.stream,
+        supported: true,
+        clock: () => now,
+      );
+      addTearDown(receiver.dispose);
+      final directory = await Directory.systemTemp.createTemp('n76-cut-');
+      addTearDown(() => directory.delete(recursive: true));
+      final capture = RecordAudioCaptureService(
+        radio: receiver,
+        clock: () => now,
+        applicationDirectory: () async => directory,
+      );
+      addTearDown(capture.dispose);
+      expect(await receiver.connect(73), isTrue);
+      receiver.authorizeRealtime(true);
+      await capture.startCapture();
+      final first = capture.currentAudioPath!;
+      event('audio', 'bytes');
+      final cut = await capture.rotate((_, _) async {});
+      expect(cut.playable, isTrue);
+      final second = capture.currentAudioPath!;
+      expect(second, isNot(first));
+      final firstBytes = await File(first).readAsBytes();
+      expect(await measuredWavDurationMs(first), 64);
+
+      now = now.add(const Duration(hours: 2));
+      receiver.health.lifecycle(foreground: false);
+      event('control', 'closed', code: 'sdp_failed');
+      expect(receiver.connected, isTrue);
+      expect(receiver.status.interrupted, isFalse);
+      event('audio', 'bytes');
+      expect(receiver.health.recordedMs, 128);
+      final interruption = capture.commands.first;
+      final dropped = await capture.rotate((_, _) async {
+        event('audio', 'closed', code: 'link_lost');
+      });
+      expect(dropped.interrupted, isTrue);
+      expect(dropped.playable, isTrue);
+      expect(await interruption, 'recording_radio_interrupted');
+      expect(await measuredWavDurationMs(second), 64);
+      expect(await capture.stop(), isNull);
+      expect(await File(first).readAsBytes(), firstBytes);
+      expect(calls, ['connect']);
+
+      final oldLink = link;
+      expect(await receiver.reconnect(), isTrue);
+      expect(receiver.allowRealtime, isFalse);
+      event('audio', 'closed', session: oldLink, code: 'link_lost');
+      expect(receiver.connected, isTrue);
+      final summary = receiver.connectionDiagnostics(null);
+      expect(summary, contains('written_pcm_ms=128'));
+      expect(summary, contains('2026-12-26T10:00:00.000Z background'));
+      expect(summary, contains('controlClosed sdp_failed'));
+      expect(summary, contains('audioClosed link_lost'));
+      expect(summary, contains('wavPreserved'));
+      expect(summary, contains('reconnecting'));
+
+      await capture.startCapture();
+      for (var i = 0; i < 40; i++) {
+        receiver.health.lifecycle(foreground: false);
+        receiver.health.lifecycle(foreground: true);
+      }
+      expect(
+        receiver.health.events,
+        hasLength(Vrn76RecordingHealth.eventLimit),
+      );
+      expect(receiver.health.recordedMs, 0);
+      event('audio', 'bytes');
+      expect(await measuredWavDurationMs((await capture.stop())!), 64);
+    },
+  );
 
   test(
     'TX status expires across refresh, actual file swap and stop without PCM',
@@ -311,11 +415,14 @@ void main() {
   test(
     'quiet SPP readings survive audio failure and a control-only retry',
     () async {
+      final initialTime = DateTime.utc(2026, 12, 26, 8);
+      var now = initialTime;
       final events = StreamController<Object?>.broadcast(sync: true);
       final receiver = Vrn76Receiver(
         methods: _radio,
         events: events.stream,
         supported: true,
+        clock: () => now,
       );
       addTearDown(events.close);
       addTearDown(receiver.dispose);
@@ -395,10 +502,34 @@ void main() {
       expect(initial.frames, 0);
       expect(initial.allowRealtime, isFalse);
       expect(receiver.firmware, '0x0930');
+      expect(
+        receiver.readingFreshness(Vrn76Reading.status),
+        Vrn76Freshness.fresh,
+      );
+      now = now.add(vrn76StatusLifetime);
+      expect(
+        receiver.readingFreshness(Vrn76Reading.status),
+        Vrn76Freshness.stale,
+      );
+      expect(
+        receiver.readingFreshness(Vrn76Reading.frequency),
+        Vrn76Freshness.fresh,
+      );
+      now = initialTime.add(vrn76TuningLifetime);
+      expect(receiver.status.tuning, isNull);
+      expect(
+        receiver.readingFreshness(Vrn76Reading.frequency),
+        Vrn76Freshness.stale,
+      );
 
       control('closed', code: 'link_lost');
       expect(receiver.status.controlStage, Vrn76ControlStage.failed);
       expect(receiver.status.tuning, isNull);
+      expect(receiver.readingTimes[Vrn76Reading.frequency], initialTime);
+      expect(
+        receiver.readingFreshness(Vrn76Reading.frequency),
+        Vrn76Freshness.unavailable,
+      );
       final retried = receiver.changes.firstWhere(
         (s) => s.controlStage == Vrn76ControlStage.ready,
       );

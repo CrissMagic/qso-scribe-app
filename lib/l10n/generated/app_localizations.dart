@@ -1112,6 +1112,174 @@ abstract class AppLocalizations {
   /// **'Bluetooth connection diagnostics'**
   String get vrn76DiagnosticTitle;
 
+  /// No description provided for @vrn76DiagPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview redacted summary'**
+  String get vrn76DiagPreview;
+
+  /// No description provided for @vrn76DiagRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'N76 recording'**
+  String get vrn76DiagRecording;
+
+  /// No description provided for @vrn76DiagStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording started'**
+  String get vrn76DiagStarted;
+
+  /// No description provided for @vrn76DiagEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording ended'**
+  String get vrn76DiagEnded;
+
+  /// No description provided for @vrn76DiagWritten.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio written locally'**
+  String get vrn76DiagWritten;
+
+  /// No description provided for @vrn76DiagLastWritten.
+  ///
+  /// In en, this message translates to:
+  /// **'Last audio written'**
+  String get vrn76DiagLastWritten;
+
+  /// No description provided for @vrn76DiagAudioSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String vrn76DiagAudioSeconds(String seconds);
+
+  /// No description provided for @vrn76DiagNoRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'No radio recording since the app opened.'**
+  String get vrn76DiagNoRecording;
+
+  /// No description provided for @vrn76DiagTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent events'**
+  String get vrn76DiagTimeline;
+
+  /// No description provided for @vrn76DiagNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection or recording events yet.'**
+  String get vrn76DiagNoEvents;
+
+  /// No description provided for @vrn76DiagFresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get vrn76DiagFresh;
+
+  /// No description provided for @vrn76DiagStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get vrn76DiagStale;
+
+  /// No description provided for @vrn76DiagUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently unavailable'**
+  String get vrn76DiagUnavailable;
+
+  /// No description provided for @vrn76DiagReconnectHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The audio link is closed. Check Logs for any retained recording, then reconnect from the Bluetooth panel.'**
+  String get vrn76DiagReconnectHelp;
+
+  /// No description provided for @vrn76DiagControlBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The readings link could not open. Check that the radio is on. If HT is using the link, disconnect it in HT before retrying readings.'**
+  String get vrn76DiagControlBusy;
+
+  /// No description provided for @vrn76DiagAsrRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Live transcription is unavailable. Play back or transcribe the retained recording from Logs.'**
+  String get vrn76DiagAsrRecovery;
+
+  /// No description provided for @vrn76DiagReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual reconnect'**
+  String get vrn76DiagReconnecting;
+
+  /// No description provided for @vrn76DiagAudioConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio link connected'**
+  String get vrn76DiagAudioConnected;
+
+  /// No description provided for @vrn76DiagAudioClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio link closed'**
+  String get vrn76DiagAudioClosed;
+
+  /// No description provided for @vrn76DiagControlConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings link connected'**
+  String get vrn76DiagControlConnected;
+
+  /// No description provided for @vrn76DiagControlClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings link closed'**
+  String get vrn76DiagControlClosed;
+
+  /// No description provided for @vrn76DiagRouteChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuning or channel changed'**
+  String get vrn76DiagRouteChanged;
+
+  /// No description provided for @vrn76DiagLateReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Late reading reply discarded'**
+  String get vrn76DiagLateReply;
+
+  /// No description provided for @vrn76DiagInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording interrupted'**
+  String get vrn76DiagInterrupted;
+
+  /// No description provided for @vrn76DiagSegmentCut.
+  ///
+  /// In en, this message translates to:
+  /// **'New recording segment'**
+  String get vrn76DiagSegmentCut;
+
+  /// No description provided for @vrn76DiagPreserved.
+  ///
+  /// In en, this message translates to:
+  /// **'WAV preserved'**
+  String get vrn76DiagPreserved;
+
+  /// No description provided for @vrn76DiagBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'App moved to background'**
+  String get vrn76DiagBackground;
+
+  /// No description provided for @vrn76DiagForeground.
+  ///
+  /// In en, this message translates to:
+  /// **'App returned to foreground'**
+  String get vrn76DiagForeground;
+
   /// No description provided for @vrn76DiagRefresh.
   ///
   /// In en, this message translates to:

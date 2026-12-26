@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1002,7 +1001,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   StreamSubscription<AudioFrame>? _frameSub;
   StreamSubscription<TranscriptSegment>? _transcriptSub;
   List<TranscriptSegment> _finalSegments = [];
-  final BytesBuilder _segmentAudio = BytesBuilder(copy: false);
+  int _segmentAudioBytes = 0;
   int _segmentSampleRate = defaultPcmSampleRate;
   int _segmentChannels = defaultPcmChannels;
   Duration _segmentTimelineOffset = Duration.zero;
@@ -1128,6 +1127,10 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
         ),
       );
     }
+    if (_radioCapture &&
+        state.value?.recognitionStatus == LiveRecognitionStatus.unavailable) {
+      radio.noteRecognitionUnavailable();
+    }
     return true;
   }
 
@@ -1242,7 +1245,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     _streamingFailure = null;
     _realtimeStructuringFailure = null;
     _realtimeStructuringRequested = false;
-    _segmentAudio.takeBytes();
+    _segmentAudioBytes = 0;
     _segmentTimelineOffset = Duration.zero;
     _segmentSeq = 0;
     _radioSubtitleEvidence = RadioSubtitleEvidence();
@@ -1302,7 +1305,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
     if (_radioCapture && _streamingFailure != null) return;
     _segmentSampleRate = frame.sampleRate;
     _segmentChannels = frame.channels;
-    _segmentAudio.add(frame.bytes);
+    _segmentAudioBytes += frame.bytes.length;
     if (_radioCapture) _radioSubtitleEvidence.offer(frame);
     unawaited(_sendStreamingAudioFrame(frame, provider));
   }
@@ -1323,6 +1326,9 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
 
   void _handleStreamingError(Object error) {
     if (_radioCapture && _streamingFailure != null) return;
+    if (_radioCapture && ref.read(recordingSessionProvider).isRecording) {
+      ref.read(vrn76ReceiverProvider).noteRecognitionUnavailable();
+    }
     _streamingFailure = _radioCapture
         ? 'streaming_connection_failed'
         : error.toString();
@@ -1540,10 +1546,17 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
   // ponytail: Qwen does not return word timestamps, so the final event boundary
   // is approximated from PCM bytes sent since the previous final event.
   TranscriptSegment _finalizeTranscriptSegment(TranscriptSegment segment) {
-    final audio = _takeSegmentAudio();
     final id = segment.id ?? 'stream_$_segmentSeq';
     _segmentSeq++;
-    final duration = audio.duration;
+    final duration = _segmentAudioBytes == 0
+        ? null
+        : Duration(
+            microseconds:
+                _segmentAudioBytes *
+                Duration.microsecondsPerSecond ~/
+                (_segmentSampleRate * _segmentChannels * 2),
+          );
+    _segmentAudioBytes = 0;
     final startOffset = duration == null ? null : _segmentTimelineOffset;
     final endOffset = duration == null
         ? null
@@ -1561,15 +1574,6 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       duration: duration,
       startOffset: segment.startOffset ?? startOffset,
       endOffset: segment.endOffset ?? endOffset,
-    );
-  }
-
-  _CapturedSegmentAudio _takeSegmentAudio() {
-    final bytes = _segmentAudio.takeBytes();
-    return _CapturedSegmentAudio(
-      bytes: bytes,
-      sampleRate: _segmentSampleRate,
-      channels: _segmentChannels,
     );
   }
 
@@ -1903,7 +1907,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
       _publishTranscriptSegments();
       unawaited(_requestRealtimeStructuring());
     }
-    if (_segmentAudio.length > 0) {
+    if (_segmentAudioBytes > 0) {
       _addUnrecognizedSegment();
     }
     final rawText = formatTranscriptSegmentsForStructuring(_finalSegments);
@@ -2181,29 +2185,6 @@ QsoDraft mergeStructuredFields(QsoDraft current, QsoDraft patch) {
     antenna: mergeOptional(current.antenna, patch.antenna),
     power: mergeOptional(current.power, patch.power),
   );
-}
-
-class _CapturedSegmentAudio {
-  const _CapturedSegmentAudio({
-    required this.bytes,
-    required this.sampleRate,
-    required this.channels,
-  });
-
-  final Uint8List bytes;
-  final int sampleRate;
-  final int channels;
-
-  Duration? get duration {
-    if (bytes.isEmpty) {
-      return null;
-    }
-    final bytesPerSecond = sampleRate * channels * 2;
-    return Duration(
-      microseconds:
-          bytes.length * Duration.microsecondsPerSecond ~/ bytesPerSecond,
-    );
-  }
 }
 
 class QsoLogNotifier extends AsyncNotifier<List<QsoDraft>> {
