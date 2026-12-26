@@ -224,29 +224,71 @@ class QsoRepository {
   }
 
   Future<List<QsoDraft>> recordingParts(QsoDraft draft) async {
+    final id = draft.id;
+    if (id == null) return [draft];
     final db = await _database.instance;
-    if (draft.audioPath == null) return [draft];
-    return _recordingParts(db, draft.audioPath!);
+    return _recordingParts(db, id);
   }
 
-  Future<List<QsoDraft>> _recordingParts(
-    DatabaseExecutor db,
-    String path,
-  ) async {
+  Future<List<QsoDraft>> _recordingParts(DatabaseExecutor db, String id) async {
     final rows = await db.query(
       'qso_logs',
-      where: 'audio_path = ?',
-      whereArgs: [path],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
     );
-    final turns = await _loadTranscriptSegments(db, rows);
+    if (rows.isEmpty) return const [];
+    final selectedRow = rows.single;
+    final selected = decodeQsoRow(selectedRow);
+    final group = selected.recordingRange == null || selected.audioPath == null
+        ? rows
+        : await _recordingGroupRows(db, selectedRow, selected);
+    final turns = await _loadTranscriptSegments(db, group);
     return [
-      for (final row in rows)
+      for (final row in group)
         decodeQsoRow(row, transcriptSegments: turns[row['id']] ?? const []),
-    ]..sort(
-      (a, b) => (a.recordingRange?.startMs ?? 0).compareTo(
-        b.recordingRange?.startMs ?? 0,
-      ),
+    ];
+  }
+
+  Future<List<Map<String, Object?>>> _recordingGroupRows(
+    DatabaseExecutor db,
+    Map<String, Object?> selectedRow,
+    QsoDraft selected,
+  ) async {
+    final duration = selected.recordingRange!.durationMs;
+    final rows = await db.query(
+      'qso_logs',
+      where: 'audio_path = ? AND recorded_at IS ? AND station_session_id IS ?',
+      whereArgs: [
+        selected.audioPath,
+        selectedRow['recorded_at'],
+        selected.stationSessionId,
+      ],
     );
+    final parts =
+        [for (final row in rows) (row: row, draft: decodeQsoRow(row))]
+            .where(
+              (part) =>
+                  part.draft.recordingGroupId == selected.recordingGroupId &&
+                  part.draft.recordingRange?.durationMs == duration,
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.draft.recordingRange!.startMs.compareTo(
+              b.draft.recordingRange!.startMs,
+            ),
+          );
+    // Legacy parts have no group ID. Only a complete, unambiguous partition
+    // can be reopened together. The selected part remains readable on its own.
+    var end = 0;
+    for (final part in parts) {
+      final range = part.draft.recordingRange!;
+      if (range.startMs != end) return [selectedRow];
+      end = range.endMs;
+    }
+    return end == duration
+        ? [for (final part in parts) part.row]
+        : [selectedRow];
   }
 
   Future<void> applyRecordingCuts(
@@ -254,17 +296,22 @@ class QsoRepository {
     Set<int> cuts,
   ) async {
     final path = snapshot.sources.first.audioPath;
+    final id = snapshot.sources.first.id;
     final duration = path == null ? null : await measuredWavDurationMs(path);
-    if (path == null || duration == null || duration != snapshot.durationMs) {
+    if (id == null ||
+        path == null ||
+        duration == null ||
+        duration != snapshot.durationMs) {
       throw StateError('recording_changed');
     }
     final db = await _database.instance;
     await db.transaction((txn) async {
-      final current = await _recordingParts(txn, path);
+      final current = await _recordingParts(txn, id);
       if (current.length != snapshot.sources.length ||
           current.indexed.any((entry) {
             final before = snapshot.sources[entry.$1];
             return before.id != entry.$2.id ||
+                path != entry.$2.audioPath ||
                 before.updatedAt != entry.$2.updatedAt;
           })) {
         throw StateError('recording_changed');
@@ -1001,6 +1048,8 @@ WHERE (q.raw_transcript IS NOT NULL AND q.raw_transcript != '')
         if (qso.vrn76Audio) 'audioSource': 'vrn76',
         if (qso.recordingRange case final range?)
           'recordingRange': [range.startMs, range.endMs, range.durationMs],
+        if (qso.recordingRange != null)
+          'recordingGroupId': ?qso.recordingGroupId,
         if (qso.errorMessage?.startsWith('local_asr_') == true)
           'localTranscriptionError': qso.errorMessage,
       }),
@@ -1109,6 +1158,10 @@ QsoDraft decodeQsoRow(
     stationLocation: row['station_location'] as String?,
     recordedAt: DateTime.tryParse(row['recorded_at'] as String? ?? ''),
     recordingRange: _decodeRecordingRange(metadata?['recordingRange']),
+    recordingGroupId: switch (metadata?['recordingGroupId']) {
+      final String group => group,
+      _ => null,
+    },
     rawTranscript: row['raw_transcript'] as String?,
     locallyTranscribed: metadata?['locallyTranscribed'] == true,
     errorMessage: metadata?['localTranscriptionError'] as String?,

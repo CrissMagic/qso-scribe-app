@@ -161,9 +161,12 @@ class QsoTranscriptEvidence {
         }
 
         if (third != null || nonContact != null) {
-          if (call != null) {
+          final observed =
+              call?.$1 ??
+              (_cq.hasMatch(original) ? readScopedCqCallsign(afterCue) : null);
+          if (observed != null) {
             _observe(
-              call.$1,
+              observed,
               third != null && !_generalCall.hasMatch(original)
                   ? QsoCallRole.thirdParty
                   : QsoCallRole.overheard,
@@ -631,6 +634,7 @@ final _interruption = _pattern(
   r'^(?:[\[【]?(?:同频插话|插话|第三[台站方]|有人插话|另[一个][台站]|(?:third|another) station\b)[\]】]?|break(?: break)?\b|(?:(?:CQ|QRZ)\b\s*)+)\s*[:：]?\s*',
 );
 final _generalCall = _pattern(r'^(?:CQ|QRZ)\b');
+final _cq = _pattern(r'^CQ\b');
 final _nonContact = _pattern(
   r'^(?:未通联|没(?:有)?通联|准备(?:呼叫|通联)|我听到|刚听到|旁听|听到|他(?:的呼号是|说)|(?:I heard|heard|he said|you said)\b|(?:did not|might|will|tried to)\s+(?:work|contact)\b)\s*[:：]?\s*',
 );

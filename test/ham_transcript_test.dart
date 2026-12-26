@@ -13,6 +13,42 @@ const _rx = TranscriptSpeaker.channelReceive;
 const _self = TranscriptSpeaker.self;
 
 void main() {
+  test('scoped CQ preserves a complete phonetic callsign as overheard', () {
+    final examples = {
+      'CQ DX Kilo Two Bravo Charlie Delta': 'K2BCD',
+      'CQ CQ South America Sierra Mike Four November Oscar Tango': 'SM4NOT',
+      'CQ 远距离 Bravo Victor Two Alpha Charlie Sierra over': 'BV2ACS',
+    };
+    for (final entry in examples.entries) {
+      final evidence = QsoTranscriptEvidence([_turn(entry.key, 0)]);
+      final call = evidence.calls.single;
+      expect(
+        (call.value, call.role, call.excerpt),
+        (entry.value, QsoCallRole.overheard, entry.key),
+      );
+      expect(evidence.field(QsoFieldKey.callsign).value, isEmpty);
+      expect(evidence.boundaries, isEmpty);
+    }
+  });
+
+  test('scoped CQ requires a bounded complete spelling in a CQ call', () {
+    for (final text in [
+      'CQ Europe SierraMike Four November Oscar Tango',
+      'CQ Europe Sierra Mike Four November Oscar Tango said another station',
+      'CQ Europe please repeat Sierra Mike Four November Oscar Tango',
+      'CQ Europe Sierra Mike Four',
+      'CQ Europe Sierra Mike Four November Oscar Tango watts',
+      'QRZ Europe Sierra Mike Four November Oscar Tango',
+      'Listening in Europe Sierra Mike Four November Oscar Tango',
+    ]) {
+      expect(
+        QsoTranscriptEvidence([_turn(text, 0)]).calls,
+        isEmpty,
+        reason: text,
+      );
+    }
+  });
+
   test('recognizer slash reports keep both values and require a speaker', () {
     const speech =
         'This is Kilo2 Bravo Charlie Delta. You are 5/7. You gave me 5/9.';

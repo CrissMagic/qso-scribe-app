@@ -313,6 +313,133 @@ void main() {
     expect(await file.readAsBytes(), bytes);
   });
 
+  test('recording review isolates QSO identity from WAV reuse', () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    final root = await Directory.systemTemp.createTemp('qso-part-ownership-');
+    addTearDown(() => root.delete(recursive: true));
+    final database = AppDatabase(databasePath: '${root.path}/log.db');
+    addTearDown((await database.instance).close);
+    final repository = QsoRepository(database);
+    final original = File('${root.path}/recording.wav');
+    final copy = File('${root.path}/copy.wav');
+    final audio = [
+      ...wavHeader(dataLength: 96000, sampleRate: 16000, channels: 1),
+      ...List.filled(96000, 0),
+    ];
+    await original.writeAsBytes(audio);
+    await copy.writeAsBytes(audio);
+    final repeated = [
+      _turn('Repeated speech', 100),
+      _turn('Repeated speech', 1500),
+    ];
+    final unrelated = [
+      _turn('Other transcript', 100),
+      _turn('Other station', 1500),
+    ];
+    const session = 'same-session';
+    Future<QsoDraft> save(
+      String path,
+      List<TranscriptSegment> turns, {
+      RecordingRange? range,
+    }) async {
+      final id = await repository.saveQso(
+        _draft(path, turns, sessionId: session).copyWith(recordingRange: range),
+      );
+      return (await repository.findQso(id))!;
+    }
+
+    final first = await save(original.path, repeated);
+    final second = await save(original.path, unrelated);
+    final copied = await save(copy.path, repeated);
+
+    for (final draft in [first, second, copied]) {
+      final loaded = (await repository.recordingParts(draft)).single;
+      expect(loaded.id, draft.id);
+      expect(loaded.rawTranscript, draft.rawTranscript);
+      final review = RecordingSegmentReview([loaded], 3000, own);
+      expect(review.cuts, {1: 1500});
+      expect(
+        review.turns.map((turn) => turn.text),
+        draft.transcriptSegments.map((turn) => turn.text),
+      );
+      expect(review.turns.map((turn) => turn.startOffset?.inMilliseconds), [
+        100,
+        1500,
+      ]);
+    }
+
+    await repository.applyRecordingCuts(
+      RecordingSegmentReview([first], 3000, own),
+      {1},
+    );
+    await repository.applyRecordingCuts(
+      RecordingSegmentReview([second], 3000, own),
+      {1},
+    );
+    final splitFirst = await repository.recordingParts(first);
+    final splitSecond = await repository.recordingParts(second);
+    expect(splitFirst.map((part) => part.recordingGroupId), [
+      first.id,
+      first.id,
+    ]);
+    expect(splitSecond.map((part) => part.recordingGroupId), [
+      second.id,
+      second.id,
+    ]);
+    expect(splitFirst.map((part) => part.rawTranscript), [
+      'Repeated speech',
+      'Repeated speech',
+    ]);
+    expect(splitSecond.map((part) => part.rawTranscript), [
+      'Other transcript',
+      'Other station',
+    ]);
+    expect(
+      (await repository.recordingParts(splitFirst.last)).map((part) => part.id),
+      splitFirst.map((part) => part.id),
+    );
+
+    await repository.applyRecordingCuts(
+      RecordingSegmentReview(splitFirst, 3000, own),
+      {},
+    );
+    final merged = (await repository.recordingParts(first)).single;
+    expect(merged.rawTranscript, first.rawTranscript);
+    expect(merged.recordingGroupId, isNull);
+    expect(await repository.findQso(splitFirst.last.id!), isNull);
+    expect(
+      (await repository.recordingParts(
+        second,
+      )).map((part) => part.rawTranscript),
+      ['Other transcript', 'Other station'],
+    );
+    expect(
+      (await repository.recordingParts(copied)).single.rawTranscript,
+      copied.rawTranscript,
+    );
+
+    final left = await save(
+      copy.path,
+      [repeated.first],
+      range: (startMs: 0, endMs: 1500, durationMs: 3000),
+    );
+    final right = await save(
+      copy.path,
+      [repeated.last],
+      range: (startMs: 1500, endMs: 3000, durationMs: 3000),
+    );
+    expect((await repository.recordingParts(right)).map((part) => part.id), [
+      left.id,
+      right.id,
+    ]);
+    await save(copy.path, [unrelated.last], range: right.recordingRange);
+    final ambiguous = (await repository.recordingParts(right)).single;
+    expect(ambiguous.id, right.id);
+    expect(RecordingSegmentReview([ambiguous], 3000, own).cuts, isEmpty);
+    expect(await copy.readAsBytes(), await original.readAsBytes());
+  });
+
   test(
     'ADIF and interrupted N76 ranges survive migration, backup and rejoin',
     () async {
@@ -516,7 +643,11 @@ TranscriptSegment _turn(String text, int ms) => TranscriptSegment(
   endOffset: Duration(milliseconds: ms + 1000),
 );
 
-QsoDraft _draft(String path, List<TranscriptSegment> turns) => QsoDraft(
+QsoDraft _draft(
+  String path,
+  List<TranscriptSegment> turns, {
+  String? sessionId,
+}) => QsoDraft(
   id: path.endsWith('fixture.wav') ? 'fixture' : null,
   callsign: const QsoField(value: ''),
   dateTime: QsoField(value: DateTime.utc(2026, 12, 18)),
@@ -526,6 +657,7 @@ QsoDraft _draft(String path, List<TranscriptSegment> turns) => QsoDraft(
   sentRst: const QsoField(value: ''),
   receivedRst: const QsoField(value: ''),
   status: LogStatus.needsReview,
+  stationSessionId: sessionId,
   recordedAt: DateTime.utc(2026, 12, 18),
   audioPath: path,
   rawTranscript: turns.map((turn) => turn.text).join('\n'),

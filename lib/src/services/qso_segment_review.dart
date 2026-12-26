@@ -212,7 +212,12 @@ class RecordingSegmentReview {
     final previous = sources
         .where((source) => (source.recordingRange?.startMs ?? 0) == start)
         .firstOrNull;
-    if (previous?.recordingRange?.endMs == end && keepRange) return previous!;
+    final groupId = keepRange ? first.recordingGroupId ?? first.id : null;
+    if (previous?.recordingRange?.endMs == end && keepRange) {
+      return previous!.recordingGroupId == groupId
+          ? previous
+          : previous.copyWith(recordingGroupId: groupId);
+    }
     final speech = segmentTurns.where((turn) => turn.hasText).toList();
     final markers = <TranscriptSegment>[];
     var receptionProof = false;
@@ -271,6 +276,7 @@ class RecordingSegmentReview {
       recordingRange: keepRange
           ? (startMs: start, endMs: end, durationMs: duration)
           : null,
+      recordingGroupId: groupId,
     );
     return radioAudio
         ? applyVrn76Counterparty(

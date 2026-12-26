@@ -86,6 +86,62 @@ const _callStopWords = {
       : best;
 }
 
+final _cqScopeWord = RegExp(
+  r"(?:[a-zA-Z]+(?:[-’'][a-zA-Z]+)*|[\u3400-\u9fff]+)\s+",
+);
+final _cqSpellingEnd = _pattern(r'^[\s.。]*(?:over\b|请回答|完毕)?[\s.。]*$');
+const _cqProse = {
+  'calling',
+  'call',
+  'please',
+  'say',
+  'says',
+  'name',
+  'with',
+  'your',
+};
+
+/// After CQ, allow a short scope before a complete phonetic callsign.
+/// Token boundaries and the end of the spelling both have to match.
+String? readScopedCqCallsign(String content) {
+  var offset = 0;
+  for (var length = 0; length < 2; length++) {
+    final scope = _cqScopeWord.matchAsPrefix(content, offset);
+    if (scope == null) return null;
+    final word = scope.group(0)!.trim().toLowerCase();
+    if (_phonetics.containsKey(word) ||
+        _chinesePhonetics.containsKey(word) ||
+        _digits.containsKey(word) ||
+        _callStopWords.contains(word) ||
+        _cqProse.contains(word)) {
+      return null;
+    }
+    offset = scope.end;
+    final spelling = content.substring(offset);
+    final call = StringBuffer();
+    var end = 0;
+    for (final token in _callTokens.allMatches(spelling)) {
+      if (!_callSeparator.hasMatch(spelling.substring(end, token.start))) break;
+      final word = token.group(0)!.toLowerCase();
+      final character =
+          _phonetics[word] ??
+          _chinesePhonetics[word] ??
+          _digits[word] ??
+          (int.tryParse(word) != null ? word : null);
+      if (character == null) break;
+      call.write(character);
+      end = token.end;
+      if (call.length > 8) break;
+    }
+    final value = call.toString();
+    if (_callComplete.hasMatch(value) &&
+        _cqSpellingEnd.hasMatch(spelling.substring(end))) {
+      return value;
+    }
+  }
+  return null;
+}
+
 final _spokenNumber = _pattern(r'[a-z]+|[0-9零〇洞一幺二两三四五六七八九拐勾十百千]');
 const _places = {'十': 10, '百': 100, '千': 1000};
 
