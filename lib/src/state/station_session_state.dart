@@ -238,7 +238,8 @@ class StationCapture extends Notifier<StationSession?> {
     await _seal(
       before,
       playable: cut.playable,
-      queue: station.allowCloud,
+      interrupted: cut.interrupted,
+      queue: station.allowCloud && !cut.interrupted,
       live: previousLive,
       radioEvidence: cut.radioEvidence,
     );
@@ -328,6 +329,8 @@ class StationCapture extends Notifier<StationSession?> {
     final repository = ref.read(qsoRepositoryProvider);
     late final StationRealtimeCapture live;
     final radio = _radioCapture ? ref.read(vrn76ReceiverProvider) : null;
+    final generation = radio?.recordingGeneration;
+    var unavailableReported = false;
     String? liveWarning;
     live = StationRealtimeCapture(
       resolve: () async {
@@ -341,13 +344,29 @@ class StationCapture extends Notifier<StationSession?> {
         }
         return provider;
       },
-      onFrameSent: radio?.countAsrFrame,
+      onFrameSent: radio == null
+          ? null
+          : () {
+              if (radio.recordingGeneration == generation) {
+                radio.countAsrFrame();
+              }
+            },
       radioEvidence: _radioCapture ? RadioSubtitleEvidence() : null,
       onResult: radio == null
           ? null
-          : (isFinal) => radio.countAsrResult(isFinal: isFinal),
+          : (isFinal) {
+              if (radio.recordingGeneration == generation) {
+                radio.countAsrResult(isFinal: isFinal);
+              }
+            },
       onChange: () {
         if (!ref.mounted || !identical(_live, live)) return;
+        if (live.status == LiveRecognitionStatus.unavailable &&
+            !unavailableReported &&
+            radio?.recordingGeneration == generation) {
+          unavailableReported = true;
+          radio?.noteRecognitionUnavailable();
+        }
         publish(
           QsoCaptureState(
             currentDraft: _transcribedDraft(_current!, live.stable),

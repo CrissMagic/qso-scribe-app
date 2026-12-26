@@ -56,6 +56,10 @@ typedef Vrn76Battery = ({int? percent, int? level});
 
 enum Vrn76Reading { identity, status, channel, frequency, battery, signal }
 
+const vrn76StatusLifetime = Duration(seconds: 4);
+const vrn76TuningLifetime = Duration(seconds: 8);
+const vrn76BatteryLifetime = Duration(minutes: 2);
+
 typedef Vrn76IdentityReply = ({
   int length,
   int status,
@@ -82,6 +86,8 @@ class Vrn76Control {
     required this.decodeName,
     required this.changed,
     required this.failure,
+    this.routeChanged,
+    this.lateReply,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -89,6 +95,8 @@ class Vrn76Control {
   final Future<String?> Function(Uint8List bytes) decodeName;
   final void Function() changed;
   final void Function(String code) failure;
+  final void Function()? routeChanged;
+  final void Function()? lateReply;
   final DateTime Function() _clock;
   final _buffer = <int>[];
   final _lateReplies = <int, bool Function(List<int>)>{};
@@ -105,6 +113,9 @@ class Vrn76Control {
   _Status? _status;
   DateTime? _signalAt;
   DateTime? _batteryAt;
+  DateTime? _batteryAttemptAt;
+  (String?, int?, int?)? _lastSelected;
+  bool _routeChangeReported = false;
   int? _vfoHz;
   bool _leftVfo = false;
   bool _batteryPercentSupported = true;
@@ -121,9 +132,10 @@ class Vrn76Control {
 
   Vrn76Tuning? tuning;
   Vrn76Battery? _battery;
-  bool get hasStatus => _status != null;
-  DateTime? get directionValidUntil =>
-      _signalAt?.add(const Duration(seconds: 4));
+  bool get hasStatus =>
+      _status != null &&
+      (_signalAt?.add(vrn76StatusLifetime).isAfter(_clock()) ?? false);
+  DateTime? get directionValidUntil => _signalAt?.add(vrn76StatusLifetime);
 
   RadioDirection get direction {
     final status = _status;
@@ -144,7 +156,7 @@ class Vrn76Control {
 
   Vrn76Battery? get battery {
     final at = _batteryAt;
-    return at != null && _clock().difference(at) <= const Duration(minutes: 2)
+    return at != null && _clock().isBefore(at.add(vrn76BatteryLifetime))
         ? _battery
         : null;
   }
@@ -153,7 +165,7 @@ class Vrn76Control {
     final at = _signalAt;
     final status = _status;
     if (at == null ||
-        _clock().difference(at) > const Duration(seconds: 4) ||
+        !_clock().isBefore(at.add(vrn76StatusLifetime)) ||
         status == null ||
         !status.powered ||
         !status.rx ||
@@ -230,7 +242,7 @@ class Vrn76Control {
       do {
         _again = false;
         await _refreshTuning();
-        final lastBattery = _batteryAt;
+        final lastBattery = _batteryAttemptAt;
         if (!_closed &&
             (lastBattery == null ||
                 _clock().difference(lastBattery) >=
@@ -338,6 +350,20 @@ class Vrn76Control {
       time: _clock(),
     );
     final primary = tuning?.receiving ?? tuning?.selected;
+    if (tuning?.selected case final selected?) {
+      final next = (
+        tuning!.selectedSide,
+        selected.number,
+        selected.frequencyHz,
+      );
+      if (_lastSelected != null &&
+          _lastSelected != next &&
+          !_routeChangeReported) {
+        routeChanged?.call();
+      }
+      _lastSelected = next;
+      _routeChangeReported = false;
+    }
     if (primary != null) {
       validAt[Vrn76Reading.frequency] = _clock();
       if (primary.number != null) validAt[Vrn76Reading.channel] = _clock();
@@ -393,7 +419,7 @@ class Vrn76Control {
   }
 
   Future<void> _refreshBattery() async {
-    _batteryAt = _clock();
+    _batteryAttemptAt = _clock();
     Vrn76Battery? next;
     if (_batteryPercentSupported) {
       final value = await _power('batteryPercent', 4);
@@ -412,8 +438,10 @@ class Vrn76Control {
       }
     }
     if (_closed) return;
-    _battery = next;
-    if (next != null) validAt[Vrn76Reading.battery] = _clock();
+    if (next != null) {
+      _battery = next;
+      _batteryAt = validAt[Vrn76Reading.battery] = _clock();
+    }
     changed();
   }
 
@@ -487,6 +515,7 @@ class Vrn76Control {
       } else if ((opcode & 0x8000) != 0 &&
           _lateReplies[opcode & 0x7fff]?.call(body) == true) {
         _lateReplies.remove(opcode & 0x7fff);
+        lateReply?.call();
       } else if (pending != null &&
           opcode == (0x8000 | pending.opcode) &&
           !pending.result.isCompleted &&
@@ -516,7 +545,7 @@ class Vrn76Control {
         _signalAt = null;
         _vfoHz = null;
         _statusRevision++;
-        _invalidateRoute();
+        _invalidateRoute(report: true);
       case 14:
         if (body.length < 15) {
           parseErrors++;
@@ -530,13 +559,17 @@ class Vrn76Control {
         _vfoHz = body[14] == 0 ? null : _frequency(body, 1);
         _signalAt = null;
         _statusRevision++;
-        _invalidateRoute();
+        _invalidateRoute(report: true);
     }
   }
 
-  void _invalidateRoute() {
+  void _invalidateRoute({bool report = false}) {
     _routeRevision++;
     tuning = null;
+    if (report) {
+      _routeChangeReported = true;
+      routeChanged?.call();
+    }
     changed();
     unawaited(refresh());
   }

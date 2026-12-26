@@ -46,6 +46,7 @@ import '../services/wav_audio.dart';
 import '../services/vrn76/vrn76_control.dart'
     show Vrn76Channel, RadioTemplate, Vrn76Reading;
 import '../services/vrn76/vrn76_receiver.dart';
+import '../services/vrn76/vrn76_recording_health.dart';
 import '../services/vrn76/radio_recording_evidence.dart'
     show orderRadioTranscript;
 import '../services/vrn76/vrn76_counterparty.dart'
@@ -534,7 +535,13 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       initialIndex: initialIndex,
     );
     _tabController.addListener(_onTabChanged);
-    _lifecycle = AppLifecycleListener(onPause: _onPause, onResume: _syncAwake);
+    _lifecycle = AppLifecycleListener(
+      onPause: _onPause,
+      onResume: () {
+        ref.read(vrn76ReceiverProvider).health.lifecycle(foreground: true);
+        _syncAwake();
+      },
+    );
     final service = ref.read(audioCaptureServiceProvider);
     if (service is RecordAudioCaptureService) {
       _recordingCommands = service.commands.listen((reason) {
@@ -548,6 +555,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
   }
 
   void _onPause() {
+    ref.read(vrn76ReceiverProvider).health.lifecycle(foreground: false);
     _syncAwake();
     final service = ref.read(audioCaptureServiceProvider);
     if (service is RecordAudioCaptureService && service.backgroundActive) {

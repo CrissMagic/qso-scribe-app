@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'vrn76_audio.dart';
 import 'vrn76_control.dart';
 import 'radio_recording_evidence.dart';
+import 'vrn76_recording_health.dart';
 
 final vrn76ReceiverProvider = Provider<Vrn76Receiver>((ref) {
   final receiver = Vrn76Receiver();
@@ -24,6 +25,8 @@ final vrn76StatusProvider = StreamProvider<Vrn76Status>((ref) {
 });
 
 enum Vrn76Phase { idle, connecting, waiting, receiving, closed }
+
+enum Vrn76Freshness { missing, fresh, stale, unavailable }
 
 enum Vrn76ControlStage {
   idle,
@@ -92,12 +95,11 @@ class Vrn76Receiver {
   Vrn76Phase _phase = Vrn76Phase.idle;
   Vrn76Audio _audio = Vrn76Audio();
   Vrn76Control? _control;
+  final _lastReads = <Vrn76Reading, DateTime>{};
   String? _audioCode;
   String? _controlCode;
   Vrn76ControlStage _controlStage = Vrn76ControlStage.idle;
   int _controlAttempt = 0;
-  bool _retriedControl = false;
-  Timer? _controlRetry;
   final _linkTime = Stopwatch();
   int? _audioConnectedMs;
   int? _controlConnectedMs;
@@ -110,9 +112,12 @@ class Vrn76Receiver {
   bool _disposed = false;
   int? _device;
   bool allowRealtime = false;
-  int asrFrames = 0;
-  int asrPartialResults = 0;
-  int asrFinalResults = 0;
+  late final health = Vrn76RecordingHealth(_clock);
+  int recordingGeneration = 0;
+  int get asrFrames => health.asrFrames;
+  int get asrPartialResults => health.partialResults;
+  int get asrFinalResults => health.finalResults;
+  DateTime get now => _clock();
   double _level = 0;
   Timer? _silence;
   final _sinceMeter = Stopwatch()..start();
@@ -138,10 +143,19 @@ class Vrn76Receiver {
     final control = _controlStage == Vrn76ControlStage.failed ? null : _control;
     final snapshot = control?.tuning;
     final tuning =
-        snapshot != null &&
-            DateTime.now().difference(snapshot.time) <=
-                const Duration(seconds: 8)
-        ? snapshot
+        snapshot != null && now.isBefore(snapshot.time.add(vrn76TuningLifetime))
+        ? control?.direction == RadioDirection.receive
+              ? snapshot
+              : (
+                  template: snapshot.template,
+                  other: snapshot.other,
+                  selected: snapshot.selected,
+                  receiving: null,
+                  selectedSide: snapshot.selectedSide,
+                  receivingSide: null,
+                  dualWatch: snapshot.dualWatch,
+                  time: snapshot.time,
+                )
         : null;
     final battery = control?.battery;
     final stage = control?.refreshed == true
@@ -173,7 +187,37 @@ class Vrn76Receiver {
   }
 
   Map<Vrn76Reading, DateTime> get readingTimes =>
-      Map.unmodifiable(_control?.validAt ?? const {});
+      Map.unmodifiable({..._lastReads, ...?_control?.validAt});
+
+  Vrn76Freshness readingFreshness(Vrn76Reading reading) {
+    final currentAt = _control?.validAt[reading];
+    final at = currentAt ?? _lastReads[reading];
+    if (at == null) return Vrn76Freshness.missing;
+    if (currentAt == null || _controlStage == Vrn76ControlStage.failed) {
+      return Vrn76Freshness.unavailable;
+    }
+    final lifetime = switch (reading) {
+      Vrn76Reading.identity => null,
+      Vrn76Reading.status || Vrn76Reading.signal => vrn76StatusLifetime,
+      Vrn76Reading.channel || Vrn76Reading.frequency => vrn76TuningLifetime,
+      Vrn76Reading.battery => vrn76BatteryLifetime,
+    };
+    if (lifetime != null && !now.isBefore(at.add(lifetime))) {
+      return Vrn76Freshness.stale;
+    }
+    final current = status;
+    final channel = current.tuning?.receiving ?? current.tuning?.selected;
+    final available = switch (reading) {
+      Vrn76Reading.identity => _control?.identified == true,
+      Vrn76Reading.status => _control?.hasStatus == true,
+      Vrn76Reading.channel => channel?.number != null,
+      Vrn76Reading.frequency => channel != null,
+      Vrn76Reading.battery => current.battery != null,
+      Vrn76Reading.signal => current.signal != null,
+    };
+    return available ? Vrn76Freshness.fresh : Vrn76Freshness.unavailable;
+  }
+
   Map<String, int> get readTimeouts =>
       Map.unmodifiable(_control?.timeouts ?? const {});
   Vrn76IdentityReply? get identityReply => _control?.identityReply;
@@ -214,11 +258,13 @@ class Vrn76Receiver {
     String? activeMode,
   }) {
     final current = status;
-    final now = DateTime.now();
+    final now = _clock();
     final readings = readingTimes;
     final timeouts = readTimeouts;
-    String age(DateTime? at) =>
-        at == null ? 'unknown' : now.difference(at).inMilliseconds.toString();
+    String age(DateTime? at) => at == null
+        ? 'unknown'
+        : now.difference(at).inMilliseconds.clamp(0, 1 << 53).toString();
+    String utc(DateTime? at) => at?.toUtc().toIso8601String() ?? 'unknown';
     return [
       'VR-N76',
       'app_version=${platform?.appVersion ?? 'unknown'}',
@@ -235,8 +281,8 @@ class Vrn76Receiver {
       'audio_stage=${current.phase.name}',
       if (current.audioCode != null) 'audio_code=${current.audioCode}',
       if (_audioConnectedMs != null) 'audio_connected_ms=$_audioConnectedMs',
-      if (lastAudioAt case final at?)
-        'last_sbc_age_ms=${now.difference(at).inMilliseconds}',
+      if (lastAudioAt case final at?) 'last_sbc_age_ms=${age(at)}',
+      'last_sbc_utc=${utc(lastAudioAt)}',
       'valid_sbc_frames=${current.frames}',
       'rejected_sbc_frames=${current.rejected}',
       'decoded_audio_ms=${current.audioMs}',
@@ -246,6 +292,15 @@ class Vrn76Receiver {
       'asr_frames=$asrFrames',
       'asr_partial_results=$asrPartialResults',
       'asr_final_results=$asrFinalResults',
+      'recording_started_utc=${utc(health.startedAt)}',
+      'recording_ended_utc=${utc(health.endedAt)}',
+      'written_pcm_ms=${health.recordedMs}',
+      'first_written_pcm_utc=${utc(health.firstPcmAt)}',
+      'last_written_pcm_utc=${utc(health.lastPcmAt)}',
+      'first_asr_input_utc=${utc(health.firstAsrAt)}',
+      'last_asr_input_utc=${utc(health.lastAsrAt)}',
+      'first_subtitle_utc=${utc(health.firstSubtitleAt)}',
+      'last_subtitle_utc=${utc(health.lastSubtitleAt)}',
       'control_stage=${current.controlStage.name}',
       if (current.controlCode != null) 'control_code=${current.controlCode}',
       if (_controlConnectedMs != null)
@@ -260,11 +315,16 @@ class Vrn76Receiver {
       'control_timeouts=${timeouts.values.fold<int>(0, (total, count) => total + count)}',
       for (final entry in timeouts.entries)
         '${entry.key}_timeouts=${entry.value}',
-      for (final reading in Vrn76Reading.values)
+      for (final reading in Vrn76Reading.values) ...[
         '${reading.name}_last_valid_age_ms=${age(readings[reading])}',
+        '${reading.name}_last_valid_utc=${utc(readings[reading])}',
+        '${reading.name}_freshness=${readingFreshness(reading).name}',
+      ],
       'tuning=${current.tuning?.selected != null || current.tuning?.receiving != null ? 'available' : 'unknown'}',
       'battery=${current.battery != null ? 'available' : 'unknown'}',
       'rf_signal=${current.signal != null ? 'available' : 'unknown'}',
+      for (final entry in health.events)
+        'event=${utc(entry.at)} ${entry.event.name}${entry.code == null ? '' : ' ${entry.code}'}',
     ].join('\n');
   }
 
@@ -285,7 +345,12 @@ class Vrn76Receiver {
   }
 
   Future<bool> connect(int device) async {
-    if (!supported || _disposed) return false;
+    if (!supported || _disposed || health.recording) return false;
+    health.add(
+      _device == device
+          ? Vrn76HealthEvent.reconnecting
+          : Vrn76HealthEvent.connecting,
+    );
     _subscription ??=
         (_events ??
                 const EventChannel(
@@ -294,13 +359,16 @@ class Vrn76Receiver {
             .listen(
               _receive,
               onError: (Object _) {
-                _control?.close();
-                _controlStage = Vrn76ControlStage.failed;
-                _controlCode = 'platform_error';
+                _controlFailed('platform_error');
                 _closeAudio('platform_error');
               },
             );
     final session = ++_session;
+    if (_device == device) {
+      _lastReads.addAll(_control?.validAt ?? const {});
+    } else {
+      _lastReads.clear();
+    }
     _device = device;
     _selected = true;
     _phase = Vrn76Phase.connecting;
@@ -313,8 +381,6 @@ class Vrn76Receiver {
     _audioConnectedMs = null;
     _controlConnectedMs = null;
     lastAudioAt = null;
-    _retriedControl = false;
-    _controlRetry?.cancel();
     _linkTime
       ..reset()
       ..start();
@@ -346,16 +412,21 @@ class Vrn76Receiver {
   }
 
   void _connectFailed(String code) {
-    _controlStage = Vrn76ControlStage.failed;
-    _controlCode = code;
+    _controlFailed(code);
     _closeAudio(code);
   }
 
   Future<void> retryControl() async {
-    if (_disposed || !canReconnect || !_selected) return;
-    _controlRetry?.cancel();
+    if (_disposed ||
+        !canReconnect ||
+        !_selected ||
+        _controlStage == Vrn76ControlStage.connecting) {
+      return;
+    }
+    health.add(Vrn76HealthEvent.controlRetry);
     final attempt = ++_controlAttempt;
     final session = _session;
+    _lastReads.addAll(_control?.validAt ?? const {});
     _control?.close();
     _control = null;
     _controlCode = null;
@@ -380,7 +451,7 @@ class Vrn76Receiver {
 
   Future<void> disconnect({bool phone = false}) async {
     ++_session;
-    _controlRetry?.cancel();
+    _lastReads.addAll(_control?.validAt ?? const {});
     _control?.close();
     _control = null;
     _controlCode = null;
@@ -389,6 +460,7 @@ class Vrn76Receiver {
     allowRealtime = false;
     _selected = !phone;
     _closeAudio(null);
+    _publish();
     await _methods.invokeMethod<void>('disconnect');
   }
 
@@ -406,21 +478,21 @@ class Vrn76Receiver {
     _publish();
   }
 
-  void beginRecording() {
+  void beginRecording(DateTime startedAt) {
     _interrupted = false;
-    asrFrames = 0;
-    asrPartialResults = 0;
-    asrFinalResults = 0;
+    recordingGeneration++;
+    health.begin(startedAt);
     _publish();
   }
 
-  void countAsrFrame() => asrFrames++;
+  void countAsrFrame() => health.sentAsrFrame();
 
-  void countAsrResult({required bool isFinal}) {
-    if (isFinal) {
-      asrFinalResults++;
-    } else {
-      asrPartialResults++;
+  void countAsrResult({required bool isFinal}) =>
+      health.receivedSubtitle(isFinal: isFinal);
+
+  void noteRecognitionUnavailable() {
+    if (health.startedAt != null) {
+      health.add(Vrn76HealthEvent.recognitionUnavailable);
     }
   }
 
@@ -436,6 +508,7 @@ class Vrn76Receiver {
           if (_controlStage != Vrn76ControlStage.connecting) return;
           _controlConnectedMs = _linkTime.elapsedMilliseconds;
           _controlStage = Vrn76ControlStage.identifying;
+          health.add(Vrn76HealthEvent.controlConnected);
           _startControl();
         case 'closed':
           if (_controlStage != Vrn76ControlStage.failed) {
@@ -453,6 +526,7 @@ class Vrn76Receiver {
         if (_phase != Vrn76Phase.connecting) return;
         _audioConnectedMs = _linkTime.elapsedMilliseconds;
         _phase = Vrn76Phase.waiting;
+        health.add(Vrn76HealthEvent.audioConnected);
         _completeConnection(true);
         _publish();
       case 'closed':
@@ -479,6 +553,12 @@ class Vrn76Receiver {
       changed: () {
         if (current()) _publish();
       },
+      routeChanged: () {
+        if (current()) health.add(Vrn76HealthEvent.routeChanged);
+      },
+      lateReply: () {
+        if (current()) health.add(Vrn76HealthEvent.lateReply);
+      },
       failure: (code) {
         if (!current()) return;
         _controlFailed(code);
@@ -496,20 +576,13 @@ class Vrn76Receiver {
   }
 
   void _controlFailed(String code) {
+    if (_controlStage == Vrn76ControlStage.failed && _controlCode == code) {
+      return;
+    }
     _control?.close();
     _controlCode = code;
     _controlStage = Vrn76ControlStage.failed;
-    if (!_retriedControl &&
-        const {
-          'sdp_failed',
-          'sdp_timeout',
-          'control_handshake_timeout',
-        }.contains(code)) {
-      _retriedControl = true;
-      _controlRetry = Timer(const Duration(milliseconds: 750), () {
-        unawaited(retryControl());
-      });
-    }
+    health.add(Vrn76HealthEvent.controlClosed, code: code);
     _publish();
   }
 
@@ -534,7 +607,7 @@ class Vrn76Receiver {
       if (rejected != _audio.rejected) _publish();
       return;
     }
-    lastAudioAt = DateTime.now();
+    lastAudioAt = _clock();
     final wasReceiving = _phase == Vrn76Phase.receiving;
     _phase = Vrn76Phase.receiving;
     _silence?.cancel();
@@ -570,6 +643,7 @@ class Vrn76Receiver {
   }
 
   void _closeAudio(String? code) {
+    if (_phase == Vrn76Phase.closed) return;
     final hadLink = connected;
     _phase = Vrn76Phase.closed;
     _audioCode = code;
@@ -578,6 +652,7 @@ class Vrn76Receiver {
     allowRealtime = false;
     _silence?.cancel();
     _completeConnection(false);
+    health.add(Vrn76HealthEvent.audioClosed, code: code);
     if (hadLink && _pcm.hasListener) {
       _interrupted = true;
       _interruptions.add(null);
@@ -607,7 +682,6 @@ class Vrn76Receiver {
 
   void dispose() {
     _disposed = true;
-    _controlRetry?.cancel();
     _directionDeadline?.cancel();
     _silence?.cancel();
     _control?.close();

@@ -557,6 +557,93 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vrn76DiagnosticTitle => '蓝牙连接诊断';
 
   @override
+  String get vrn76DiagPreview => '预览脱敏摘要';
+
+  @override
+  String get vrn76DiagRecording => '本场录音';
+
+  @override
+  String get vrn76DiagStarted => '开始录音';
+
+  @override
+  String get vrn76DiagEnded => '结束录音';
+
+  @override
+  String get vrn76DiagWritten => '写入本地的音频时长';
+
+  @override
+  String get vrn76DiagLastWritten => '最近写入音频';
+
+  @override
+  String vrn76DiagAudioSeconds(String seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get vrn76DiagNoRecording => '本次打开应用后尚无电台录音。';
+
+  @override
+  String get vrn76DiagTimeline => '最近事件';
+
+  @override
+  String get vrn76DiagNoEvents => '尚无连接或录音事件。';
+
+  @override
+  String get vrn76DiagFresh => '有效';
+
+  @override
+  String get vrn76DiagStale => '已过期';
+
+  @override
+  String get vrn76DiagUnavailable => '当前不可用';
+
+  @override
+  String get vrn76DiagReconnectHelp => '音频连接已断开。可去日志查看保留的录音，再返回蓝牙面板手动重连。';
+
+  @override
+  String get vrn76DiagControlBusy =>
+      '读数通道打开失败。确认手台已开机；如果 HT 正在使用这条连接，可先在 HT 中断开，再重试读取。';
+
+  @override
+  String get vrn76DiagAsrRecovery => '实时转写不可用。可从日志复听已保留的录音，或手动转写。';
+
+  @override
+  String get vrn76DiagReconnecting => '手动重连';
+
+  @override
+  String get vrn76DiagAudioConnected => '音频通道已连接';
+
+  @override
+  String get vrn76DiagAudioClosed => '音频通道已关闭';
+
+  @override
+  String get vrn76DiagControlConnected => '读数通道已连接';
+
+  @override
+  String get vrn76DiagControlClosed => '读数通道已关闭';
+
+  @override
+  String get vrn76DiagRouteChanged => '调谐或信道发生变化';
+
+  @override
+  String get vrn76DiagLateReply => '丢弃迟到的读数回包';
+
+  @override
+  String get vrn76DiagInterrupted => '录音中断';
+
+  @override
+  String get vrn76DiagSegmentCut => '切到下一段';
+
+  @override
+  String get vrn76DiagPreserved => 'WAV 已保全';
+
+  @override
+  String get vrn76DiagBackground => '应用进入后台';
+
+  @override
+  String get vrn76DiagForeground => '应用返回前台';
+
+  @override
   String get vrn76DiagRefresh => '刷新检查';
 
   @override

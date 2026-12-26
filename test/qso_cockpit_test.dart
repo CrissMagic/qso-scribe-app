@@ -209,6 +209,10 @@ void main() {
       await tester.tap(diagnostics);
       await tester.pumpAndSettle();
       expect(find.text(l.vrn76DiagChooseDevice), findsOneWidget);
+      await tester.tap(find.text(l.vrn76DiagPreview));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsOneWidget);
+      expect(clipboard, isNull);
       await tester.tap(find.text(l.vrn76Diagnostic));
       await tester.pumpAndSettle();
       expect(clipboard, contains('app_build=20'));

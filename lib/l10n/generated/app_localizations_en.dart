@@ -608,6 +608,95 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vrn76DiagnosticTitle => 'Bluetooth connection diagnostics';
 
   @override
+  String get vrn76DiagPreview => 'Preview redacted summary';
+
+  @override
+  String get vrn76DiagRecording => 'N76 recording';
+
+  @override
+  String get vrn76DiagStarted => 'Recording started';
+
+  @override
+  String get vrn76DiagEnded => 'Recording ended';
+
+  @override
+  String get vrn76DiagWritten => 'Audio written locally';
+
+  @override
+  String get vrn76DiagLastWritten => 'Last audio written';
+
+  @override
+  String vrn76DiagAudioSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get vrn76DiagNoRecording => 'No radio recording since the app opened.';
+
+  @override
+  String get vrn76DiagTimeline => 'Recent events';
+
+  @override
+  String get vrn76DiagNoEvents => 'No connection or recording events yet.';
+
+  @override
+  String get vrn76DiagFresh => 'Current';
+
+  @override
+  String get vrn76DiagStale => 'Expired';
+
+  @override
+  String get vrn76DiagUnavailable => 'Currently unavailable';
+
+  @override
+  String get vrn76DiagReconnectHelp =>
+      'The audio link is closed. Check Logs for any retained recording, then reconnect from the Bluetooth panel.';
+
+  @override
+  String get vrn76DiagControlBusy =>
+      'The readings link could not open. Check that the radio is on. If HT is using the link, disconnect it in HT before retrying readings.';
+
+  @override
+  String get vrn76DiagAsrRecovery =>
+      'Live transcription is unavailable. Play back or transcribe the retained recording from Logs.';
+
+  @override
+  String get vrn76DiagReconnecting => 'Manual reconnect';
+
+  @override
+  String get vrn76DiagAudioConnected => 'Audio link connected';
+
+  @override
+  String get vrn76DiagAudioClosed => 'Audio link closed';
+
+  @override
+  String get vrn76DiagControlConnected => 'Readings link connected';
+
+  @override
+  String get vrn76DiagControlClosed => 'Readings link closed';
+
+  @override
+  String get vrn76DiagRouteChanged => 'Tuning or channel changed';
+
+  @override
+  String get vrn76DiagLateReply => 'Late reading reply discarded';
+
+  @override
+  String get vrn76DiagInterrupted => 'Recording interrupted';
+
+  @override
+  String get vrn76DiagSegmentCut => 'New recording segment';
+
+  @override
+  String get vrn76DiagPreserved => 'WAV preserved';
+
+  @override
+  String get vrn76DiagBackground => 'App moved to background';
+
+  @override
+  String get vrn76DiagForeground => 'App returned to foreground';
+
+  @override
   String get vrn76DiagRefresh => 'Refresh checks';
 
   @override

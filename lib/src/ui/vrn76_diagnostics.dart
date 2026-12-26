@@ -63,7 +63,9 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
     final l = context.l10n;
     final style = Theme.of(context).textTheme;
     final receiver = ref.watch(vrn76ReceiverProvider);
-    final status = ref.watch(vrn76StatusProvider).value ?? receiver.status;
+    ref.watch(vrn76StatusProvider);
+    final status = receiver.status;
+    final health = receiver.health;
     final configured = ref.watch(streamingConfiguredProvider).asData?.value;
     final session = ref.watch(recordingSessionProvider);
     final recognition = ref.watch(stationCaptureProvider) != null
@@ -72,7 +74,7 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
     final platform = _platform;
     final times = receiver.readingTimes;
     final timeouts = receiver.readTimeouts;
-    final now = DateTime.now();
+    final now = receiver.now;
     final unknown = l.vrn76DiagUnknown;
     final audio = switch (status.phase) {
       Vrn76Phase.idle => l.vrn76DiagNotConnected,
@@ -100,12 +102,16 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
       _ when platform?.pairedCount == 0 => l.vrn76NoDevices,
       _ when platform?.selectedPaired == false => l.vrn76Unpaired,
       _ when _checkFailed => l.vrn76DiagCheckFailed,
+      _ when !status.selected => l.vrn76DiagChooseDevice,
+      _ when status.phase == Vrn76Phase.closed => switch (status.audioCode) {
+        'sdp_failed' || 'sdp_timeout' || 'permission_denied' => audio,
+        _ => l.vrn76DiagReconnectHelp,
+      },
       _
-          when !status.selected ||
-              status.controlStage == Vrn76ControlStage.idle =>
-        l.vrn76DiagChooseDevice,
+          when status.controlCode == 'sdp_failed' ||
+              status.controlCode == 'sdp_timeout' =>
+        l.vrn76DiagControlBusy,
       _ when _vrn76CanRetryReadings(status) => l.vrn76DiagRetryHelp,
-      _ when status.controlStage != Vrn76ControlStage.ready => control,
       _ => audio,
     };
     String state(bool? value, String yes, String no) => switch (value) {
@@ -113,9 +119,13 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
       false => no,
       null => unknown,
     };
+    final locale = Localizations.localeOf(context).toString();
+    final dateFormat = DateFormat.yMd(locale).add_Hms();
+    String at(DateTime? value) =>
+        value == null ? unknown : dateFormat.format(value.toLocal());
     String recent(DateTime? time) => time == null
         ? l.vrn76DiagNoReply
-        : l.vrn76DiagAge(now.difference(time).inSeconds.clamp(0, 9999999));
+        : '${at(time)} · ${l.vrn76DiagAge(now.difference(time).inSeconds.clamp(0, 9999999))}';
     Widget heading(String label) => Padding(
       padding: const EdgeInsets.only(top: AppLayout.groupGap),
       child: Text(label, style: style.appSectionTitle),
@@ -142,7 +152,13 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
       return item(
         label,
         [
-          recent(times[reading]),
+          switch (receiver.readingFreshness(reading)) {
+            Vrn76Freshness.fresh => l.vrn76DiagFresh,
+            Vrn76Freshness.stale => l.vrn76DiagStale,
+            Vrn76Freshness.unavailable => l.vrn76DiagUnavailable,
+            Vrn76Freshness.missing => l.vrn76DiagNoReply,
+          },
+          if (times[reading] case final time?) recent(time),
           if (expired > 0) l.vrn76DiagTimeouts(expired),
         ].join(' · '),
       );
@@ -176,25 +192,61 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
                     child: Text(l.vrn76RetryControl),
                   ),
                 OutlinedButton(
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      ClipboardData(
-                        text: receiver.connectionDiagnostics(
-                          _platform,
-                          realtimeConfigured: configured,
-                          activeMode: session.isRecording
-                              ? recognition == LiveRecognitionStatus.unavailable
-                                    ? TranscriptionMode.localAfterQso.name
-                                    : session.mode.name
-                              : null,
-                        ),
-                      ),
-                    );
-                    if (context.mounted) showTopNotice(context, l.vrn76Copied);
-                  },
-                  child: Text(l.vrn76Diagnostic),
+                  onPressed: () => _preview(
+                    receiver.connectionDiagnostics(
+                      _platform,
+                      realtimeConfigured: configured,
+                      activeMode: session.isRecording
+                          ? recognition == LiveRecognitionStatus.unavailable
+                                ? TranscriptionMode.localAfterQso.name
+                                : session.mode.name
+                          : null,
+                    ),
+                  ),
+                  child: Text(l.vrn76DiagPreview),
                 ),
               ],
+            ),
+            heading(l.vrn76DiagRecording),
+            if (health.startedAt case final time?) ...[
+              item(l.vrn76DiagStarted, at(time)),
+              if (health.endedAt != null)
+                item(l.vrn76DiagEnded, at(health.endedAt)),
+              item(
+                l.vrn76DiagWritten,
+                l.vrn76DiagAudioSeconds(
+                  (health.recordedMs / 1000).toStringAsFixed(2),
+                ),
+              ),
+              item(l.vrn76DiagLastWritten, recent(health.lastPcmAt)),
+            ] else
+              Text(l.vrn76DiagNoRecording),
+            heading(l.vrn76DiagAudio),
+            item(l.vrn76DiagAudioLink, audio),
+            item(l.vrn76DiagFrames, '${status.frames} / ${status.rejected}'),
+            item(l.vrn76DiagLastAudio, recent(receiver.lastAudioAt)),
+            heading(l.vrn76DiagAsr),
+            item(
+              l.vrn76DiagAsrConfigured,
+              state(configured, l.vrn76DiagOn, l.vrn76DiagOff),
+            ),
+            item(
+              l.vrn76DiagAsrAuthorized,
+              state(
+                status.allowRealtime,
+                l.vrn76DiagAllowed,
+                l.vrn76DiagDenied,
+              ),
+            ),
+            if (recognition == LiveRecognitionStatus.unavailable)
+              Text(l.vrn76DiagAsrRecovery),
+            item(
+              l.vrn76DiagAsrFrames,
+              '${receiver.asrFrames} · ${recent(health.lastAsrAt)}',
+            ),
+            item(
+              l.vrn76DiagAsrResults,
+              '${receiver.asrPartialResults} / ${receiver.asrFinalResults} · ${recent(health.lastSubtitleAt)}',
             ),
             heading(l.vrn76DiagSystem),
             item(
@@ -252,31 +304,68 @@ class _Vrn76DiagnosticsState extends ConsumerState<_Vrn76Diagnostics> {
               'batteryLevel',
             ]),
             reading(l.vrn76Signal, Vrn76Reading.signal, []),
-            heading(l.vrn76DiagAudio),
-            item(l.vrn76DiagAudioLink, audio),
-            item(l.vrn76DiagFrames, '${status.frames} / ${status.rejected}'),
-            item(l.vrn76DiagLastAudio, recent(receiver.lastAudioAt)),
-            heading(l.vrn76DiagAsr),
-            item(
-              l.vrn76DiagAsrConfigured,
-              state(configured, l.vrn76DiagOn, l.vrn76DiagOff),
-            ),
-            item(
-              l.vrn76DiagAsrAuthorized,
-              state(
-                status.allowRealtime,
-                l.vrn76DiagAllowed,
-                l.vrn76DiagDenied,
-              ),
-            ),
-            item(l.vrn76DiagAsrFrames, '${receiver.asrFrames}'),
-            item(
-              l.vrn76DiagAsrResults,
-              '${receiver.asrPartialResults} / ${receiver.asrFinalResults}',
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              title: Text(l.vrn76DiagTimeline, style: style.appSectionTitle),
+              children: [
+                if (health.events.isEmpty)
+                  Text(l.vrn76DiagNoEvents)
+                else
+                  for (final entry in health.events.reversed)
+                    item(_eventLabel(l, entry), at(entry.at)),
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _preview(String summary) async {
+    final l = context.l10n;
+    final copied = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.vrn76DiagPreview),
+        scrollable: true,
+        content: SelectableText(summary),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.vrn76Diagnostic),
+          ),
+        ],
+      ),
+    );
+    if (copied != true || !mounted) return;
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (mounted) showTopNotice(context, l.vrn76Copied);
+  }
+
+  String _eventLabel(AppLocalizations l, Vrn76HealthEntry entry) {
+    return switch (entry.event) {
+      Vrn76HealthEvent.connecting => l.vrn76Connecting,
+      Vrn76HealthEvent.reconnecting => l.vrn76DiagReconnecting,
+      Vrn76HealthEvent.audioConnected => l.vrn76DiagAudioConnected,
+      Vrn76HealthEvent.audioClosed => l.vrn76DiagAudioClosed,
+      Vrn76HealthEvent.controlConnected => l.vrn76DiagControlConnected,
+      Vrn76HealthEvent.controlClosed => l.vrn76DiagControlClosed,
+      Vrn76HealthEvent.controlRetry => l.vrn76RetryControl,
+      Vrn76HealthEvent.routeChanged => l.vrn76DiagRouteChanged,
+      Vrn76HealthEvent.lateReply => l.vrn76DiagLateReply,
+      Vrn76HealthEvent.recordingStarted => l.vrn76DiagStarted,
+      Vrn76HealthEvent.recordingInterrupted => l.vrn76DiagInterrupted,
+      Vrn76HealthEvent.segmentCut => l.vrn76DiagSegmentCut,
+      Vrn76HealthEvent.wavPreserved => l.vrn76DiagPreserved,
+      Vrn76HealthEvent.recordingEnded => l.vrn76DiagEnded,
+      Vrn76HealthEvent.background => l.vrn76DiagBackground,
+      Vrn76HealthEvent.foreground => l.vrn76DiagForeground,
+      Vrn76HealthEvent.recognitionUnavailable => l.vrn76DiagAsrRecovery,
+    };
   }
 }
