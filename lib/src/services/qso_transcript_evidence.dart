@@ -433,6 +433,13 @@ class QsoTranscriptEvidence {
   List<QsoCallEvidence> get calls => List.unmodifiable(_calls);
   List<QsoEvidence> candidates(QsoFieldKey key) => _items[key] ?? const [];
 
+  Iterable<QsoEvidence> get explicitCallsigns =>
+      candidates(QsoFieldKey.callsign).where(
+        (item) =>
+            item.explicit &&
+            !_supersededCalls.any((old) => callsignsMatch(old, item.value)),
+      );
+
   void _observe(
     String value,
     QsoCallRole role,
@@ -451,12 +458,9 @@ class QsoTranscriptEvidence {
 
   QsoField<String> field(QsoFieldKey key) {
     final calls = candidates(QsoFieldKey.callsign);
-    final explicit = calls.where(
-      (item) =>
-          item.explicit &&
-          !_supersededCalls.any((old) => callsignsMatch(old, item.value)),
+    final stations = _distinctCalls(
+      explicitCallsigns.map((item) => item.value),
     );
-    final stations = _distinctCalls(explicit.map((item) => item.value));
     final available = candidates(key);
     final values = available.map((item) => item.value).toSet();
     final unresolvedStation =

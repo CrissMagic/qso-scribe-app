@@ -38,6 +38,7 @@
 | QSO 保存与回读 | `flutter test --no-pub test/qso_repository_test.dart` |
 | SQLite 迁移 | `flutter test --no-pub test/app_database_migration_test.dart` |
 | 复核界面 | `flutter test --no-pub test/qso_review_screen_test.dart` |
+| 重复呼号及已确认历史 | `flutter test --no-pub test/qso_callsign_review_test.dart` |
 | HAM 呼号、收发报告与实时字幕 | `flutter test --no-pub test/ham_transcript_test.dart` |
 
 ## 开发约定（oil-dev）

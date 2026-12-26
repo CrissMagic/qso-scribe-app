@@ -2276,6 +2276,54 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load local callsign history.'**
   String get callsignHistoryFailed;
 
+  /// No description provided for @callsignReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review callsign evidence'**
+  String get callsignReviewTitle;
+
+  /// No description provided for @callsignReviewHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the original excerpts, then pick a callsign or go back to edit it.'**
+  String get callsignReviewHelp;
+
+  /// No description provided for @callsignReviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No excerpt identifies the other station in this contact. Check the transcript or edit the callsign yourself.'**
+  String get callsignReviewEmpty;
+
+  /// No description provided for @callsignReviewSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'The transcript indicates a change of station. Review the recording segments before picking a callsign.'**
+  String get callsignReviewSplit;
+
+  /// No description provided for @callsignReviewUntimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Current contact · Untimed excerpt'**
+  String get callsignReviewUntimed;
+
+  /// No description provided for @callsignReviewCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Current contact · 1 excerpt} other{Current contact · {count} separate excerpts}}'**
+  String callsignReviewCurrent(int count);
+
+  /// No description provided for @callsignReviewLocalHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Local confirmed history · Last contact {time}'**
+  String callsignReviewLocalHistory(String time);
+
+  /// No description provided for @callsignReviewUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {callsign} in draft'**
+  String callsignReviewUse(String callsign);
+
   /// No description provided for @firstRunTitle.
   ///
   /// In en, this message translates to:
