@@ -40,6 +40,7 @@ class QsoRepository {
   QsoRepository(this._database);
 
   final AppDatabase _database;
+  static const _confirmedHistory = "status IN ('confirmed', 'exported')";
 
   Future<List<QsoDraft>> listQsos([QsoQuery query = const QsoQuery()]) async {
     final db = await _database.instance;
@@ -214,13 +215,44 @@ class QsoRepository {
       where: [
         'UPPER(TRIM(callsign)) = ?',
         if (excludeId != null) 'id != ?',
-        "status IN ('confirmed', 'exported')",
+        _confirmedHistory,
         'qso_datetime IS NOT NULL',
       ].join(' AND '),
       whereArgs: [callsign.trim().toUpperCase(), ?excludeId],
       orderBy: 'qso_datetime DESC, id',
     );
     return rows.map(decodeQsoRow).toList();
+  }
+
+  Future<DateTime?> latestCallsignContact(
+    String callsign, {
+    required DateTime before,
+    String? excludeId,
+    String? excludeAudioPath,
+  }) async {
+    final db = await _database.instance;
+    final rows = await db.query(
+      'qso_logs',
+      columns: ['qso_datetime'],
+      where: [
+        'UPPER(TRIM(callsign)) = ?',
+        _confirmedHistory,
+        'julianday(qso_datetime) < julianday(?)',
+        if (excludeId != null) 'id != ?',
+        if (excludeAudioPath != null) '(audio_path IS NULL OR audio_path != ?)',
+      ].join(' AND '),
+      whereArgs: [
+        callsign.trim().toUpperCase(),
+        before.toUtc().toIso8601String(),
+        ?excludeId,
+        ?excludeAudioPath,
+      ],
+      orderBy: 'julianday(qso_datetime) DESC, id',
+      limit: 1,
+    );
+    return DateTime.tryParse(
+      rows.firstOrNull?['qso_datetime'] as String? ?? '',
+    );
   }
 
   Future<List<QsoDraft>> recordingParts(QsoDraft draft) async {

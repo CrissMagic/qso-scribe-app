@@ -1173,6 +1173,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callsignHistoryFailed => '无法读取本地呼号档案。';
 
   @override
+  String get callsignReviewTitle => '核对呼号证据';
+
+  @override
+  String get callsignReviewHelp => '回听原句后选择呼号，也可以返回手动修改。';
+
+  @override
+  String get callsignReviewEmpty => '本次转写没有可归属于对方的呼号片段，可查看原始转写或手动填写。';
+
+  @override
+  String get callsignReviewSplit => '转写中有换台迹象，请先复核录音分段，再选择呼号。';
+
+  @override
+  String get callsignReviewUntimed => '本次通联 · 无时间标记的原句';
+
+  @override
+  String callsignReviewCurrent(int count) {
+    return '本次通联 · $count 段独立原句';
+  }
+
+  @override
+  String callsignReviewLocalHistory(String time) {
+    return '本地已确认历史 · 上次通联 $time';
+  }
+
+  @override
+  String callsignReviewUse(String callsign) {
+    return '将 $callsign 填入草稿';
+  }
+
+  @override
   String get firstRunTitle => '初始设置';
 
   @override

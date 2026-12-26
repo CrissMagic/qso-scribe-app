@@ -526,6 +526,29 @@
   "callsignHistoryBands": "Past bands: {bands}",
   "callsignHistoryEmpty": "No past confirmed contacts for this callsign.",
   "callsignHistoryFailed": "Couldn't load local callsign history.",
+  "callsignReviewTitle": "Review callsign evidence",
+  "callsignReviewHelp": "Play the original excerpts, then pick a callsign or go back to edit it.",
+  "callsignReviewEmpty": "No excerpt identifies the other station in this contact. Check the transcript or edit the callsign yourself.",
+  "callsignReviewSplit": "The transcript indicates a change of station. Review the recording segments before picking a callsign.",
+  "callsignReviewUntimed": "Current contact · Untimed excerpt",
+  "callsignReviewCurrent": "{count, plural, one{Current contact · 1 excerpt} other{Current contact · {count} separate excerpts}}",
+  "@callsignReviewCurrent": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "callsignReviewLocalHistory": "Local confirmed history · Last contact {time}",
+  "@callsignReviewLocalHistory": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "callsignReviewUse": "Use {callsign} in draft",
+  "@callsignReviewUse": {
+    "placeholders": {
+      "callsign": {"type": "String"}
+    }
+  },
   "@adifNewCount": {
     "placeholders": {
       "count": {

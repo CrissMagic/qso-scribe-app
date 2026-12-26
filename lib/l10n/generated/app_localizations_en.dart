@@ -1277,6 +1277,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callsignHistoryFailed => 'Couldn\'t load local callsign history.';
 
   @override
+  String get callsignReviewTitle => 'Review callsign evidence';
+
+  @override
+  String get callsignReviewHelp =>
+      'Play the original excerpts, then pick a callsign or go back to edit it.';
+
+  @override
+  String get callsignReviewEmpty =>
+      'No excerpt identifies the other station in this contact. Check the transcript or edit the callsign yourself.';
+
+  @override
+  String get callsignReviewSplit =>
+      'The transcript indicates a change of station. Review the recording segments before picking a callsign.';
+
+  @override
+  String get callsignReviewUntimed => 'Current contact · Untimed excerpt';
+
+  @override
+  String callsignReviewCurrent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Current contact · $count separate excerpts',
+      one: 'Current contact · 1 excerpt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String callsignReviewLocalHistory(String time) {
+    return 'Local confirmed history · Last contact $time';
+  }
+
+  @override
+  String callsignReviewUse(String callsign) {
+    return 'Use $callsign in draft';
+  }
+
+  @override
   String get firstRunTitle => 'Initial Setup';
 
   @override

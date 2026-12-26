@@ -37,6 +37,7 @@ import '../domain/qso_qsl.dart';
 import '../domain/qrz_upload.dart';
 import '../services/cloud_meter.dart';
 import '../services/cloud_network.dart';
+import '../services/qso_callsign_review.dart';
 import '../services/qso_quick_recap.dart';
 import '../services/qso_segment_review.dart';
 import '../services/qso_transcript_evidence.dart';
@@ -64,6 +65,7 @@ part 'app_dialog.dart';
 part 'import_screen.dart';
 part 'adif_import_screen.dart';
 part 'callsign_history_screen.dart';
+part 'qso_callsign_review_screen.dart';
 part 'cloud_usage_screen.dart';
 part 'local_backup_screen.dart';
 part 'local_speech_settings_screen.dart';
@@ -4456,6 +4458,15 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
                 onReviewed: () => _markFieldReviewed(QsoFieldKey.callsign),
                 onChanged: (_) => _markFieldEdited(QsoFieldKey.callsign),
               ),
+              if (_canPickCallsign)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => _reviewCallsignEvidence(contest?.callsign),
+                    icon: const Icon(Icons.hearing),
+                    label: Text(l10n.callsignReviewTitle),
+                  ),
+                ),
               if (exchange != null) ...[
                 _ContestDuplicates(current),
                 _contestExchangeFields(),
@@ -5181,6 +5192,61 @@ class _QsoReviewScreenState extends ConsumerState<QsoReviewScreen> {
       recordInSession: widget.recordInSession,
     );
     if (mounted && saved != null) Navigator.of(context).pop(saved);
+  }
+
+  bool get _canPickCallsign =>
+      !widget.practice &&
+      !_baseDraft.manualEntry &&
+      !_baseDraft.isFmo &&
+      status != LogStatus.confirmed &&
+      status != LogStatus.exported &&
+      !const {
+        RecordingStatus.capturing,
+        RecordingStatus.finishingRealtime,
+        RecordingStatus.queued,
+        RecordingStatus.processingCloud,
+      }.contains(_baseDraft.recordingStatus) &&
+      !_baseDraft.callsign.userEdited &&
+      !_baseDraft.callsign.reviewed &&
+      !_editedFields.contains(QsoFieldKey.callsign) &&
+      !_reviewedFields.contains(QsoFieldKey.callsign) &&
+      ((_rawTranscript?.trim().isNotEmpty ?? false) ||
+          _transcriptSegments.any((turn) => turn.isFinal && turn.hasText));
+
+  Future<void> _reviewCallsignEvidence(String? contestCallsign) async {
+    if (_isAudioPlaying) await _stopAudioPlayback();
+    if (!mounted || !_canPickCallsign) return;
+    final draft = _buildDraft();
+    final originalTurns = _transcriptSegments;
+    final originalText = _rawTranscript;
+    final selection = await Navigator.of(context).push<CallsignReviewCandidate>(
+      MaterialPageRoute(
+        builder: (_) => _QsoCallsignReviewScreen(
+          draft: draft,
+          contestCallsign: contestCallsign,
+        ),
+      ),
+    );
+    if (!mounted ||
+        selection == null ||
+        !_canPickCallsign ||
+        !identical(originalTurns, _transcriptSegments) ||
+        originalText != _rawTranscript) {
+      return;
+    }
+    setState(() {
+      _baseDraft = _baseDraft.copyWith(
+        callsign: _baseDraft.callsign.copyWith(
+          sourceText: selection.sources
+              .map((source) => source.excerpt)
+              .toSet()
+              .join('\n'),
+        ),
+      );
+      _callsignController.text = selection.callsign;
+      _editedFields.add(QsoFieldKey.callsign);
+      _saveError = null;
+    });
   }
 
   Future<void> _reviewRecordingSegments(bool editing) async {
@@ -8189,6 +8255,10 @@ String _formatSpeechTimeline(TranscriptSegment segment) {
   if (startOffset == null || endOffset == null) {
     return _formatSpeechDuration(segment.duration);
   }
+  return _formatSpeechWindow(startOffset, endOffset);
+}
+
+String _formatSpeechWindow(Duration startOffset, Duration endOffset) {
   final startSeconds = (startOffset.inMilliseconds / 1000).toStringAsFixed(1);
   final endSeconds = (endOffset.inMilliseconds / 1000).toStringAsFixed(1);
   return '$startSeconds–${endSeconds}s';

@@ -8,11 +8,137 @@ import 'package:qso_scribe_app/src/data/qso_repository.dart';
 import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/qso_activation.dart';
 import 'package:qso_scribe_app/src/domain/qso_satellite.dart';
+import 'package:qso_scribe_app/src/services/local_audio_playback_service.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
 
 void main() {
+  for (final locale in [const Locale('zh'), const Locale('en')]) {
+    testWidgets('callsign review, playback and draft selection in $locale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 780);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final playback = _ReviewPlayback();
+      final repository = _CapturingQsoRepository();
+      final draft = _unfinishedDraft('review-1', LogStatus.needsReview)
+          .copyWith(
+            callsign: const QsoField(value: '', confidence: 0.5),
+            audioPath: 'fixture.wav',
+            transcriptSegments: const [
+              TranscriptSegment(
+                speaker: TranscriptSpeaker.other,
+                text: 'This is K2BCE',
+                isFinal: true,
+                startOffset: Duration.zero,
+                endOffset: Duration(seconds: 1),
+              ),
+              TranscriptSegment(
+                speaker: TranscriptSpeaker.other,
+                text: 'This is K2BCD',
+                isFinal: true,
+                startOffset: Duration(seconds: 2),
+                endOffset: Duration(seconds: 3),
+              ),
+              TranscriptSegment(
+                speaker: TranscriptSpeaker.other,
+                text: 'This is Kilo Two Bravo Charlie Delta',
+                isFinal: true,
+                startOffset: Duration(seconds: 4),
+                endOffset: Duration(seconds: 5),
+              ),
+            ],
+          );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appSettingsProvider.overrideWith(_TestAppSettingsNotifier.new),
+            stationEquipmentProvider.overrideWith(
+              _EmptyStationEquipmentNotifier.new,
+            ),
+            qsoRepositoryProvider.overrideWithValue(repository),
+            audioPlaybackServiceProvider.overrideWithValue(playback),
+          ],
+          child: MaterialApp(
+            locale: locale,
+            theme: buildAppTheme(
+              Brightness.dark,
+            ).copyWith(splashFactory: InkRipple.splashFactory),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: QsoReviewScreen(draft: draft),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(QsoReviewScreen)),
+      );
+      final evidence = find.text(l10n.callsignReviewTitle);
+      await tester.scrollUntilVisible(
+        evidence,
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(evidence);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.callsignReviewCurrent(2)), findsOneWidget);
+      expect(repository.historyRequests, ['K2BCD', 'K2BCE']);
+      final lastContact = find.textContaining(
+        l10n.callsignReviewLocalHistory('2025').split('2025').first,
+      );
+      await tester.scrollUntilVisible(lastContact, 120);
+      final historyCard = find.ancestor(
+        of: lastContact,
+        matching: find.byType(Card),
+      );
+      expect(
+        find.descendant(of: historyCard, matching: find.text('K2BCE')),
+        findsOneWidget,
+      );
+      expect(repository.saved, isNull);
+
+      final play = find.text('${l10n.playAudio} · 4.0–5.0s');
+      await tester.scrollUntilVisible(play, -120);
+      await tester.tap(play);
+      await tester.pumpAndSettle();
+      expect(playback.window, (
+        'fixture.wav',
+        const Duration(seconds: 4),
+        const Duration(seconds: 5),
+      ));
+
+      final use = find.text(l10n.callsignReviewUse('K2BCD'));
+      await tester.ensureVisible(use);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(repository.saved, isNull);
+      expect(find.widgetWithText(TextFormField, 'K2BCD'), findsOneWidget);
+      expect(evidence, findsNothing);
+      await tester.tap(find.text(l10n.keepPendingReview));
+      await tester.pumpAndSettle();
+      expect(repository.saved?.status, LogStatus.needsReview);
+      expect(repository.saved?.callsign.value, 'K2BCD');
+      expect(repository.saved?.callsign.userEdited, isTrue);
+      expect(
+        repository.saved?.callsign.sourceText,
+        contains('Kilo Two Bravo Charlie Delta'),
+      );
+      expect(repository.saved?.frequency.value, draft.frequency.value);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'satellite review edits RX separately and retries a failed save',
     (tester) async {
@@ -791,6 +917,18 @@ class _CapturingQsoRepository extends QsoRepository {
 
   QsoDraft? saved;
   bool failNextSave = false;
+  final historyRequests = <String>[];
+
+  @override
+  Future<DateTime?> latestCallsignContact(
+    String callsign, {
+    required DateTime before,
+    String? excludeId,
+    String? excludeAudioPath,
+  }) async {
+    historyRequests.add(callsign);
+    return callsign == 'K2BCE' ? DateTime(2025, 1, 10) : null;
+  }
 
   @override
   Future<List<QsoDraft>> interruptedCandidates() async => const [];
@@ -808,6 +946,22 @@ class _CapturingQsoRepository extends QsoRepository {
   @override
   Future<List<QsoDraft>> listQsos([QsoQuery query = const QsoQuery()]) async =>
       [?saved];
+}
+
+class _ReviewPlayback extends LocalAudioPlaybackService {
+  (String, Duration?, Duration?)? window;
+
+  @override
+  Future<void> play(
+    String sourcePath, {
+    Duration? startOffset,
+    Duration? endOffset,
+  }) async {
+    window = (sourcePath, startOffset, endOffset);
+  }
+
+  @override
+  Future<void> stop() async {}
 }
 
 QsoDraft _unfinishedDraft(String id, LogStatus status) => QsoDraft(
