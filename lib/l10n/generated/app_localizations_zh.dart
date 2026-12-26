@@ -3152,6 +3152,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get segmentFieldEvidence => '这条草稿的字段证据';
 
   @override
+  String get segmentUnassignedCall => '归属待确认';
+
+  @override
+  String get segmentUnassignedReport => '方向待确认的 RST';
+
+  @override
   String get segmentSplitHere => '从这里开始下一条通联';
 
   @override

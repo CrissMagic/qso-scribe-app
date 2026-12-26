@@ -6072,6 +6072,18 @@ abstract class AppLocalizations {
   /// **'Field evidence in this draft'**
   String get segmentFieldEvidence;
 
+  /// No description provided for @segmentUnassignedCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Station unverified'**
+  String get segmentUnassignedCall;
+
+  /// No description provided for @segmentUnassignedReport.
+  ///
+  /// In en, this message translates to:
+  /// **'RST direction unverified'**
+  String get segmentUnassignedReport;
+
   /// No description provided for @segmentSplitHere.
   ///
   /// In en, this message translates to:

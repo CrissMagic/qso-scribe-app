@@ -1403,6 +1403,8 @@
   "segmentPartCount": "Drafts for this recording: {count}",
   "segmentUseEvidence": "Use evidence in this draft",
   "segmentFieldEvidence": "Field evidence in this draft",
+  "segmentUnassignedCall": "Station unverified",
+  "segmentUnassignedReport": "RST direction unverified",
   "segmentSplitHere": "Start a new contact here",
   "segmentSuggestedCall": "Suggested next contact: {callsign}",
   "segmentCallTarget": "Call target",

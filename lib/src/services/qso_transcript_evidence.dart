@@ -10,6 +10,7 @@ typedef QsoCallEvidence = ({
   QsoCallRole role,
   String excerpt,
   int turn,
+  int? continuationTurn,
 });
 
 List<TranscriptSegment> transcriptTextTurns(String text, {bool radio = false}) {
@@ -63,12 +64,9 @@ class QsoTranscriptEvidence {
     bool isOwn(String value) => callsignIdentities(value).any(own.contains);
     String? current;
     var closed = false;
-    var skipThrough = -1;
+    var continuedTurn = -1;
     for (final (index, turn) in turns.indexed) {
-      if (index <= skipThrough ||
-          !turn.isFinal ||
-          !turn.hasText ||
-          turn.isRadioTransmitMarker) {
+      if (!turn.isFinal || !turn.hasText || turn.isRadioTransmitMarker) {
         continue;
       }
       final radioTurn = radioAudio || turn.isRadioLane;
@@ -81,6 +79,7 @@ class QsoTranscriptEvidence {
           (speaker == TranscriptSpeaker.self ||
               speaker == TranscriptSpeaker.other);
       var transition = false;
+      var closedInTurn = false;
       String? pendingAddress;
       String? localTarget;
       String? peerInTurn;
@@ -89,8 +88,12 @@ class QsoTranscriptEvidence {
       for (final (clauseIndex, original) in clauses.indexed) {
         final clauseStart = raw.indexOf(original, clauseEnd);
         clauseEnd = clauseStart + original.length;
-        if (clauseIndex == joinedClause) continue;
+        if (clauseIndex == joinedClause ||
+            (index == continuedTurn && clauseIndex == 0)) {
+          continue;
+        }
         var clause = original;
+        int? continuationTurn;
         final third = _interruption.firstMatch(clause);
         final nonContact = _nonContact.firstMatch(clause);
         final correction = _correction.firstMatch(clause);
@@ -142,15 +145,18 @@ class QsoTranscriptEvidence {
             index + 1 < turns.length &&
             _canContinue(turn, turns[index + 1]) &&
             _callFragment.hasMatch(afterCue)) {
-          final continued = '${afterCue.trim()} ${turns[index + 1].text.trim()}'
-              .trim();
+          final nextClause = _clauses(turns[index + 1].text).firstOrNull;
+          final continued = '$afterCue ${nextClause ?? ''}'.trim();
           final joined = readSpokenCallsign(continued);
-          if (joined != null &&
+          if (nextClause != null &&
+              readSpokenCallsign(nextClause) == null &&
+              joined != null &&
+              joined.$2 > afterCue.length &&
               _callTailOrReport(continued.substring(joined.$2))) {
             call = joined;
             afterCue = continued;
-            clause = '$clause\n${turns[index + 1].text.trim()}';
-            skipThrough = index + 1;
+            clause = '$clause\n$nextClause';
+            continuationTurn = continuedTurn = index + 1;
           }
         }
 
@@ -172,16 +178,24 @@ class QsoTranscriptEvidence {
 
         String? peer;
         var conflictingIntroduction = false;
+        final verifiedContinuation =
+            continuationTurn == null ||
+            (!radioTurn &&
+                (turn.speaker == TranscriptSpeaker.self ||
+                    turn.speaker == TranscriptSpeaker.other));
         if (self != null && (beforeSelf.isEmpty || address != null)) {
           final ownAddress = address != null && isOwn(address);
-          final validReply = radioTurn
-              ? turn.speaker == TranscriptSpeaker.channelReceive && ownAddress
-              : ownAddress ||
-                    (address == null &&
-                        (speaker == TranscriptSpeaker.other ||
-                            current != null &&
-                                call != null &&
-                                callsignsMatch(current, call.$1)));
+          final validReply =
+              verifiedContinuation &&
+              (radioTurn
+                  ? turn.speaker == TranscriptSpeaker.channelReceive &&
+                        ownAddress
+                  : ownAddress ||
+                        (address == null &&
+                            (speaker == TranscriptSpeaker.other ||
+                                current != null &&
+                                    call != null &&
+                                    callsignsMatch(current, call.$1))));
           final tail = call == null ? '' : afterCue.substring(call.$2);
           final extra = _self.hasMatch(tail);
           final alternate = _alternative.firstMatch(tail.trimLeft());
@@ -192,6 +206,7 @@ class QsoTranscriptEvidence {
           if (call != null) {
             final reported = call.$1;
             final isLocal =
+                verifiedContinuation &&
                 !radioTurn &&
                 (isOwn(reported) ||
                     speaker == TranscriptSpeaker.self && own.isEmpty);
@@ -202,7 +217,13 @@ class QsoTranscriptEvidence {
                 : radioTurn || address != null
                 ? QsoCallRole.overheard
                 : QsoCallRole.unknown;
-            _observe(reported, role, clause, index);
+            _observe(
+              reported,
+              role,
+              clause,
+              index,
+              continuationTurn: continuationTurn,
+            );
             if (address != null) {
               _observe(address, QsoCallRole.target, clause, index);
             }
@@ -236,7 +257,7 @@ class QsoTranscriptEvidence {
               }
               _radioFields(
                 report,
-                index,
+                continuationTurn ?? index,
                 attributed ? speaker : TranscriptSpeaker.unknown,
                 excerpt: clause,
               );
@@ -248,8 +269,27 @@ class QsoTranscriptEvidence {
             !radioTurn &&
             speaker != TranscriptSpeaker.other &&
             call != null) {
+          if (!verifiedContinuation) {
+            _observe(
+              call.$1,
+              QsoCallRole.unknown,
+              clause,
+              index,
+              continuationTurn: continuationTurn,
+            );
+            if (!isOwn(call.$1)) {
+              _add(QsoFieldKey.callsign, call.$1, clause, index, false);
+            }
+            continue;
+          }
           peer = call.$1;
-          _observe(peer, QsoCallRole.counterparty, clause, index);
+          _observe(
+            peer,
+            QsoCallRole.counterparty,
+            clause,
+            index,
+            continuationTurn: continuationTurn,
+          );
           final tail = afterCue.substring(call.$2).trimLeft();
           final alternate = _alternative.firstMatch(tail);
           final otherCall = alternate == null
@@ -266,7 +306,15 @@ class QsoTranscriptEvidence {
           attributed = false;
         } else if (correction != null &&
             call != null &&
-            (peerInTurn != null || current != null && !closed) &&
+            !radioTurn &&
+            (turn.speaker == TranscriptSpeaker.self ||
+                turn.speaker == TranscriptSpeaker.other) &&
+            (peerInTurn != null ||
+                current != null &&
+                    !closed &&
+                    turn.speaker == TranscriptSpeaker.self &&
+                    index > 0 &&
+                    _canContinue(turns[index - 1], turn)) &&
             attributed) {
           peer = call.$1;
           _observe(peer, QsoCallRole.counterparty, clause, index);
@@ -277,6 +325,14 @@ class QsoTranscriptEvidence {
               : readSpokenCallsign(beforeSelf)!;
           final bare = self == null && call!.$2 == content.length;
           _observe(observed.$1, QsoCallRole.unknown, clause, index);
+          final identified = peerInTurn ?? current;
+          if (radioTurn &&
+              correction != null &&
+              identified != null &&
+              !closed &&
+              !callsignsMatch(observed.$1, identified)) {
+            _ambiguousCall = true;
+          }
           if (bare) pendingAddress = observed.$1;
           if (!isOwn(observed.$1) &&
               (!bare || clauseIndex + 1 == clauses.length) &&
@@ -339,7 +395,7 @@ class QsoTranscriptEvidence {
           excerpt: clause,
         );
         if (_closing.hasMatch(clause)) {
-          closed = true;
+          closed = closedInTurn = true;
           attributed = false;
         }
       }
@@ -359,7 +415,7 @@ class QsoTranscriptEvidence {
           boundaries[index] = station;
         }
         current = station;
-        closed = clauses.any(_closing.hasMatch);
+        closed = closedInTurn;
       }
     }
   }
@@ -374,8 +430,20 @@ class QsoTranscriptEvidence {
   List<QsoCallEvidence> get calls => List.unmodifiable(_calls);
   List<QsoEvidence> candidates(QsoFieldKey key) => _items[key] ?? const [];
 
-  void _observe(String value, QsoCallRole role, String excerpt, int turn) {
-    _calls.add((value: value, role: role, excerpt: excerpt, turn: turn));
+  void _observe(
+    String value,
+    QsoCallRole role,
+    String excerpt,
+    int turn, {
+    int? continuationTurn,
+  }) {
+    _calls.add((
+      value: value,
+      role: role,
+      excerpt: excerpt,
+      turn: turn,
+      continuationTurn: continuationTurn,
+    ));
   }
 
   QsoField<String> field(QsoFieldKey key) {
@@ -448,7 +516,9 @@ class QsoTranscriptEvidence {
   }) {
     final self = speaker == TranscriptSpeaker.self;
     final other = speaker == TranscriptSpeaker.other;
-    final undirected = _undirectedReport.firstMatch(clause);
+    final undirected =
+        _undirectedReport.firstMatch(clause) ??
+        _labeledSlashReport.firstMatch(clause);
     if (undirected != null) {
       final value = readRadioNumber(undirected.group(1)!.replaceAll(_by, ' '));
       if (value != null && _rst.hasMatch(value)) {
@@ -556,7 +626,7 @@ final _looseReport = RegExp(
 
 RegExp _pattern(String value) => RegExp(value, caseSensitive: false);
 
-final _clause = RegExp(r'[，,。！？!?；;\r\n]+|(?<!\b[A-Za-z0-9])\.(?=\s|$)');
+final _clause = RegExp(r'[，,。！？!?；;\r\n]+|(?<!\b[A-Za-z])\.(?=\s|$)');
 final _interruption = _pattern(
   r'^(?:[\[【]?(?:同频插话|插话|第三[台站方]|有人插话|另[一个][台站]|(?:third|another) station\b)[\]】]?|break(?: break)?\b|(?:(?:CQ|QRZ)\b\s*)+)\s*[:：]?\s*',
 );
@@ -581,17 +651,24 @@ final _self = _pattern(
 );
 final _callTail = _pattern(r'^(?:over\b|QSL\b|73\b|请回答|请讲|完毕)');
 final _alternative = _pattern(r'^(?:还是|或者?|和|及|、|or\b|and\b)\s*');
-final _closing = _pattern(r'^(?:73\b|再见|结束通联|signing off\b|QRT\b)');
+final _closing = _pattern(
+  r'^(?:73\b|7\s*/\s*3(?:\s+over)?\.?$|再见|结束通联|signing off\b|QRT\b)',
+);
 final _rst = RegExp(r'^[1-5][1-9][1-9]?$');
 final _by = _pattern(r'\b(?:by|and)\b');
 final _fieldAlternative = _pattern(r'\s*(?:或者?|还是|\bor\b)\s*');
 const _digit =
     r'(?:[0-9零〇洞一幺二两三四五六七八九拐勾十]|\b(?:one|two|three|four|five|six|seven|eight|nine|niner|NN)\b)';
-const _report =
-    '($_digit(?:[ \\t-]*(?:(?:by|and)\\s+)?$_digit){0,3})(?![a-z0-9]|\\.[0-9]|\\s*(?:瓦|元|岁|米|MHz|watts?))';
+const _plainReport = '$_digit(?:[ \\t-]*(?:(?:by|and)\\s+)?$_digit){0,3}';
+const _slashReport = r'[1-5]\s*/\s*[1-9](?!\s*/)';
+const _reportEnd = r'(?![a-z0-9]|\.[0-9]|\s*(?:瓦|元|岁|米|MHz|watts?))';
+const _report = '($_slashReport|$_plainReport)$_reportEnd';
 const _reports = '$_report(?:\\s*(?:or\\b|或者?|还是|/)\\s*$_report)?';
 final _undirectedReport = _pattern(
-  '^(?:(?:RST|reports?|信号报告)\\s*[:：]?\\s*)?$_report\\s*\$',
+  '^(?:(?:RST|reports?|信号报告)\\s*[:：]?\\s*)?($_plainReport)$_reportEnd\\s*\$',
+);
+final _labeledSlashReport = _pattern(
+  '^(?:RST|reports?|信号报告)\\s*[:：]?\\s*($_slashReport)$_reportEnd\\s*\$',
 );
 final _yourReport = _pattern(
   r'^(?:[你您](?:的)?\s*(?:信号(?:报告)?|RST)(?:\s*是)?|(?:我)?给[你您](?:的(?:信号)?报告)?(?:是)?|\byour\s+(?:signal\s+)?(?:RST|report)(?:\s+is)?|\byou(?: are|[’\x27]re)(?:\s+(?:a|coming in at))?)\s*[:：]?\s*'

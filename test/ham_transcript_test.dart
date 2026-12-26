@@ -13,6 +13,79 @@ const _rx = TranscriptSpeaker.channelReceive;
 const _self = TranscriptSpeaker.self;
 
 void main() {
+  test('recognizer slash reports keep both values and require a speaker', () {
+    const speech =
+        'This is Kilo2 Bravo Charlie Delta. You are 5/7. You gave me 5/9.';
+    final unknown = QsoTranscriptEvidence([_turn(speech, 0)]);
+    expect(unknown.calls.single.value, 'K2BCD');
+    for (final key in [QsoFieldKey.sentRst, QsoFieldKey.receivedRst]) {
+      expect(unknown.field(key).value, isEmpty);
+      expect(unknown.candidates(key).map((item) => item.value), ['57', '59']);
+    }
+    final addressed = QsoTranscriptEvidence(
+      [_turn('N1OWN, $speech', 0, speaker: _rx)],
+      ownCallsign: _own,
+      radioAudio: true,
+    );
+    expect(addressed.field(QsoFieldKey.callsign).value, 'K2BCD');
+    expect(addressed.field(QsoFieldKey.sentRst).value, '59');
+    expect(addressed.field(QsoFieldKey.receivedRst).value, '57');
+
+    final noReport = QsoTranscriptEvidence([
+      _turn(
+        'I worked K2BCD. I received 5/70. You are 5/7/2026. I gave 5/9 watts.',
+        0,
+      ),
+    ]);
+    expect(noReport.candidates(QsoFieldKey.sentRst), isEmpty);
+    expect(noReport.candidates(QsoFieldKey.receivedRst), isEmpty);
+  });
+
+  test('cross-window spelling keeps the report after the continuation', () {
+    final evidence = QsoTranscriptEvidence([
+      _turn('This is Sierra Mike Four', 0),
+      _turn('November Oscar Tango. You are 4/6.', 1000),
+    ]);
+    final call = evidence.calls.single;
+    expect(
+      (call.value, call.role, call.turn, call.continuationTurn),
+      ('SM4NOT', QsoCallRole.unknown, 0, 1),
+    );
+    expect(evidence.field(QsoFieldKey.callsign).value, isEmpty);
+    final report = evidence.candidates(QsoFieldKey.receivedRst).single;
+    expect((report.value, report.turn, report.explicit), ('46', 1, false));
+    final separate = QsoTranscriptEvidence([
+      _turn('This is Bravo', 0),
+      _turn('K3ABC', 1000),
+    ]);
+    expect(separate.calls.single.value, 'K3ABC');
+
+    final unlabeledContact = QsoTranscriptEvidence([
+      _turn('I worked Sierra Mike Four', 0),
+      _turn('November Oscar Tango', 1000),
+    ]);
+    expect(unlabeledContact.calls.single.value, 'SM4NOT');
+    expect(unlabeledContact.field(QsoFieldKey.callsign).value, isEmpty);
+  });
+
+  test('an unidentified correction cannot substitute a received station', () {
+    final evidence = QsoTranscriptEvidence(
+      [
+        _turn(
+          'N1OWN, this is K2BCD. Correction W4ABC. You are 5/7.',
+          0,
+          speaker: _rx,
+        ),
+      ],
+      ownCallsign: _own,
+      radioAudio: true,
+    );
+    expect(evidence.field(QsoFieldKey.callsign).value, isEmpty);
+    expect(evidence.field(QsoFieldKey.receivedRst).value, isEmpty);
+    expect(evidence.calls.map((item) => item.value), contains('W4ABC'));
+    expect(evidence.boundaries, isEmpty);
+  });
+
   test('punctuated spelling stays verifiable without assigning a role', () {
     final evidence = QsoTranscriptEvidence([
       _turn('Break N.Z. Six B.R.K.', 0),
@@ -108,7 +181,7 @@ void main() {
   test('a new addressed peer after sign-off suggests the new audio window', () {
     final turns = [
       _turn('N1OWN, this is Kilo Two Bravo Charlie Delta', 0, speaker: _rx),
-      _turn('73', 1500, speaker: _rx),
+      _turn('7/3.', 1500, speaker: _rx),
       _turn(
         'N1OWN, this is Whisky Four Alpha Bravo Charlie',
         2700,

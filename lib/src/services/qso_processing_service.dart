@@ -211,7 +211,6 @@ class QsoProcessingService {
         normalizeRecordingTranscript(transcriptTextTurns(speech)),
         ownCallsign: settings.callsign,
       ),
-      modelCallsign: draft.callsign,
     );
   }
 

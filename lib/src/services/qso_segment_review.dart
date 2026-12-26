@@ -349,33 +349,13 @@ QsoDraft withRecordingEvidence(QsoDraft draft, QsoTranscriptEvidence evidence) {
   );
 }
 
-/// Validate the three contact fields against the retained speech. A model
-/// may echo an unassigned callsign as a review candidate if it quotes the
-/// sole compatible observation. A model proposal cannot assign RST direction.
-QsoDraft withContactEvidence(
-  QsoDraft draft,
-  QsoTranscriptEvidence evidence, {
-  QsoField<String>? modelCallsign,
-}) {
+/// Validate the three contact fields against the retained speech.
+QsoDraft withContactEvidence(QsoDraft draft, QsoTranscriptEvidence evidence) {
   if (draft.status == LogStatus.confirmed ||
       draft.status == LogStatus.exported) {
     return draft;
   }
   final proposal = evidence.field(QsoFieldKey.callsign);
-  var callsign = proposal;
-  final candidates = evidence.candidates(QsoFieldKey.callsign);
-  if (proposal.value.isEmpty &&
-      modelCallsign != null &&
-      candidates.isNotEmpty &&
-      candidates.every(
-        (item) =>
-            !item.explicit && callsignsMatch(item.value, modelCallsign.value),
-      )) {
-    callsign = proposal.copyWith(
-      value: modelCallsign.value,
-      confidence: modelCallsign.confidence.clamp(0.0, 0.74).toDouble(),
-    );
-  }
   bool protected(QsoField<String> field) => field.userEdited || field.reviewed;
   final linked =
       !protected(draft.callsign) ||
@@ -387,7 +367,7 @@ QsoDraft withContactEvidence(
   }
 
   return draft.copyWith(
-    callsign: protected(draft.callsign) ? draft.callsign : callsign,
+    callsign: protected(draft.callsign) ? draft.callsign : proposal,
     sentRst: report(QsoFieldKey.sentRst, draft.sentRst),
     receivedRst: report(QsoFieldKey.receivedRst, draft.receivedRst),
   );

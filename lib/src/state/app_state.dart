@@ -1569,11 +1569,7 @@ class QsoCaptureNotifier extends AsyncNotifier<QsoCaptureState> {
           patch.errorMessage != null &&
           ref.read(failureHandlingProvider) == FailureHandling.alert;
       return latest.copyWith(
-        currentDraft: withContactEvidence(
-          draft,
-          evidence,
-          modelCallsign: patch.callsign,
-        ),
+        currentDraft: withContactEvidence(draft, evidence),
         transcriptSegments: _visibleTranscriptSegments(),
         warningMessage: showWarning ? patch.errorMessage : null,
         clearWarning: !showWarning,

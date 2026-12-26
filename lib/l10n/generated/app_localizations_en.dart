@@ -3385,6 +3385,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get segmentFieldEvidence => 'Field evidence in this draft';
 
   @override
+  String get segmentUnassignedCall => 'Station unverified';
+
+  @override
+  String get segmentUnassignedReport => 'RST direction unverified';
+
+  @override
   String get segmentSplitHere => 'Start a new contact here';
 
   @override
