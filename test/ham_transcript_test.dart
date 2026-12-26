@@ -105,6 +105,25 @@ void main() {
     expect(evidence.calls.map((item) => item.value), isNot(contains('EM12AB')));
   });
 
+  test('a new addressed peer after sign-off suggests the new audio window', () {
+    final turns = [
+      _turn('N1OWN, this is Kilo Two Bravo Charlie Delta', 0, speaker: _rx),
+      _turn('73', 1500, speaker: _rx),
+      _turn(
+        'N1OWN, this is Whisky Four Alpha Bravo Charlie',
+        2700,
+        speaker: _rx,
+      ),
+    ];
+    final evidence = QsoTranscriptEvidence(
+      turns,
+      ownCallsign: _own,
+      radioAudio: true,
+    );
+    expect(evidence.boundaries, {2: 'W4ABC'});
+    expect(evidence.field(QsoFieldKey.callsign).value, isEmpty);
+  });
+
   test(
     'on-device results keep genuine repeated speech and chronological windows',
     () {

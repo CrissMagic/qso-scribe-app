@@ -323,7 +323,14 @@ class QsoTranscriptEvidence {
           }
           peerInTurn = peer;
           _add(QsoFieldKey.callsign, peer, clause, index, true);
-          transition |= clauseIndex == 0 && (next != null || closed);
+          final opensTurn =
+              clauseIndex == 0 ||
+              clauseIndex == 1 &&
+                  address != null &&
+                  isOwn(address) &&
+                  beforeSelf.isEmpty &&
+                  _wholeCall(clauses.first) == address;
+          transition |= opensTurn && (next != null || closed);
         }
         _radioFields(
           content,
