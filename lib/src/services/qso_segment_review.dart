@@ -2,6 +2,7 @@ import '../domain/app_models.dart';
 import '../domain/qso_contest.dart';
 import '../domain/qso_spoken_values.dart';
 import 'qso_transcript_evidence.dart';
+import 'review_audio_clip.dart';
 import 'transcript_timeline.dart';
 import 'vrn76/radio_recording_evidence.dart';
 import 'vrn76/vrn76_counterparty.dart';
@@ -36,6 +37,26 @@ bool canReviewRecording(QsoDraft draft) =>
     }.contains(draft.recordingStatus) &&
     recordingReviewTurns(draft).isNotEmpty;
 
+bool isRecordingSpeechWindow(QsoDraft draft, ReviewAudioWindow window) {
+  final (start, end) = window;
+  if (start.isNegative || end <= start) return false;
+  if (draft.recordingRange case final range?) {
+    if (start < Duration(milliseconds: range.startMs) ||
+        end > Duration(milliseconds: range.endMs)) {
+      return false;
+    }
+  }
+  // A PTT marker's elapsed start/end are not audio coordinates. Its WAV
+  // anchor, when available, prevents listening across the TX discontinuity.
+  return !draft.transcriptSegments.any((turn) {
+    final anchor = turn.recordingAudioOffset;
+    return turn.isRadioTransmitMarker &&
+        anchor != null &&
+        start < anchor &&
+        anchor < end;
+  });
+}
+
 bool _stationSnapshot(QsoDraft draft, QsoField<String> field) =>
     draft.stationSessionId != null &&
     field.reviewed &&
@@ -56,8 +77,13 @@ bool _protectFields(QsoDraft draft) =>
     ].any((field) => field.reviewed && !_stationSnapshot(draft, field));
 
 class RecordingSegmentReview {
-  RecordingSegmentReview(this.sources, this.durationMs, this.ownCallsign)
-    : turns = sources.expand(recordingReviewTurns).toList() {
+  RecordingSegmentReview(this.sources, this.durationMs, this.ownCallsign) {
+    final entries = [
+      for (final source in sources)
+        for (final turn in recordingReviewTurns(source)) (source, turn),
+    ];
+    turns = [for (final (_, turn) in entries) turn];
+    _turnSources = [for (final (source, _) in entries) source];
     evidence = QsoTranscriptEvidence(
       turns,
       ownCallsign: ownCallsign,
@@ -144,7 +170,8 @@ class RecordingSegmentReview {
   final List<QsoDraft> sources;
   final int? durationMs;
   final String ownCallsign;
-  final List<TranscriptSegment> turns;
+  late final List<TranscriptSegment> turns;
+  late final List<QsoDraft> _turnSources;
   late final QsoTranscriptEvidence evidence;
   final originalCuts = <int, int>{};
   final cuts = <int, int>{};
@@ -175,6 +202,14 @@ class RecordingSegmentReview {
       return null;
     }
     return (start, end);
+  }
+
+  ReviewAudioWindow? playbackWindow(int index) {
+    final window = audioWindow(turns[index], durationMs);
+    return window != null &&
+            isRecordingSpeechWindow(_turnSources[index], window)
+        ? window
+        : null;
   }
 
   List<QsoDraft> buildSegments(Set<int> selected) {

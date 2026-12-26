@@ -1623,6 +1623,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioPlaybackFailed => '音频播放失败';
 
   @override
+  String get reviewPlayOriginal => '播放原音';
+
+  @override
+  String get reviewPlayReduced => '播放降噪版';
+
+  @override
+  String get reviewStopOriginal => '停止原音';
+
+  @override
+  String get reviewStopReduced => '停止降噪版';
+
+  @override
+  String get reviewPreparingClip => '正在准备回听…';
+
+  @override
   String get otherStation => '对方';
 
   @override

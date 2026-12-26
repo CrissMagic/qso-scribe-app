@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import 'package:qso_scribe_app/src/domain/app_models.dart';
 import 'package:qso_scribe_app/src/domain/qso_activation.dart';
 import 'package:qso_scribe_app/src/domain/qso_satellite.dart';
 import 'package:qso_scribe_app/src/services/local_audio_playback_service.dart';
+import 'package:qso_scribe_app/src/services/review_audio_clip.dart';
 import 'package:qso_scribe_app/src/state/app_state.dart';
 import 'package:qso_scribe_app/src/ui/screens.dart';
 import 'package:qso_scribe_app/src/ui/theme.dart';
@@ -108,8 +111,13 @@ void main() {
       );
       expect(repository.saved, isNull);
 
-      final play = find.text('${l10n.playAudio} · 4.0–5.0s');
-      await tester.scrollUntilVisible(play, -120);
+      final time = find.text('4.0–5.0s');
+      await tester.scrollUntilVisible(time, -120);
+      final card = find.ancestor(of: time, matching: find.byType(Card));
+      Finder inCard(String label) =>
+          find.descendant(of: card, matching: find.text(label)).last;
+      final play = inCard(l10n.reviewPlayOriginal);
+      await tester.ensureVisible(play);
       await tester.tap(play);
       await tester.pumpAndSettle();
       expect(playback.window, (
@@ -117,11 +125,26 @@ void main() {
         const Duration(seconds: 4),
         const Duration(seconds: 5),
       ));
+      expect(playback.reduced, isFalse);
+      expect(inCard(l10n.reviewStopOriginal), findsOneWidget);
+
+      final reduce = inCard(l10n.reviewPlayReduced);
+      await tester.ensureVisible(reduce);
+      await tester.tap(reduce);
+      await tester.pumpAndSettle();
+      expect(playback.reduced, isTrue);
+      expect(playback.window, (
+        'fixture.wav',
+        const Duration(seconds: 4),
+        const Duration(seconds: 5),
+      ));
+      expect(inCard(l10n.reviewStopReduced), findsOneWidget);
 
       final use = find.text(l10n.callsignReviewUse('K2BCD'));
       await tester.ensureVisible(use);
       await tester.tap(use);
       await tester.pumpAndSettle();
+      expect(playback.stopped, 1);
       expect(repository.saved, isNull);
       expect(find.widgetWithText(TextFormField, 'K2BCD'), findsOneWidget);
       expect(evidence, findsNothing);
@@ -950,18 +973,30 @@ class _CapturingQsoRepository extends QsoRepository {
 
 class _ReviewPlayback extends LocalAudioPlaybackService {
   (String, Duration?, Duration?)? window;
+  bool? reduced;
+  var stopped = 0;
+  Completer<void>? _pending;
 
   @override
-  Future<void> play(
-    String sourcePath, {
-    Duration? startOffset,
-    Duration? endOffset,
-  }) async {
-    window = (sourcePath, startOffset, endOffset);
+  Future<void> playReviewClip(
+    String path,
+    ReviewAudioWindow range, {
+    required bool reduceNoise,
+    required void Function() onReady,
+  }) {
+    _pending?.complete();
+    window = (path, range.$1, range.$2);
+    reduced = reduceNoise;
+    onReady();
+    return (_pending = Completer<void>()).future;
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stopped++;
+    _pending?.complete();
+    _pending = null;
+  }
 }
 
 QsoDraft _unfinishedDraft(String id, LogStatus status) => QsoDraft(
