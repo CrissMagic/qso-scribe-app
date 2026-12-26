@@ -226,7 +226,7 @@ class QsoProcessingService {
     );
     if (isTranscriptSilence(transcript)) {
       throw const QsoStructuringException(
-        message: 'empty_audio_transcript',
+        message: 'transcription_response_missing_text',
         rawTranscript: '',
       );
     }
