@@ -3,6 +3,9 @@ package com.example.qso_scribe_app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -23,6 +26,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        private var reviewCacheChecked = false
+    }
+
     private var recordingForeground: RecordingForegroundBridge? = null
     internal var recordingUiVisible = false
         private set
@@ -42,6 +49,11 @@ class MainActivity : FlutterActivity() {
     private var pendingPlayResult: MethodChannel.Result? = null
     private val playbackHandler = Handler(Looper.getMainLooper())
     private var scheduledStop: Runnable? = null
+    private var abandonPlaybackFocus: (() -> Unit)? = null
+    private val playbackAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
     private data class CockpitDisplay(
         val orientation: Int,
         val behavior: Int,
@@ -52,6 +64,7 @@ class MainActivity : FlutterActivity() {
     private var cloudNetwork: CloudNetwork? = null
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        stopAudio()
         recordingForeground?.close()
         recordingForeground = null
         vrn76?.dispose()
@@ -65,6 +78,10 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (!reviewCacheChecked) {
+            File(cacheDir, "qso-review-clips").deleteRecursively()
+            reviewCacheChecked = true
+        }
         recordingForeground = RecordingForegroundBridge(this,
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qso_scribe/recording_foreground"))
         vrn76 = Vrn76Receiver(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -108,6 +125,7 @@ class MainActivity : FlutterActivity() {
                             path,
                             call.argument<Number>("startMs")?.toInt(),
                             call.argument<Number>("endMs")?.toInt(),
+                            call.argument<Boolean>("strictRange") == true,
                             result,
                         )
                     }
@@ -342,6 +360,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onStop() {
         recordingUiVisible = false
+        stopAudio()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onStop()
     }
@@ -350,8 +369,13 @@ class MainActivity : FlutterActivity() {
         path: String,
         startMs: Int?,
         endMs: Int?,
+        strictRange: Boolean,
         result: MethodChannel.Result,
     ) {
+        if (!recordingUiVisible) {
+            result.success(null)
+            return
+        }
         if (startMs != null && startMs < 0 ||
             endMs != null && endMs < 0 ||
             startMs != null && endMs != null && endMs <= startMs
@@ -370,19 +394,39 @@ class MainActivity : FlutterActivity() {
         player = mediaPlayer
         pendingPlayResult = result
         try {
+            mediaPlayer.setAudioAttributes(playbackAttributes)
             mediaPlayer.setDataSource(file.absolutePath)
-            mediaPlayer.setOnCompletionListener { finishPlayback(null, null) }
+            mediaPlayer.setOnCompletionListener {
+                if (player === mediaPlayer) finishPlayback(null, null)
+            }
             mediaPlayer.setOnErrorListener { _, what, extra ->
-                finishPlayback(
-                    "audio_playback_failed",
-                    "MediaPlayer error $what/$extra",
-                )
+                if (player === mediaPlayer) {
+                    finishPlayback("audio_playback_failed", "MediaPlayer error $what/$extra")
+                }
                 true
             }
-            mediaPlayer.prepare()
-            val resolvedStartMs = startMs ?: 0
+            mediaPlayer.setOnPreparedListener {
+                if (player === mediaPlayer) {
+                    startPreparedPlayback(mediaPlayer, startMs ?: 0, endMs, strictRange)
+                }
+            }
+            mediaPlayer.prepareAsync()
+        } catch (error: Exception) {
+            finishPlayback("audio_playback_failed", error.localizedMessage)
+        }
+    }
+
+    private fun startPreparedPlayback(
+        mediaPlayer: MediaPlayer,
+        startMs: Int,
+        endMs: Int?,
+        strictRange: Boolean,
+    ) {
+        try {
             val durationMs = mediaPlayer.duration
-            if (durationMs > 0 && resolvedStartMs >= durationMs) {
+            if ((durationMs > 0 && startMs >= durationMs) ||
+                (strictRange && (durationMs <= 0 || endMs == null || endMs > durationMs))
+            ) {
                 finishPlayback(
                     "invalid_audio_range",
                     "Audio start offset is outside the recording",
@@ -392,7 +436,7 @@ class MainActivity : FlutterActivity() {
             val resolvedEndMs = endMs?.let { requestedEnd ->
                 if (durationMs > 0) minOf(requestedEnd, durationMs) else requestedEnd
             }
-            if (resolvedEndMs != null && resolvedEndMs <= resolvedStartMs) {
+            if (resolvedEndMs != null && resolvedEndMs <= startMs) {
                 finishPlayback(
                     "invalid_audio_range",
                     "Audio end offset must be after the start offset",
@@ -401,30 +445,34 @@ class MainActivity : FlutterActivity() {
             }
 
             fun startPreparedPlayback() {
-                if (player !== mediaPlayer) {
-                    return
-                }
-                mediaPlayer.start()
-                if (resolvedEndMs != null) {
-                    val stop = Runnable {
-                        if (player === mediaPlayer) {
-                            finishPlayback(null, null)
-                        }
+                if (player !== mediaPlayer) return
+                try {
+                    if (!requestPlaybackFocus(mediaPlayer)) {
+                        finishPlayback("audio_playback_failed", "Audio focus unavailable")
+                        return
                     }
-                    scheduledStop = stop
-                    playbackHandler.postDelayed(
-                        stop,
-                        (resolvedEndMs - resolvedStartMs).toLong(),
-                    )
+                    mediaPlayer.start()
+                    if (resolvedEndMs != null) {
+                        val stop = Runnable {
+                            if (player === mediaPlayer) finishPlayback(null, null)
+                        }
+                        scheduledStop = stop
+                        playbackHandler.postDelayed(stop, (resolvedEndMs - startMs).toLong())
+                    }
+                } catch (error: Exception) {
+                    finishPlayback("audio_playback_failed", error.localizedMessage)
                 }
             }
 
-            if (resolvedStartMs > 0) {
+            if (startMs > 0) {
                 mediaPlayer.setOnSeekCompleteListener {
-                    mediaPlayer.setOnSeekCompleteListener(null)
                     startPreparedPlayback()
                 }
-                mediaPlayer.seekTo(resolvedStartMs)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    mediaPlayer.seekTo(startMs.toLong(), MediaPlayer.SEEK_CLOSEST)
+                } else {
+                    mediaPlayer.seekTo(startMs)
+                }
             } else {
                 startPreparedPlayback()
             }
@@ -436,22 +484,37 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun stopAudio() {
-        cancelScheduledStop()
-        val current = player
-        player = null
-        if (current != null) {
-            try {
-                if (current.isPlaying) {
-                    current.stop()
-                }
-            } catch (_: IllegalStateException) {
-                // Release below still resets the native player.
-            }
-            current.release()
+    @Suppress("DEPRECATION")
+    private fun requestPlaybackFocus(mediaPlayer: MediaPlayer): Boolean {
+        val manager = getSystemService(AudioManager::class.java)
+        val listener = AudioManager.OnAudioFocusChangeListener { change ->
+            if (change < 0 && player === mediaPlayer) stopAudio()
         }
-        pendingPlayResult?.success(null)
-        pendingPlayResult = null
+        val status = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(playbackAttributes)
+                .setOnAudioFocusChangeListener(listener, playbackHandler)
+                .setWillPauseWhenDucked(true)
+                .build()
+            manager.requestAudioFocus(request).also {
+                if (it == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    abandonPlaybackFocus = { manager.abandonAudioFocusRequest(request) }
+                }
+            }
+        } else {
+            manager.requestAudioFocus(
+                listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+            ).also {
+                if (it == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    abandonPlaybackFocus = { manager.abandonAudioFocus(listener) }
+                }
+            }
+        }
+        return status == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun stopAudio() {
+        finishPlayback(null, null)
     }
 
     private fun finishPlayback(errorCode: String?, errorMessage: String?) {
@@ -459,6 +522,8 @@ class MainActivity : FlutterActivity() {
         val current = player
         player = null
         current?.release()
+        abandonPlaybackFocus?.invoke()
+        abandonPlaybackFocus = null
 
         val result = pendingPlayResult
         pendingPlayResult = null

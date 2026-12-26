@@ -3164,6 +3164,36 @@ abstract class AppLocalizations {
   /// **'Audio playback failed'**
   String get audioPlaybackFailed;
 
+  /// No description provided for @reviewPlayOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Play original'**
+  String get reviewPlayOriginal;
+
+  /// No description provided for @reviewPlayReduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Play with noise reduction'**
+  String get reviewPlayReduced;
+
+  /// No description provided for @reviewStopOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop original'**
+  String get reviewStopOriginal;
+
+  /// No description provided for @reviewStopReduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop noise-reduced audio'**
+  String get reviewStopReduced;
+
+  /// No description provided for @reviewPreparingClip.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing audio…'**
+  String get reviewPreparingClip;
+
   /// No description provided for @otherStation.
   ///
   /// In en, this message translates to:

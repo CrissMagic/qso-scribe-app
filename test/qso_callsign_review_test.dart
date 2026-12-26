@@ -8,6 +8,36 @@ import 'package:qso_scribe_app/src/services/qso_callsign_review.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  test(
+    'unassigned replay takes speech inside the log and respects TX anchors',
+    () {
+      final draft =
+          _draft([
+            _turn('Out of this log', 100, 1100),
+            _turn('Unclear report', 1250, 1600),
+            _turn('[BLANK_AUDIO]', 1550, 1600),
+            _turn('Crosses the TX gap', 1500, 2500),
+            const TranscriptSegment(
+              speaker: TranscriptSpeaker.localTransmit,
+              text: '',
+              isFinal: true,
+              startOffset: Duration(seconds: 13),
+              endOffset: Duration(seconds: 18),
+              recordingAudioOffset: Duration(seconds: 2),
+            ),
+            _turn('Another report', 2500, 3200),
+            _turn('No valid range', 3500, 3400),
+          ]).copyWith(
+            recordingRange: (startMs: 1200, endMs: 3600, durationMs: 4000),
+          );
+      expect(callsignReview(draft, ownCallsign: 'N1OWN').candidates, isEmpty);
+      expect(callsignReviewSpeech(draft).map((source) => source.excerpt), [
+        'Unclear report',
+        'Another report',
+      ]);
+    },
+  );
+
   test('only separated final speech ranks candidates with exact callsigns', () {
     final review = callsignReview(
       _draft([

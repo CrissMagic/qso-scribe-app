@@ -20,17 +20,16 @@ class _QsoSegmentReviewScreenState
     extends ConsumerState<_QsoSegmentReviewScreen> {
   RecordingSegmentReview? _review;
   var _selected = <int>{};
-  int? _playing;
   bool _saving = false;
   bool _loadFailed = false;
   bool _failed = false;
-  bool _playFailed = false;
-  late final Future<void> Function() _stop;
+  late final _playback = _ReviewClipPlayback(
+    ref.read(audioPlaybackServiceProvider),
+  );
 
   @override
   void initState() {
     super.initState();
-    _stop = ref.read(audioPlaybackServiceProvider).stop;
     unawaited(_load());
   }
 
@@ -63,7 +62,7 @@ class _QsoSegmentReviewScreenState
 
   @override
   void dispose() {
-    unawaited(_stop().catchError((Object _) {}));
+    _playback.dispose();
     super.dispose();
   }
 
@@ -73,6 +72,9 @@ class _QsoSegmentReviewScreenState
     final review = _review;
     return PopScope(
       canPop: !_saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) unawaited(_playback.stop());
+      },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.segmentReviewTitle)),
         body: SafeArea(
@@ -162,7 +164,6 @@ class _QsoSegmentReviewScreenState
                       ),
                     if (canEdit)
                       Text(l10n.segmentPartCount(_selected.length + 1)),
-                    if (_playFailed) Text(l10n.audioPlaybackFailed),
                     if (fields.isNotEmpty)
                       OutlinedButton.icon(
                         onPressed: changed || _saving
@@ -182,37 +183,47 @@ class _QsoSegmentReviewScreenState
                           for (final call in callRoles)
                             ListTile(
                               title: Text(call.value),
-                              subtitle: Text(
-                                [
-                                  switch (call.role) {
-                                    QsoCallRole.self => l10n.cockpitSelf,
-                                    QsoCallRole.target =>
-                                      l10n.segmentCallTarget,
-                                    QsoCallRole.overheard =>
-                                      l10n.segmentCallOverheard,
-                                    QsoCallRole.thirdParty =>
-                                      l10n.segmentCallThirdParty,
-                                    _ => l10n.segmentUnassignedCall,
-                                  },
-                                  call.excerpt,
-                                ].join('\n'),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    [
+                                      switch (call.role) {
+                                        QsoCallRole.self => l10n.cockpitSelf,
+                                        QsoCallRole.target =>
+                                          l10n.segmentCallTarget,
+                                        QsoCallRole.overheard =>
+                                          l10n.segmentCallOverheard,
+                                        QsoCallRole.thirdParty =>
+                                          l10n.segmentCallThirdParty,
+                                        _ => l10n.segmentUnassignedCall,
+                                      },
+                                      call.excerpt,
+                                    ].join('\n'),
+                                  ),
+                                  ..._candidatePlayback(review, [
+                                    turnOffset + call.turn,
+                                    if (call.continuationTurn
+                                        case final continuation?)
+                                      turnOffset + continuation,
+                                  ]),
+                                ],
                               ),
-                              trailing: _candidatePlayback(review, [
-                                turnOffset + call.turn,
-                                if (call.continuationTurn
-                                    case final continuation?)
-                                  turnOffset + continuation,
-                              ]),
                             ),
                           for (final report in unassignedReports)
                             ListTile(
                               title: Text(
                                 '${l10n.segmentUnassignedReport} · ${report.value}',
                               ),
-                              subtitle: Text(report.excerpt),
-                              trailing: _candidatePlayback(review, [
-                                turnOffset + report.turn,
-                              ]),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(report.excerpt),
+                                  ..._candidatePlayback(review, [
+                                    turnOffset + report.turn,
+                                  ]),
+                                ],
+                              ),
                             ),
                           for (final MapEntry(:key, :value) in fields.entries)
                             ListTile(
@@ -246,10 +257,7 @@ class _QsoSegmentReviewScreenState
               }
               final turnIndex = index - 1;
               final turn = review.turns[turnIndex];
-              final window = RecordingSegmentReview.audioWindow(
-                turn,
-                review.durationMs,
-              );
+              final window = review.playbackWindow(turnIndex);
               final suggestion = canEdit && review.cuts.containsKey(turnIndex)
                   ? review.evidence.boundaries[turnIndex]
                   : null;
@@ -293,22 +301,21 @@ class _QsoSegmentReviewScreenState
                             ? speaker
                             : '$speaker · ${_formatSpeechTimeline(turn)}',
                       ),
-                      trailing: window == null
-                          ? null
-                          : IconButton(
-                              tooltip: _playing == turnIndex
-                                  ? l10n.stopAudio
-                                  : l10n.playAudio,
-                              onPressed: _saving
-                                  ? null
-                                  : () => _play(turnIndex, window),
-                              icon: Icon(
-                                _playing == turnIndex
-                                    ? Icons.stop
-                                    : Icons.play_arrow,
-                              ),
-                            ),
                     ),
+                    if (widget.draft.audioPath case final String path
+                        when window != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppLayout.gutter,
+                        ),
+                        child: _ReviewClipControls(
+                          playback: _playback,
+                          path: path,
+                          window: window,
+                          enabled: !_saving,
+                          showTime: false,
+                        ),
+                      ),
                   ],
                 ),
               );
@@ -335,26 +342,22 @@ class _QsoSegmentReviewScreenState
     );
   }
 
-  Widget? _candidatePlayback(RecordingSegmentReview review, List<int> indexes) {
-    final l10n = context.l10n;
-    final buttons = [
+  List<Widget> _candidatePlayback(
+    RecordingSegmentReview review,
+    List<int> indexes,
+  ) {
+    final path = widget.draft.audioPath;
+    if (path == null) return const [];
+    return [
       for (final index in indexes)
-        if (RecordingSegmentReview.audioWindow(
-              review.turns[index],
-              review.durationMs,
-            )
-            case final window?)
-          IconButton(
-            tooltip: _playing == index
-                ? l10n.stopAudio
-                : '${l10n.playAudio} · ${_formatSpeechTimeline(review.turns[index])}',
-            onPressed: _saving ? null : () => _play(index, window),
-            icon: Icon(_playing == index ? Icons.stop : Icons.play_arrow),
+        if (review.playbackWindow(index) case final window?)
+          _ReviewClipControls(
+            playback: _playback,
+            path: path,
+            window: window,
+            enabled: !_saving,
           ),
     ];
-    return buttons.isEmpty
-        ? null
-        : Row(mainAxisSize: MainAxisSize.min, children: buttons);
   }
 
   String _evidenceLabel(QsoFieldKey key) {
@@ -371,31 +374,6 @@ class _QsoSegmentReviewScreenState
     };
   }
 
-  Future<void> _play(int index, (Duration, Duration) window) async {
-    final wasPlaying = _playing == index;
-    setState(() {
-      _playing = wasPlaying ? null : index;
-      _playFailed = false;
-    });
-    try {
-      if (wasPlaying) {
-        await _stop();
-      } else {
-        await ref
-            .read(audioPlaybackServiceProvider)
-            .play(
-              widget.draft.audioPath!,
-              startOffset: window.$1,
-              endOffset: window.$2,
-            );
-      }
-    } catch (_) {
-      if (mounted) setState(() => _playFailed = true);
-    } finally {
-      if (mounted && _playing == index) setState(() => _playing = null);
-    }
-  }
-
   Future<void> _apply(RecordingSegmentReview review) async {
     setState(() {
       _saving = true;
@@ -404,6 +382,7 @@ class _QsoSegmentReviewScreenState
     final repository = ref.read(qsoRepositoryProvider);
     final log = ref.read(qsoLogProvider.notifier);
     try {
+      await _playback.stop();
       await repository.applyRecordingCuts(review, _selected);
       await log.refresh();
       if (!mounted) return;

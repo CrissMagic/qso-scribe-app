@@ -21,19 +21,12 @@ typedef CallsignReviewCandidate = ({
   Set<String> ownIdentities = const {},
 }) {
   final range = draft.recordingRange;
-  final turns =
-      recordingReviewTurns(
-        draft.copyWith(
-          transcriptSegments: draft.transcriptSegments
-              .where((turn) => turn.isFinal || turn.isRadioTransmitMarker)
-              .toList(),
-        ),
-      ).where((turn) {
-        if (range == null || turn.isRadioTransmitMarker) return true;
-        return hasSpeechWindow(turn) &&
-            turn.startOffset! >= Duration(milliseconds: range.startMs) &&
-            turn.endOffset! <= Duration(milliseconds: range.endMs);
-      }).toList();
+  final turns = _callsignReviewTurns(draft).where((turn) {
+    if (range == null || turn.isRadioTransmitMarker) return true;
+    return hasSpeechWindow(turn) &&
+        turn.startOffset! >= Duration(milliseconds: range.startMs) &&
+        turn.endOffset! <= Duration(milliseconds: range.endMs);
+  }).toList();
   final own = {...callsignIdentities(ownCallsign), ...ownIdentities};
   final evidence = QsoTranscriptEvidence(
     turns,
@@ -79,6 +72,23 @@ typedef CallsignReviewCandidate = ({
   });
   return (needsSplit: false, candidates: candidates);
 }
+
+List<CallsignReviewSource> callsignReviewSpeech(QsoDraft draft) => [
+  for (final turn in _callsignReviewTurns(draft))
+    if (turn.hasText &&
+        hasSpeechWindow(turn) &&
+        isRecordingSpeechWindow(draft, (turn.startOffset!, turn.endOffset!)))
+      (excerpt: turn.text, start: turn.startOffset, end: turn.endOffset),
+];
+
+List<TranscriptSegment> _callsignReviewTurns(QsoDraft draft) =>
+    recordingReviewTurns(
+      draft.copyWith(
+        transcriptSegments: draft.transcriptSegments
+            .where((turn) => turn.isFinal || turn.isRadioTransmitMarker)
+            .toList(),
+      ),
+    );
 
 List<CallsignReviewSource> _independentSources(
   List<CallsignReviewSource> items,

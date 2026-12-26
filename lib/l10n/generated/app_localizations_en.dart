@@ -1752,6 +1752,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioPlaybackFailed => 'Audio playback failed';
 
   @override
+  String get reviewPlayOriginal => 'Play original';
+
+  @override
+  String get reviewPlayReduced => 'Play with noise reduction';
+
+  @override
+  String get reviewStopOriginal => 'Stop original';
+
+  @override
+  String get reviewStopReduced => 'Stop noise-reduced audio';
+
+  @override
+  String get reviewPreparingClip => 'Preparing audio…';
+
+  @override
   String get otherStation => 'Other station';
 
   @override
